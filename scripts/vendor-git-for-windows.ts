@@ -158,11 +158,22 @@ const defaultDeps: VendorGitDeps = {
   },
 };
 
-/** 7-Zip: `GENEX_7Z` when set, its default install folder on Windows, else `7z` on PATH. */
-export function sevenZip(env: NodeJS.ProcessEnv = process.env, exists: (file: string) => boolean = existsSync): string {
+/**
+ * 7-Zip: `GENEX_7Z` when set, its default install folder on Windows, the copy that ships with
+ * electron-winstaller (a devDependency, so a Windows checkout needs no separate install), else
+ * `7z` on PATH.
+ */
+export function sevenZip(
+  env: NodeJS.ProcessEnv = process.env,
+  exists: (file: string) => boolean = existsSync,
+  root: string = path.resolve(import.meta.dirname, ".."),
+): string {
   if (env.GENEX_7Z) return env.GENEX_7Z;
-  const installed = path.win32.join(env.ProgramFiles ?? "C:\\Program Files", "7-Zip", "7z.exe");
-  return process.platform === "win32" && exists(installed) ? installed : "7z";
+  if (process.platform !== "win32") return "7z";
+  const installed = path.win32.join(env.ProgramFiles ?? "C:\Program Files", "7-Zip", "7z.exe");
+  if (exists(installed)) return installed;
+  const bundled = path.join(root, "node_modules", "electron-winstaller", "vendor", process.arch === "arm64" ? "7z-arm64.exe" : "7z-x64.exe");
+  return exists(bundled) ? bundled : "7z";
 }
 
 /** Every file under `dir`: how many, and their bytes. */
