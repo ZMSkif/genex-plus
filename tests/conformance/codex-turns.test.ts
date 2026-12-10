@@ -941,7 +941,8 @@ describe("Auto on Codex: who is checked, and where it runs", () => {
     const thread = path.join(root, "codex-home", "generated_images", "thread-1");
     await mkdir(thread, { recursive: true });
     saved = path.join(thread, "ig-1.png");
-    await writeFile(saved, Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    const iend = [0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82];
+    await writeFile(saved, Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...iend]));
     const game = path.join(root, "game");
     await mkdir(game, { recursive: true });
     const events: Array<{ type: string; payload: any }> = [];

@@ -5,8 +5,8 @@
  * one into the folder the session works in, under `assets/<engine>/<uuid>/`, where the game and
  * the Assets tab find it, and shows it in the chat as a GenerateImage call.
  *
- * Only a regular file inside that folder, reached by real path, with a picture's own bytes and
- * within a size cap, is copied; anything else is left where it is.
+ * Only a regular file inside that folder, reached by real path, a whole picture by its own bytes
+ * and within a size cap, is copied; anything else is left where it is.
  */
 import { randomUUID } from "node:crypto";
 import { lstat, readdir, readFile, realpath } from "node:fs/promises";
@@ -25,13 +25,28 @@ const PICTURE_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,120}\.(png|jpe?g|webp)$/i;
 /** The tool name a brought picture shows under in the chat, the file it landed in as its input. */
 const IMAGE_TOOL = "GenerateImage";
 
-/** Whether `bytes` begin as a PNG, a JPEG or a WebP does. */
-function isPicture(bytes: Uint8Array): boolean {
+/** How far from its end a whole file's closing mark may sit (padding some writers add). */
+const TAIL_BYTES = 32;
+
+/**
+ * Whether `bytes` are a whole PNG, JPEG or WebP: a picture's own opening, and its closing mark (a
+ * PNG's IEND, a JPEG's end of image, a WebP's full RIFF length). A file still being written has
+ * no closing yet, so it is left for a later look.
+ */
+function isWholePicture(bytes: Uint8Array): boolean {
   const ascii = (from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to));
-  const png = bytes[0] === 0x89 && ascii(1, 4) === "PNG";
-  const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-  const webp = ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP";
+  const tail = bytes.subarray(Math.max(0, bytes.length - TAIL_BYTES));
+  const png = bytes[0] === 0x89 && ascii(1, 4) === "PNG" && String.fromCharCode(...tail).includes("IEND");
+  const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff && endsJpeg(tail);
+  const riffLength = bytes.length >= 12 ? new DataView(bytes.buffer, bytes.byteOffset).getUint32(4, true) : -1;
+  const webp = ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP" && riffLength + 8 <= bytes.length;
   return png || jpeg || webp;
+}
+
+/** Whether a JPEG's end-of-image mark (FF D9) is in `tail`. */
+function endsJpeg(tail: Uint8Array): boolean {
+  for (let i = tail.length - 2; i >= 0; i--) if (tail[i] === 0xff && tail[i + 1] === 0xd9) return true;
+  return false;
 }
 
 /**
@@ -49,7 +64,7 @@ export async function bringPicture(file: unknown, from: string, cwd: string, eng
     const info = await lstat(real);
     if (!info.isFile() || info.size > IMAGE_MAX_BYTES) return null;
     const bytes = await readFile(real);
-    if (!isPicture(bytes)) return null;
+    if (!isWholePicture(bytes)) return null;
     const id = randomUUID();
     const folder = await ensureDirBelow(cwd, [ASSETS, engine, id]);
     await createFileInDir(folder, name, bytes);

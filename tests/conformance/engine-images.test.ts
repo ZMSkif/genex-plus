@@ -12,8 +12,10 @@ import { EngineId } from "../../src/shared/providers.ts";
 import { bringPicture, picturesSince } from "../../src/substrate/engines/engine-images.ts";
 import { tmpDir } from "../helpers/tmp.ts";
 
-const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
-const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 9]);
+/** A whole PNG's opening and closing (IEND), and a whole JPEG's (start and end of image). */
+const IEND = [0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82];
+const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, ...IEND]);
+const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 9, 0xff, 0xd9]);
 
 /** Codex's case: a picture must sit inside the home's generated_images. */
 const bringCodexImage = (file: unknown, home: string, cwd: string) =>
@@ -63,6 +65,13 @@ describe("Codex's pictures", () => {
       async ({ thread }) => {
         await writeFile(path.join(thread, "fake.png"), "not a picture");
         return path.join(thread, "fake.png");
+      },
+    ],
+    [
+      "a picture still being written (no end of image yet)",
+      async ({ thread }) => {
+        await writeFile(path.join(thread, "half.jpg"), Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 9, 9, 9]));
+        return path.join(thread, "half.jpg");
       },
     ],
     [

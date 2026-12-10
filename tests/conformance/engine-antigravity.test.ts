@@ -316,13 +316,22 @@ describe("Antigravity's sign-in, plan and models", () => {
     );
   });
 
-  it("brings the pictures its image tool saved this turn into the game's assets/antigravity; a reader none", async () => {
+  it("brings the pictures its image tool saves into the game's assets/antigravity during the turn; a reader none", async () => {
     const SESSION = "4342cc8c-a27e-4ee8-b004-6528881493bb";
-    const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]);
+    const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 0xff, 0xd9]);
     let brain = "";
+    let cwd = "";
+    let inGameMidTurn = false;
     const { engine, root } = await engineWith({
-      prompt: async () => {
+      prompt: async (_message, agent) => {
         await writeFile(path.join(brain, "gold_coin_1796.jpg"), JPEG);
+        // The subagent's report comes back as an update while the turn goes on.
+        const update = { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Saved the coin." } };
+        agent.say({ method: AcpMethod.SessionUpdate, params: { sessionId: SESSION, update } });
+        for (let tick = 0; tick < 2000 && !inGameMidTurn; tick++) {
+          await setImmediate();
+          inGameMidTurn = (await readdir(path.join(cwd, "assets")).catch(() => [])).length > 0;
+        }
         return { stopReason: "end_turn" };
       },
     });
@@ -331,10 +340,11 @@ describe("Antigravity's sign-in, plan and models", () => {
     const earlier = path.join(brain, "earlier_1.jpg");
     await writeFile(earlier, JPEG);
     await utimes(earlier, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000));
-    const cwd = await game();
+    cwd = await game();
     const mirrored: DelegateEvent[] = [];
     const result = await engine.delegate({ cwd, prompt: "Draw a coin", onEvent: (event) => mirrored.push(event) });
     assert.equal(result.ok, true);
+    assert.equal(inGameMidTurn, true, "the picture is in the game while the turn that made it goes on");
     const [id, ...others] = await readdir(path.join(cwd, "assets", "antigravity"));
     assert.deepEqual(others, [], "one picture: the earlier turn's stays where it was");
     assert.deepEqual(await readdir(path.join(cwd, "assets", "antigravity", id ?? "")), ["gold_coin_1796.jpg"]);

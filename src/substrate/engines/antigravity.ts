@@ -688,16 +688,22 @@ export class AntigravityEngine implements Engine {
         signal: controller.signal,
         neverTouch: request.worker?.neverTouch,
       };
+      const pictures =
+        access === AntigravityAccess.Build && !request.reviewer
+          ? this.#pictureCatcher(request, run, cwd, startedAt)
+          : null;
       const answer = await this.#runTurn(
         invocation,
         plan,
         (session) => noteSession(request, run, session),
-        (update) => applyTranslated(request, run, translateAntigravityUpdate(update, run.stream)),
+        (update) => {
+          applyTranslated(request, run, translateAntigravityUpdate(update, run.stream));
+          pictures?.look();
+        },
       );
       applyTranslated(request, run, flushAntigravityStream(run.stream));
       noteAnswer(run, answer);
-      if (access === AntigravityAccess.Build && !request.reviewer)
-        await this.#bringPictures(request, run, cwd, startedAt);
+      await pictures?.settle();
       await this.#refusedByNotice(run, startedAt);
     } catch (err) {
       return this.#endingAfterThrow(err, run, request, partial);
@@ -806,18 +812,41 @@ export class AntigravityEngine implements Engine {
   }
 
   /**
-   * The pictures Antigravity's image-generator saved in this session's brain folder during the turn
+   * The pictures Antigravity's image-generator saves in this session's brain folder
    * (`<app data>/brain/<session id>/`, the same id ACP names the session by), brought into the
    * folder the session builds (`engine-images.ts`). No ACP update names them, so the folder is
-   * read after the turn: pictures from earlier turns of a resumed session are older than it.
+   * looked at after each update, one look at a time, and once more when the turn ends: the
+   * session finds a picture in the game while its turn goes on. Pictures from earlier turns of a
+   * resumed session are older than this one; each picture is brought once.
    */
-  async #bringPictures(request: DelegateRequest, run: AntigravityRun, cwd: string, since: number): Promise<void> {
-    if (!run.sessionId || !SESSION_FOLDER.test(run.sessionId)) return;
-    const brain = path.join(antigravityAppData(this.#home), BRAIN, run.sessionId);
-    for (const file of await picturesSince(brain, since)) {
-      const landed = await bringPicture(file, brain, cwd, EngineId.Antigravity);
-      if (landed) for (const event of pictureEvents(landed)) request.onEvent?.(event);
-    }
+  #pictureCatcher(request: DelegateRequest, run: AntigravityRun, cwd: string, since: number) {
+    const brought = new Set<string>();
+    let looks = Promise.resolve();
+    let queued = false;
+    const scan = async () => {
+      queued = false;
+      if (!run.sessionId || !SESSION_FOLDER.test(run.sessionId)) return;
+      const brain = path.join(antigravityAppData(this.#home), BRAIN, run.sessionId);
+      for (const file of await picturesSince(brain, since)) {
+        if (brought.has(file)) continue;
+        const landed = await bringPicture(file, brain, cwd, EngineId.Antigravity);
+        if (!landed) continue;
+        brought.add(file);
+        for (const event of pictureEvents(landed)) request.onEvent?.(event);
+      }
+    };
+    const look = () => {
+      if (queued) return;
+      queued = true;
+      looks = looks.then(scan).catch(() => {});
+    };
+    return {
+      look,
+      settle: async () => {
+        look();
+        await looks;
+      },
+    };
   }
 
   /** The brief, plus what Antigravity can only be told: its tools, its folder, what is off limits. */

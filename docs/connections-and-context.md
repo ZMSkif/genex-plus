@@ -765,10 +765,12 @@ brief keeps the session out of: Codex's in its sign-in home (`generated_images/<
 Antigravity's in its app data (`brain/<session id>/<name>_<ms>.jpg`, the id ACP names the session
 by). The engine copies it into the session's folder under `assets/<engine>/<uuid>/`
 (`substrate/engines/engine-images.ts`): only a regular file inside that folder by real path, with a
-PNG, JPEG or WebP's own bytes, at most 32 MB. Codex's app server names each file in its
-`imageGeneration` item (`savedPath`), so it comes in as it finishes; no ACP update names
-Antigravity's, so the session's brain folder is read once the turn ends and the pictures changed
-since it began come in (Antigravity's image-generator subagent reports back within the same turn).
+whole PNG, JPEG or WebP by its own bytes (opening and closing mark), at most 32 MB. Codex's app
+server names each file in its `imageGeneration` item (`savedPath`), so it comes in as it
+finishes; no ACP update names Antigravity's, so the session's brain folder is looked at after each
+update, one look at a time, and once more when the turn ends, and each picture changed since the
+turn began comes in once (Antigravity's image-generator subagent reports back within the same
+turn, as an update). Either way the session finds its picture in the game while its turn goes on.
 The chat shows each as a GenerateImage call naming where it landed, the Assets tab groups them by
 engine, and a building session's brief says where its pictures go. A read-only session, Plan or a
 reviewer leaves them where the CLI put them; `codex exec` prints no such item, so a session there
