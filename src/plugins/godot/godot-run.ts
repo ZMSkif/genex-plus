@@ -39,6 +39,8 @@ export const GodotJob = {
   Play: "play",
   Reference: "reference",
   Export: "export",
+  /** The game's own GUT or gdUnit4 tests (`godot-tests.ts`). */
+  Test: "test",
   /** Windows: a file Genex staged put into Godot's own data folder (an export template). */
   Data: "data",
 } as const;

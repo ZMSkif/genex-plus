@@ -90,6 +90,21 @@
       "facts": ["godot-project"]
     },
     {
+      "name": "test",
+      "timeoutMs": 540000,
+      "description": "Run this game's own GUT or gdUnit4 tests headless and answer how many passed and each failure by test and message, from the JUnit report the run writes. Use it after a change to game logic, before you say the change works. The project needs GUT (addons/gut) or gdUnit4 (addons/gdUnit4); without one it says how to add it. Writes nothing but Godot's .godot cache.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The tests' folder, as res://test or test. Leave it out for res://test, else res://tests."
+          }
+        }
+      },
+      "facts": ["godot-project"]
+    },
+    {
       "name": "screenshot",
       "timeoutMs": 540000,
       "description": "See this game playing: play a scene of its Godot project in a window off the screen, press keys when you give them, and answer what each camera in the genex_shot group sees (else the scene's own camera) at a moment of play, as pictures you look at; frames adds a short recording up to that moment. Use it to check controls, motion and what a player sees.",

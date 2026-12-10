@@ -54,6 +54,15 @@ import {
 } from "./export-templates.ts";
 import { checkedCount, dataCopied, isError, MAX_PROBLEMS, problemLines, readProblems } from "./godot-output.ts";
 import {
+  clearReports,
+  findTestFramework,
+  noFramework,
+  readJunit,
+  readReport,
+  testCall,
+  testFolder,
+} from "./godot-tests.ts";
+import {
   APP_PRESET,
   type AppPlatform,
   appBytes,
@@ -162,6 +171,7 @@ export const GodotTool = {
   Multiplayer: "multiplayer",
   ExportTemplates: "export-templates",
   AppExport: "app-export",
+  Test: "test",
 } as const;
 type GodotTool = (typeof GodotTool)[keyof typeof GodotTool];
 const TOOL_NAMES: ReadonlySet<string> = new Set(Object.values(GodotTool));
@@ -213,6 +223,13 @@ const NEW_GAME = "godot__new-game";
  * toolbar, Live's card, Set up's question and the panel's answers) are functions, translated when said.
  */
 const MESSAGE = {
+  NoTestReport:
+    "The tests wrote no report: the run stopped before its end. Its output is below; call check for parse errors.",
+  TestsTimedOut: "The tests ran past their time and wrote no report.",
+  TestsRan: (tests: number, passed: number, failed: number, skipped: number) =>
+    tests === 0
+      ? "The report holds no tests: put test scripts (test_*.gd) in the test folder."
+      : `${tests} tests: ${passed} passed, ${failed} failed, ${skipped} skipped.`,
   UnknownAction: (name: string) => t("Unknown Godot action: {name}", { name }),
   UnknownTool: (name: string) => `Unknown Godot tool: ${name}`,
   NoGodot:
@@ -516,6 +533,48 @@ async function check(deps: GodotBackendDeps, context: PluginContext) {
     warnings: problemLines(warnings.slice(0, MAX_PROBLEMS)),
     ...(errors.length > MAX_PROBLEMS ? { moreErrors: errors.length - MAX_PROBLEMS } : {}),
     summary: checkSummary(result),
+  };
+}
+
+/** The end of what a test run printed, for a run that wrote no report. */
+const TEST_OUTPUT_TAIL_CHARS = 4000;
+
+/**
+ * The agent's `test`: the game's own GUT or gdUnit4 tests, headless after an import, read from the
+ * JUnit report the run wrote. A run that wrote none failed (a parse error, a crash, a timeout).
+ */
+async function runTests(deps: GodotBackendDeps, args: Record<string, unknown>, context: PluginContext) {
+  const project = await requireProject(context);
+  const framework = (await findTestFramework(project)) ?? noFramework();
+  const folder = await testFolder(project, args.path);
+  const install = await requireGodot(deps, context);
+  const job = jobOf(context, project);
+  await deps.run(install.binary, importCall(project), job);
+  await clearReports(project);
+  const ran = await deps.run(install.binary, testCall(project, framework, folder), job);
+  const report = await readReport(project);
+  if (report === null) {
+    return {
+      ok: false,
+      framework,
+      folder,
+      tests: 0,
+      summary: ran.timedOut ? MESSAGE.TestsTimedOut : MESSAGE.NoTestReport,
+      output: ran.output.slice(-TEST_OUTPUT_TAIL_CHARS),
+    };
+  }
+  const read = readJunit(report);
+  const passed = read.tests - read.failed - read.skipped;
+  return {
+    ok: read.failed === 0 && read.tests > 0,
+    framework,
+    folder,
+    tests: read.tests,
+    passed,
+    failed: read.failed,
+    skipped: read.skipped,
+    failures: read.failures,
+    summary: MESSAGE.TestsRan(read.tests, passed, read.failed, read.skipped),
   };
 }
 
@@ -1395,6 +1454,7 @@ export function createGodotBackend(deps: GodotBackendDeps): PluginActivation {
     [GodotTool.NewGame]: (args, context) => newGame(deps, args, context),
     [GodotTool.Check]: (_args, context) => check(deps, context),
     [GodotTool.RunScene]: (args, context) => runScene(deps, args, context),
+    [GodotTool.Test]: (args, context) => runTests(deps, args, context),
     [GodotTool.Screenshot]: (args, context) => screenshot(deps, args, context),
     [GodotTool.ClassReference]: classReference(deps),
     [GodotTool.EngineStatus]: (_args, context) => engineStatus(deps, context),

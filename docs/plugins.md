@@ -4476,6 +4476,10 @@ of a stage's path (forward slashes) is named as its folder too. The Genex addon'
 (`addons/genex`, `addons/genex_multiplayer`) are made one at a time as folders of their own, and
 each file is written only while its folder still resolves to itself. A save point's or the observer's
 stills that fail answer nothing, as the checkpoint's check does.
+`test` (`godot-tests.ts`) runs the game's own GUT or gdUnit4 tests, whichever the project carries
+(Genex ships neither), headless after an import, and answers from the JUnit report they write into
+`.godot/genex-tests/`, emptied before each run: a run that wrote none failed, whatever it printed.
+A test folder named outside the project is refused before anything runs.
 A game set up for Genex's play (`genex-addon.ts`: `runtime: bridge`, the plugin's Godot as its
 engine) starts only when an agent's `computer` makes its first move, never because a chat turn
 began, and stops when that session lets go. Its observer is a `card` whose `stage-status` says where the game stands (get Godot, set
