@@ -504,8 +504,9 @@ export async function buildPlugins(root, resources, { dependencies = true } = {}
   await buildUnity(root, resources, sdk);
   await buildRoblox(root, resources, sdk);
   // This build's own plugins: Hunyuan 3D's web studio and the studio habits for Godot games.
-  for (const id of ["hunyuan-web", "godot-studio", "elevenlabs"]) await buildPlainPlugin(root, resources, id, sdk);
-  for (const id of ["hunyuan-web", "elevenlabs"]) await buildBrowserLink(root, resources, id);
+  for (const id of ["hunyuan-web", "godot-studio", "elevenlabs", "tripo", "ace-step"])
+    await buildPlainPlugin(root, resources, id, sdk);
+  for (const id of ["hunyuan-web", "elevenlabs", "tripo"]) await buildBrowserLink(root, resources, id);
   await mkdir(path.join(resources, "examples"), { recursive: true });
   await cp(path.join(root, "src/plugins/example"), path.join(resources, "examples/example"), { recursive: true });
   const examplePanel = path.join(resources, "examples/example/panel.html");

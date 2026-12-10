@@ -1,0 +1,103 @@
+{
+  "apiVersion": 3,
+  "id": "ace-step",
+  "version": "0.1.0",
+  "name": "ACE-Step Music",
+  "publisher": "ZMSkif (local)",
+  "description": "Music for the game made on this computer by ACE-Step 1.5 (MIT code and weights; its music may be used commercially). Needs Windows and an NVIDIA graphics card with at least 6 GB of memory. Install it once on this page: a 2.4 GB download, then about 10 GB of model weights. No account or credits.",
+  "backend": "backend.mjs",
+  "capabilities": ["network", "project.write"],
+  "network": {
+    "hosts": ["files.acemusic.ai", "127.0.0.1"]
+  },
+  "tools": [
+    {
+      "name": "make-music",
+      "description": "Make one music track with ACE-Step on this computer and deliver it into the game as an MP3 with a provenance.json beside it (prompt, seconds, model, sha256, MIT license). Free and local. Describe the style, mood, instruments and tempo in prompt; leave lyrics out for instrumental music, which most game music is. It starts ACE-Step's local server when it is stopped; a refusal coded server-starting means it is still loading (its first start downloads about 10 GB of weights), so try again in a few minutes. Refused with unsupported when this computer has no NVIDIA GPU with 6 GB, and with not-installed until the person installs ACE-Step on the plugin's page. Returns the game-relative paths.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "The style, mood, instruments and tempo, for example: calm fantasy village, acoustic guitar and flute, 90 bpm, loopable. At most 1000 characters."
+          },
+          "lyrics": {
+            "type": "string",
+            "description": "Optional lyrics with section tags such as [Verse] and [Chorus], at most 4000 characters. Left out: an instrumental track."
+          },
+          "seconds": {
+            "type": "number",
+            "description": "Optional length in seconds, 10 to 240. Left out: 60."
+          },
+          "name": {
+            "type": "string",
+            "description": "File name to save as, without folders, ending in .mp3, for example village_theme.mp3. Letters, digits, dashes and underscores."
+          }
+        },
+        "required": ["prompt", "name"]
+      },
+      "asset": {
+        "kind": "music",
+        "prompt": "prompt",
+        "tool": "ACE-Step"
+      },
+      "timeoutMs": 540000
+    },
+    {
+      "name": "status",
+      "description": "Whether ACE-Step can make music on this computer: the GPU, whether it is installed or installing, and whether its local server runs. Read-only and free. When it can't, the answer says what to tell the person.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "ace-step",
+      "summary": "How to make game music locally with ACE-Step: prompts that work, instrumental versus lyrics, lengths and loops, and what each refusal means. Read before any ACE-Step work.",
+      "file": "skills/ace-step/SKILL.md"
+    }
+  ],
+  "panels": [
+    {
+      "id": "setup",
+      "title": "ACE-Step Music",
+      "file": "panel.html",
+      "placement": "settings"
+    }
+  ],
+  "settings": [],
+  "actions": [
+    {
+      "name": "status",
+      "label": "GPU, install and server"
+    },
+    {
+      "name": "install",
+      "label": "Install ACE-Step",
+      "confirmation": "Download ACE-Step 1.5 for Windows (2.4 GB) into this plugin's storage, unpack it (about 8.2 GB) and start it once, so it downloads its model weights from Hugging Face (about 10 GB). It needs about 21 GB free on that drive. ACE-Step runs as a program on this computer, outside Genex's sandbox, and listens only on 127.0.0.1:8001.",
+      "native": true
+    },
+    {
+      "name": "cancel-install",
+      "label": "Cancel install"
+    },
+    {
+      "name": "start-server",
+      "label": "Start ACE-Step",
+      "native": true
+    },
+    {
+      "name": "stop-server",
+      "label": "Stop ACE-Step",
+      "native": true
+    },
+    {
+      "name": "remove",
+      "label": "Remove ACE-Step",
+      "confirmation": "Stop ACE-Step and delete it, its model weights and any partial download from this plugin's storage (about 18 GB). Music already delivered to games stays.",
+      "native": true
+    }
+  ]
+}

@@ -152,13 +152,16 @@ export function accountFrom(url, site) {
   }
   const page = `${landed.host}${landed.pathname}`;
   if (landed.host !== new URL(site.url).host) return { account: AccountState.Unknown, page };
+  // A site that shows Sign in on its own page, without sending a signed-out visitor anywhere,
+  // gives no sign of the account: it is not guessed.
+  if (!site.signedOut) return { account: AccountState.Unknown, page };
   const out = site.signedOut.test(landed.pathname);
   return { account: out ? AccountState.SignedOut : AccountState.SignedIn, page };
 }
 
 /**
  * Check Chrome and the person's account on `site` ({url, signedOut}: the page to open and the
- * pattern of its sign-in paths). Opens the page in a background tab of the person's own Chrome
+ * pattern of its sign-in paths, or null for a site whose landing tells nothing of the account). Opens the page in a background tab of the person's own Chrome
  * and closes it again. Chrome asks the person to allow the connection first.
  */
 export async function checkBrowser(site, options = {}) {

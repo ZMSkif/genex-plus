@@ -78,6 +78,12 @@ describe("the Browser check", () => {
     });
   }
 
+  it("does not guess the account on a site whose landing tells nothing of it", () => {
+    const studio = { url: "https://studio.tripo3d.ai/workspace/generate", signedOut: null };
+    const landed = accountFrom("https://studio.tripo3d.ai/workspace/generate", studio);
+    assert.deepEqual(landed, { account: AccountState.Unknown, page: "studio.tripo3d.ai/workspace/generate" });
+  });
+
   it("keeps a page's host and path, never its query", () => {
     assert.equal(
       accountFrom("https://elevenlabs.io/app/sign-in?token=secret", ELEVEN).page,

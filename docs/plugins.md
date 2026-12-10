@@ -49,11 +49,17 @@ capabilities, escaping paths, symlinks and incompatible API versions are rejecte
 started by `chrome-link.mjs` against the person's own Chrome, with usage statistics, CrUX and update
 checks off), `godot-studio` (studio-habit skills, the `log-asset` tool and the Tech Artist and QA
 workers) and `elevenlabs` (voice and sound effects by API key, kept through its panel's `connect`,
-or in the person's Chrome with its own `chrome` server and `import-download` from Downloads).
-Both web-studio plugins share one Browser section on their page (`browser-check.mjs`,
+or in the person's Chrome with its own `chrome` server and `import-download` from Downloads)
+and `tripo` (3D models by Tripo API key, polled to the end and delivered as GLB, with `fetch-task`
+for a task that outlived its call; or Tripo Studio in the person's Chrome, `import-download`).
+`ace-step` makes music locally with ACE-Step 1.5 (MIT): it needs an NVIDIA GPU with 6 GB and a CUDA 12.8
+driver (`nvidia-smi`), else it says the computer is not supported; its panel installs the portable
+Windows package into plugin storage and its backend runs the local server on 127.0.0.1:8001 itself,
+outside ProcessSandbox like Godot's editor, stopping it after 20 idle minutes.
+The web-studio plugins share one Browser section on their page (`browser-check.mjs`,
 `browser-panel.html` in `hunyuan-web`): remote debugging on, Chrome's Allow answered, signed in to
 the site (where a background tab lands), each a coloured line.
-The Plugins page lists what is still coming (`ComingSoon.tsx`, Meshy). All three, and upstream's Godot plugin, start on from the first launch. A seed replaces a profile's copy only
+The Plugins page lists what is still coming (`ComingSoon.tsx`, Meshy). All of them, and upstream's Godot plugin, start on from the first launch. A seed replaces a profile's copy only
 when its version is higher, so every change to a plugin here raises its version, and after merging
 upstream ours stays above upstream's. `npm run fork:updates` fetches upstream (read only) and lists
 the commits waiting, the plugins upstream changed and the pinned package's latest version.

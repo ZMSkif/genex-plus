@@ -1,0 +1,165 @@
+<!doctype html>
+<meta charset="utf-8" />
+<style>
+  body { font: 14px system-ui; background: #17191c; color: #eee; padding: 18px; margin: 0; }
+  h3 { margin: 18px 0 6px; }
+  p { color: #b8bcc2; line-height: 1.45; margin: 0 0 10px; }
+  button { font: inherit; padding: 8px 10px; border-radius: 6px; border: 1px solid #4a4f55; background: #24272b; color: #eee; cursor: pointer; margin: 0 8px 8px 0; }
+  button.primary { background: #2f5bd3; border-color: #2f5bd3; }
+  button:disabled { opacity: 0.6; cursor: default; }
+  .value { color: #eee; overflow-wrap: anywhere; }
+  .warn { color: #f0b35a; }
+  progress { width: 100%; margin-bottom: 10px; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; background: #101214; border-radius: 6px; padding: 8px; color: #b8bcc2; font-size: 12px; }
+  #error { color: #ff8a80; }
+</style>
+<h2 data-panel-head>ACE-Step Music</h2>
+<p>Agents make music for the game on this computer with ACE-Step 1.5. Free and local, no account. Its code and weights are MIT licensed, so the music may be used commercially.</p>
+
+<h3>Graphics card</h3>
+<p id="gpu" class="value" role="status">Checking…</p>
+
+<h3>ACE-Step</h3>
+<p id="install-state" class="value" role="status">Checking…</p>
+<p id="install-path" class="value"></p>
+<progress id="progress" hidden></progress>
+<button type="button" id="install" class="primary" hidden>Install ACE-Step</button>
+<button type="button" id="cancel" hidden>Cancel install</button>
+<button type="button" id="remove" hidden>Remove ACE-Step</button>
+
+<h3>Local server</h3>
+<p id="server" class="value" role="status">Checking…</p>
+<button type="button" id="start" hidden>Start ACE-Step</button>
+<button type="button" id="stop" hidden>Stop ACE-Step</button>
+<pre id="log" hidden></pre>
+
+<p id="error" role="alert"></p>
+<button type="button" id="recheck">Check again</button>
+<!-- STUDIO_PANEL_SDK -->
+<script>
+  const $ = (id) => document.getElementById(id);
+  const GB = 1e9;
+  const gb = (bytes) => `${(bytes / GB).toFixed(1)} GB`;
+  const PHASE = {
+    downloading: "Downloading",
+    verifying: "Checking the download",
+    extracting: "Unpacking (about 8 GB; this takes several minutes)",
+    ready: "Installed",
+    failed: "The install failed",
+    cancelled: "The install was cancelled; Install resumes the download",
+    interrupted: "The install was interrupted; Install resumes the download",
+  };
+  const SERVER = {
+    ready: "Running on {address}.",
+    starting: "Starting. Its first start downloads about 10 GB of model weights; later starts take a minute or two.",
+    stopped: "Stopped. It starts by itself when an agent makes music.",
+    failed: "It stopped while starting; the end of its log is below.",
+  };
+  let busy = false;
+  let refreshing = false;
+  let closed = false;
+
+  function showGpu(gpu) {
+    $("gpu").textContent = gpu.state === "ready" ? `Supported: ${gpu.detail}` : `Not supported on this computer. ${gpu.detail}`;
+    $("gpu").className = gpu.state === "ready" ? "value" : "value warn";
+  }
+
+  /** Where the install stands, in words. */
+  function jobWords(job) {
+    const progress = job.phase === "downloading" ? ` · ${gb(job.completed)} of ${gb(job.total)}` : "";
+    const error = job.error ? ` · ${job.error}` : "";
+    return `${PHASE[job.phase] ?? job.phase}${progress}${error}`;
+  }
+
+  /** What Install would download and the room it needs, beside the drive's free space. */
+  function offerWords(s) {
+    const free = s.disk.free === null ? "" : ` This drive has ${gb(s.disk.free)} free.`;
+    return ` Install downloads ${gb(s.download.bytes)} and then about ${gb(s.download.weightsBytes)} of model weights, about ${gb(s.disk.needed)} in all.${free}`;
+  }
+
+  function installWords(s, active, supported) {
+    const job = s.installation;
+    if (s.installed && !active) {
+      const size = s.installed.bytes ? `${gb(s.installed.bytes)} unpacked, plus its model weights.` : "";
+      return `Installed. ${size}`;
+    }
+    const words = job ? jobWords(job) : "Not installed.";
+    return !s.installed && !active && supported ? words + offerWords(s) : words;
+  }
+
+  function showInstall(s) {
+    const job = s.installation;
+    const active = Boolean(job?.active);
+    const supported = s.gpu.state === "ready";
+    $("install-state").textContent = installWords(s, active, supported);
+    $("install-path").textContent = s.installed ? `In ${s.installed.path}` : "";
+    $("progress").hidden = !(active && job.phase === "downloading");
+    if (active) {
+      $("progress").max = job.total;
+      $("progress").value = job.completed;
+    }
+    $("install").hidden = Boolean(s.installed) || active || !supported;
+    $("cancel").hidden = !active;
+    $("remove").hidden = !(s.installed || (job && !active));
+  }
+
+  function showServer(s) {
+    const server = s.server;
+    let words = (SERVER[server.state] ?? server.state).replace("{address}", server.address);
+    if (server.foreign) words = `Another program answers on ${server.address}; ACE-Step can't use it until it stops.`;
+    $("server").textContent = words;
+    const usable = Boolean(s.installed) && s.gpu.state === "ready" && !s.installation?.active;
+    $("start").hidden = !usable || server.state === "ready" || server.state === "starting";
+    $("stop").hidden = !server.ours;
+    $("log").hidden = !server.log;
+    $("log").textContent = server.log;
+  }
+
+  async function refresh(fresh) {
+    if (refreshing || closed) return;
+    refreshing = true;
+    try {
+      const s = await studioPlugin.call("action", "status", { fresh: Boolean(fresh) });
+      if (closed) return;
+      showGpu(s.gpu);
+      showInstall(s);
+      showServer(s);
+    } catch (error) {
+      if (!closed) $("error").textContent = String(error.message || error);
+    } finally {
+      refreshing = false;
+    }
+  }
+
+  async function run(name, timeoutMs) {
+    if (busy) return;
+    busy = true;
+    $("error").textContent = "";
+    for (const id of ["install", "cancel", "remove", "start", "stop"]) $(id).disabled = true;
+    try {
+      await studioPlugin.call("action", name, {}, timeoutMs ? { timeoutMs } : undefined);
+    } catch (error) {
+      if (!closed) $("error").textContent = error.code === "cancelled" ? "Nothing changed." : String(error.message || error);
+    } finally {
+      busy = false;
+      for (const id of ["install", "cancel", "remove", "start", "stop"]) $(id).disabled = false;
+      void refresh();
+    }
+  }
+
+  $("install").onclick = () => run("install");
+  $("cancel").onclick = () => run("cancel-install", 120000);
+  $("remove").onclick = () => run("remove", 600000);
+  $("start").onclick = () => run("start-server");
+  $("stop").onclick = () => run("stop-server");
+  $("recheck").onclick = () => {
+    $("error").textContent = "";
+    void refresh(true);
+  };
+  void refresh(true);
+  const timer = setInterval(() => void refresh(false), 3000);
+  window.addEventListener("pagehide", () => {
+    closed = true;
+    clearInterval(timer);
+  });
+</script>

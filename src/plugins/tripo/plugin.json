@@ -1,0 +1,225 @@
+{
+  "apiVersion": 3,
+  "id": "tripo",
+  "version": "0.1.0",
+  "name": "Tripo 3D",
+  "publisher": "ZMSkif (local)",
+  "description": "3D models from Tripo, two ways: with your Tripo API key (saved on this page), or in your own signed-in Chrome on Tripo Studio with no key. Each GLB arrives in the game with a provenance record.",
+  "backend": "backend.mjs",
+  "capabilities": ["network", "credentials", "project.write"],
+  "network": {
+    "hosts": ["openapi.tripo3d.ai", "tripo-data.rg1.data.tripo3d.com", "cdn.tripo3d.ai", "127.0.0.1"]
+  },
+  "tools": [
+    {
+      "name": "balance",
+      "description": "The person's Tripo API balance (needs the API key): available and frozen credits, and the same in USD. Read-only and free.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "text-to-model",
+      "description": "Make one 3D model from a text prompt through Tripo's API (needs the API key), wait for it, and deliver it into the game's assets as a GLB with provenance.json. Spends the account's Tripo credits. One call per model the game needs; never batches of variants. Takes a few minutes.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "What the model is, at most 1024 characters, e.g. \"a low wooden treasure chest with iron bands\"."
+          },
+          "name": {
+            "type": "string",
+            "description": "The file name in the game, ending in .glb, e.g. treasure_chest.glb."
+          },
+          "texture": {
+            "type": "boolean",
+            "description": "Optional: false for an untextured mesh (cheaper). Textured with PBR maps by default."
+          }
+        },
+        "required": ["prompt", "name"]
+      },
+      "confirmation": "Makes a 3D model with your Tripo API key: spends your Tripo API credits.",
+      "onAccount": true,
+      "timeoutMs": 540000,
+      "asset": {
+        "kind": "model",
+        "prompt": "prompt",
+        "tool": "Tripo"
+      }
+    },
+    {
+      "name": "rig",
+      "description": "Add a skeleton to a model Tripo made in the last seven days (needs the API key; the task id from tripo__text-to-model's answer), and deliver the rigged GLB into the game's assets with provenance.json. Spends the account's Tripo credits. Takes a few minutes.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "string",
+            "description": "The Tripo task id of the model to rig, from an earlier tripo__text-to-model answer."
+          },
+          "name": {
+            "type": "string",
+            "description": "The file name in the game, ending in .glb, e.g. knight_rigged.glb."
+          },
+          "rigType": {
+            "type": "string",
+            "description": "Optional: biped (default), quadruped, hexapod, octopod, avian, serpentine, aquatic or others."
+          }
+        },
+        "required": ["task", "name"]
+      },
+      "confirmation": "Rigs a model with your Tripo API key: spends your Tripo API credits.",
+      "onAccount": true,
+      "timeoutMs": 540000,
+      "asset": {
+        "kind": "rigged-model",
+        "prompt": "task",
+        "tool": "Tripo"
+      }
+    },
+    {
+      "name": "fetch-task",
+      "description": "Bring the finished model of an earlier Tripo task into the game's assets (needs the API key): use it when tripo__text-to-model or tripo__rig ran out of time with the task still running. Waits for the task, spends nothing new.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "string",
+            "description": "The Tripo task id from the earlier answer."
+          },
+          "name": {
+            "type": "string",
+            "description": "The file name in the game, ending in .glb."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Optional: the prompt the task was made from, for its provenance."
+          }
+        },
+        "required": ["task", "name"]
+      },
+      "timeoutMs": 540000,
+      "asset": {
+        "kind": "model",
+        "prompt": "prompt",
+        "tool": "Tripo"
+      }
+    },
+    {
+      "name": "downloads",
+      "description": "List the 3D model files (.glb, .fbx, .obj) saved to the person's Downloads folder in the last two hours, newest first. Use it after exporting and downloading a model on Tripo Studio in the browser, to find the file to import.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "import-download",
+      "description": "Bring one model file the browser just saved to Downloads (from Tripo Studio's Export and Download) into the game's assets, with provenance.json. Takes only a plain file name from tripo__downloads, saved in the last two hours.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The file's name in Downloads, exactly as tripo__downloads lists it."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name in the game without extension, e.g. treasure_chest."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "The prompt or description it was made from."
+          }
+        },
+        "required": ["file", "name"]
+      },
+      "asset": {
+        "kind": "model",
+        "prompt": "prompt",
+        "tool": "Tripo"
+      }
+    }
+  ],
+  "mcpServers": [
+    {
+      "id": "chrome",
+      "transport": "stdio",
+      "command": "node",
+      "args": ["chrome-link.mjs"],
+      "cwd": "storage",
+      "toolPolicy": {
+        "deny": [
+          "lighthouse_audit",
+          "performance_start_trace",
+          "performance_stop_trace",
+          "performance_analyze_insight",
+          "take_heapsnapshot",
+          "screencast_start",
+          "screencast_stop",
+          "set_logpoints",
+          "emulate",
+          "get_devtools_comments",
+          "resolve_devtools_comment",
+          "reveal_in_devtools",
+          "open_devtools",
+          "get_css_styles"
+        ]
+      },
+      "reads": ["list_pages", "select_page", "wait_for", "list_console_messages", "get_console_message"],
+      "maxTools": 32,
+      "callTimeoutMs": 180000,
+      "description": "The person's own Chrome, where they are signed in to Tripo Studio: open the generate page, type the prompt, press the site's own Generate, Export and Download buttons. Needs remote debugging turned on once at chrome://inspect/#remote-debugging; Chrome then asks the person to allow each new connection."
+    }
+  ],
+  "skills": [
+    {
+      "name": "tripo",
+      "summary": "How to make 3D models with Tripo: by API key, or in the person's signed-in Chrome on Tripo Studio with no key, and bring the GLB into the game. Read before any Tripo work.",
+      "file": "skills/tripo/SKILL.md"
+    }
+  ],
+  "panels": [
+    {
+      "id": "key",
+      "title": "API key and browser",
+      "file": "panel.html",
+      "placement": "settings",
+      "width": "narrow"
+    }
+  ],
+  "settings": [],
+  "actions": [
+    {
+      "name": "connect",
+      "label": "Save API key",
+      "confirmation": "Saves this Tripo API key in Genex's protected storage on this computer. Agents can then spend your Tripo API credits, each call after you allow it."
+    },
+    {
+      "name": "unlock",
+      "label": "Use saved key",
+      "confirmation": "Unlocks the saved Tripo API key for this session."
+    },
+    {
+      "name": "disconnect",
+      "label": "Remove API key",
+      "confirmation": "Removes the saved Tripo API key from this computer."
+    },
+    {
+      "name": "key-state",
+      "label": "Key state"
+    },
+    {
+      "name": "browser-state",
+      "label": "Browser state"
+    },
+    {
+      "name": "check-browser",
+      "label": "Check browser",
+      "native": true
+    }
+  ],
+  "toolbar": []
+}
