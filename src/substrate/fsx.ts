@@ -319,6 +319,32 @@ export async function ensureDirsWhereMade(
   });
 }
 
+/**
+ * Makes each folder, first taking away the empty file a sandbox stamped in its place: on Windows
+ * srt-win marks a missing deny path by creating an empty file there, which then stands where the
+ * folder belongs. Answers the folders there are now; one a link or a file with content stands in
+ * the way of is left untouched and handed to `skipped`.
+ */
+export async function ensureFoldersOverPlaceholders(
+  dirs: readonly string[],
+  skipped: (dir: string, err: unknown) => void,
+): Promise<string[]> {
+  const made: string[] = [];
+  for (const dir of dirs) {
+    try {
+      const found = await lstat(dir).catch(() => null);
+      if (found?.isSymbolicLink()) throw new Error("a link stands where the folder goes");
+      const placeholder = found?.isFile() === true && found.size === 0;
+      if (placeholder) await unlink(dir);
+      await mkdir(dir, { recursive: true });
+      made.push(dir);
+    } catch (err) {
+      skipped(dir, err);
+    }
+  }
+  return made;
+}
+
 export async function pathExists(p: string): Promise<boolean> {
   try {
     await access(p, FS.F_OK);

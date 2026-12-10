@@ -124,7 +124,13 @@ import { FastDecisions } from "./core/fast-decisions.ts";
 import { EngineRegistry } from "../substrate/engines/registry.ts";
 import type { Engine, LiveToolResult } from "../substrate/engines/types.ts";
 import { EventStore } from "../substrate/event-store.ts";
-import { atomicWriteJson, ensureDir, ensureDirsWhereMade, readJsonIfExists } from "../substrate/fsx.ts";
+import {
+  atomicWriteJson,
+  ensureDir,
+  ensureDirsWhereMade,
+  ensureFoldersOverPlaceholders,
+  readJsonIfExists,
+} from "../substrate/fsx.ts";
 import type { ExportResult } from "../substrate/game-export.ts";
 import {
   adoptStep,
@@ -298,6 +304,11 @@ const HARNESS_CRASH_LOOP = { count: 3, windowMs: 5 * MINUTE_MS } as const;
 const GAMES_ROOT_FILE = "games-root.json";
 /** The folder in the sandbox's scratch where each engine plugin's sandbox job keeps its own. */
 const PLUGIN_JOBS_FOLDER = "plugin-jobs";
+/**
+ * The harness folders no agent process may write (R4: the judge rubrics; B7: prompts and skills,
+ * changed only through the host). They are made before the sandbox denies them.
+ */
+const HARNESS_FROZEN_FOLDERS = ["judge", "prompts", "skills"] as const;
 /** The folder in the sandbox's scratch where a local room's validation keeps its own. */
 const GENEX_ROOM_FOLDER = "genex-room";
 /** The room-module toolchain in the Genex plugin's build, beside its pinned CLI. */
@@ -1218,6 +1229,12 @@ export class StudioCore {
         )
       : [];
     if (windows) await mkdir(this.layout.nativeRuntimes, { recursive: true });
+    const frozen = HARNESS_FROZEN_FOLDERS.map((name) => path.join(this.layout.harnessWs, name));
+    // A frozen folder must exist before the sandbox denies it: srt-win stamps a missing deny path
+    // with an empty file, which then stands where the harness reads its skills (ENOTDIR).
+    await ensureFoldersOverPlaceholders(frozen, (dir, err) =>
+      this.options.onLog?.(`[core] a harness folder could not be made: ${dir}: ${errorMessage(err)}`, "stderr"),
+    );
     return ProcessSandbox.create({
       writableRoots: [
         this.layout.workspaces,
@@ -1236,9 +1253,7 @@ export class StudioCore {
       // B7: prompts and skills are the agent's operating rules; it changes them only through
       // the host (`guardian.write_self`), which tries, snapshots and records every change.
       denyWrite: [
-        path.join(this.layout.harnessWs, "judge"),
-        path.join(this.layout.harnessWs, "prompts"),
-        path.join(this.layout.harnessWs, "skills"),
+        ...frozen,
         ...claudeFolderDenyWrites(
           this.layout.gamesRoot,
           games.map((game) => game.dir),

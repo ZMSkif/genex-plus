@@ -17,6 +17,7 @@ import {
   writeFileInDir,
   createFileInDir,
   ensureDirsWhereMade,
+  ensureFoldersOverPlaceholders,
 } from "../../src/substrate/fsx.ts";
 import { tmpDir } from "../helpers/tmp.ts";
 
@@ -340,4 +341,44 @@ it("ensureDirsWhereMade makes the folders it can and leaves out, untouched, one 
   assert.equal((await stat(cases[0].dir)).isDirectory(), true);
   assert.equal(await readFile(cacheFile, "utf8"), "a file, not a folder", "the file in the way is not touched");
   assert.equal(await readFile(takenFile, "utf8"), "also a file");
+});
+
+it("ensureFoldersOverPlaceholders turns the sandbox's empty placeholder into the folder and leaves anything else untouched", async () => {
+  // Field case (Windows dev profile): srt-win stamps a missing deny path by making an empty file
+  // there, so the harness's `skills` and `judge` became files and reading the skills failed with
+  // ENOTDIR on every start.
+  const root = await tmpDir("placeholders-");
+  const placeholder = path.join(root, "skills");
+  const real = path.join(root, "judge");
+  const written = path.join(root, "notes");
+  const missing = path.join(root, "prompts");
+  await writeFile(placeholder, "");
+  await mkdir(real);
+  await writeFile(path.join(real, "rubric.md"), "kept");
+  await writeFile(written, "a file with content is somebody's, not a placeholder");
+  const left: string[] = [];
+  const made = await ensureFoldersOverPlaceholders([placeholder, real, written, missing], (dir) => left.push(dir));
+  assert.deepEqual(made, [placeholder, real, missing]);
+  assert.deepEqual(left, [written]);
+  assert.ok((await stat(placeholder)).isDirectory());
+  assert.ok((await stat(missing)).isDirectory());
+  assert.equal(await readFile(path.join(real, "rubric.md"), "utf8"), "kept");
+  assert.equal(await readFile(written, "utf8"), "a file with content is somebody's, not a placeholder");
+});
+
+it("ensureFoldersOverPlaceholders never follows or removes a link standing where the folder goes", async () => {
+  const root = await tmpDir("placeholder-link-");
+  const outside = path.join(root, "outside.txt");
+  await writeFile(outside, "");
+  const link = path.join(root, "skills");
+  try {
+    await symlink(outside, link, "file");
+  } catch {
+    return; // Windows without the symlink privilege: nothing to check here.
+  }
+  const left: string[] = [];
+  const made = await ensureFoldersOverPlaceholders([link], (dir) => left.push(dir));
+  assert.deepEqual(made, []);
+  assert.deepEqual(left, [link]);
+  assert.ok((await stat(outside)).isFile());
 });
