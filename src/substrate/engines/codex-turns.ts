@@ -105,6 +105,7 @@ const AppServerItem = {
   McpToolCall: "mcpToolCall",
   DynamicToolCall: "dynamicToolCall",
   WebSearch: "webSearch",
+  ImageGeneration: "imageGeneration",
 } as const;
 
 /** What Codex asks to run beyond its box: a command, or a change to files. */
@@ -667,6 +668,12 @@ const ITEMS: Record<string, (item: Message) => Message> = {
     status: execStatus(item.status),
   }),
   [AppServerItem.WebSearch]: (item) => ({ id: item.id, type: CodexItem.WebSearch, query: text(item.query) }),
+  [AppServerItem.ImageGeneration]: (item) => ({
+    id: item.id,
+    type: CodexItem.ImageGeneration,
+    saved_path: text(item.savedPath),
+    status: execStatus(item.status),
+  }),
 };
 
 /** A reasoning item's words: its summary, or its raw content when it has no summary. */
@@ -676,7 +683,7 @@ function reasoningText(item: Message): string {
 }
 
 /** An item notification as the exec event of the same name; an item exec never prints is skipped. */
-function itemEvents(type: string, item: unknown): Message[] {
+export function itemEvents(type: string, item: unknown): Message[] {
   const shape = ITEMS[text(record(item).type)];
   return shape ? [{ type, item: shape(record(item)) }] : [];
 }

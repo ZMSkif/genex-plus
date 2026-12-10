@@ -26,6 +26,14 @@ export function offLimitsNote(dirs: string[]): string {
 }
 
 /**
+ * Where the pictures a writing session makes with Codex's own image tool end up: the studio copies
+ * each finished one out of the CLI's home, which the brief keeps the session out of.
+ */
+export function imagesNote(): string {
+  return "\n\nPictures you make with your image tool are copied by the studio into assets/codex/<id>/ in this folder as each one finishes; the chat shows the file. Use them from there (move or rename them as the game needs). Never copy them out of your own home folder yourself.";
+}
+
+/**
  * A read-only session's orientation (a reviewer, a reader): the build it tests, and
  * the only place it can write. No lead is read-only, so none reads this.
  */

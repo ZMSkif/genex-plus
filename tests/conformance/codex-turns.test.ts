@@ -9,7 +9,7 @@
  * bridge: off by default, an older CLI, a server that refuses the tools.
  */
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { pathExists } from "../../src/substrate/fsx.ts";
@@ -920,6 +920,38 @@ describe("Auto on Codex: who is checked, and where it runs", () => {
     assert.equal(resumed.start?.method, "thread/resume", "a resumed session is resumed on the app server");
     assert.equal(resumed.start?.params?.threadId, "chat-thread");
     assert.equal(resumed.start?.params?.approvalPolicy, "on-request");
+  });
+
+  it("a picture Codex's image tool made comes into the game's assets/codex, and the chat shows where", async () => {
+    let saved = "";
+    const server = scriptedAppServer(async (peer) => {
+      await handshake(peer);
+      await startTurn(peer);
+      peer.send(
+        notify("item/completed", {
+          item: { id: "ig-1", type: "imageGeneration", status: "completed", savedPath: saved },
+        }),
+      );
+      peer.send({
+        method: "turn/completed",
+        params: { threadId: THREAD, turn: { id: TURN, items: [], status: "completed" } },
+      });
+    });
+    const { engine, root } = await engineWith({ appServerFn: server.fn, execFn: checkingExec().fn });
+    const thread = path.join(root, "codex-home", "generated_images", "thread-1");
+    await mkdir(thread, { recursive: true });
+    saved = path.join(thread, "ig-1.png");
+    await writeFile(saved, Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    const game = path.join(root, "game");
+    await mkdir(game, { recursive: true });
+    const events: Array<{ type: string; payload: any }> = [];
+    const { permissions } = autoChat();
+    await engine.delegate({ cwd: game, prompt: "Draw a coin", permissions, onEvent: (event) => events.push(event) });
+    assert.equal(server.launches.length, 1, "on the app server");
+    const [id] = await readdir(path.join(game, "assets", "codex"));
+    assert.deepEqual(await readdir(path.join(game, "assets", "codex", id ?? "")), ["ig-1.png"]);
+    const shown = events.flatMap((event) => event.payload?.parts ?? []).find((part) => part.name === "GenerateImage");
+    assert.equal(shown?.input, `assets/codex/${id}/ig-1.png`);
   });
 
   it("a worker in Auto with nobody to ask: what the check cannot decide does not run", async () => {

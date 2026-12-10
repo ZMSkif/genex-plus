@@ -30,6 +30,11 @@ export const CodexItem = {
    * this spelling is the studio's own, for the app server's `dynamicToolCall`.
    */
   DynamicToolCall: "dynamic_tool_call",
+  /**
+   * A picture Codex's own image tool made, with the file it saved (`saved_path`). The studio's
+   * spelling for the app server's `imageGeneration`; `codex exec` prints no such item.
+   */
+  ImageGeneration: "image_generation",
 } as const;
 export type CodexItem = (typeof CodexItem)[keyof typeof CodexItem];
 

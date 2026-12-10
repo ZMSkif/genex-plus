@@ -983,6 +983,16 @@ describe("codex endings that must not lose the interview", () => {
     assert.equal(result.summary, "Autopilot is commissioned.");
     assert.equal(result.stopReason, "completed");
     assert.equal(translateEvent({ type: "turn.completed", usage: {} })!.completed, true);
+    // A picture Codex's image tool saved is named for the studio to bring in, and logs nothing itself.
+    const picture = translateEvent({
+      type: "item.completed",
+      item: { id: "ig", type: "image_generation", saved_path: "/home/.codex/generated_images/t/ig.png" },
+    })!;
+    assert.deepEqual(picture, { events: [], images: ["/home/.codex/generated_images/t/ig.png"] });
+    assert.deepEqual(
+      translateEvent({ type: "item.completed", item: { id: "ig", type: "image_generation" } })!.images,
+      [],
+    );
     // A turn that really failed still fails: nothing completes after it.
     const { fn: failing } = fakeExec([
       { type: "thread.started", thread_id: "01a0-thread" },

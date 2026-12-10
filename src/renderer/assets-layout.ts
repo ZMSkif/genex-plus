@@ -19,6 +19,7 @@ import { type AssetKind, type AssetSource, assetKind, type ProjectAsset } from "
 import { t } from "../shared/i18n.ts";
 import { AssetOrder } from "./assets-filter.ts";
 import { FREE_ASSET_SOURCE } from "../shared/free-assets.ts";
+import { EngineId } from "../shared/providers.ts";
 import { ASSET_LIBRARY_WORDS, FREE_ASSETS_WORDS } from "./words.ts";
 
 /** The sources the studio names itself (`AssetSource`); any other source is a plugin id. */
@@ -95,6 +96,8 @@ const SOURCE_LABEL = new Map<string, string>([
   [Source.Library, ASSET_LIBRARY_WORDS.myLibrary],
   [Source.Community, ASSET_LIBRARY_WORDS.community],
   [Source.Free, FREE_ASSETS_WORDS.heading],
+  // Pictures Codex's own image tool made, brought into `assets/codex/<uuid>/` by the engine.
+  [EngineId.Codex, "Codex"],
   [Source.Imported, t("Your files")],
 ]);
 

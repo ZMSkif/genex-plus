@@ -57,6 +57,7 @@ import {
   type CodexAuthStatus,
 } from "./codex-cli.ts";
 import { credentialHomes } from "../credential-homes.ts";
+import { bringCodexImage } from "./codex-images.ts";
 import { neverTouchWhole, writableRoots } from "./never-touch.ts";
 import { normalizeCodexUsage, type ProviderUsage } from "../../shared/provider-usage.ts";
 import { LOCK_RECOVERY_DIR, releaseStaleLocks } from "./ownership-locks.ts";
@@ -115,7 +116,14 @@ import {
 } from "./common.ts";
 import { StudioTool, studioToolName } from "./studio-tool-prompts.ts";
 import { limitResetMs } from "./limit-reset.ts";
-import { JUDGE_RULES, dynamicToolsNote, offLimitsNote, planModeNote, readOnlyNote } from "./codex-prompts.ts";
+import {
+  JUDGE_RULES,
+  dynamicToolsNote,
+  imagesNote,
+  offLimitsNote,
+  planModeNote,
+  readOnlyNote,
+} from "./codex-prompts.ts";
 import { textsAsSent } from "./genex-mark-prompts.ts";
 import { engineMode, PermissionMode } from "../../shared/permissions.ts";
 import { MINUTE_MS, SECOND_MS } from "../../shared/duration.ts";
@@ -230,6 +238,8 @@ const AUTH_CACHE_MS = 15 * SECOND_MS;
 const METADATA_POLL_MS = 5 * SECOND_MS;
 /** The end of stderr kept for a failure's explanation. */
 const STDERR_TAIL_CHARS = 4_000;
+/** The tool name a picture Codex made shows under in the chat, the file it landed in as its input. */
+const IMAGE_TOOL = "GenerateImage";
 /** How long a stopped CLI gets between SIGTERM and SIGKILL. */
 const KILL_GRACE_MS = 5 * SECOND_MS;
 /** The CLI command Compact Now's app server runs as (codex-app-server.ts). */
@@ -1143,6 +1153,7 @@ export class CodexEngine implements Engine {
             ctx.scratch,
           ),
       offLimitsNote(offLimits),
+      request.readOnly || request.reviewer ? "" : imagesNote(),
     ]
       .filter((part) => part?.trim())
       .join("\n\n");
@@ -1183,6 +1194,23 @@ export class CodexEngine implements Engine {
       this.#reportActivity(event, run, request);
       const translated = translateEvent(event, stream.cwd);
       if (translated) applyTranslated(translated, run, request, init);
+      for (const saved of translated?.images ?? []) await this.#bringImage(saved, request, stream, init);
+    }
+  }
+
+  /**
+   * A picture Codex's image tool saved in its home, brought into the folder the session works in
+   * (`codex-images.ts`) and shown in the chat as the tool call it was. A read-only session's folder
+   * is its own scratch, so its pictures stay where Codex left them.
+   */
+  async #bringImage(saved: string, request: DelegateRequest, stream: StreamContext, init: InitFields): Promise<void> {
+    if (request.readOnly || request.reviewer) return;
+    const home = (await this.resolveLogin()).home ?? this.systemHome;
+    const landed = await bringCodexImage(saved, home, stream.cwd);
+    if (!landed) return;
+    const item = { id: `image-${landed}` };
+    for (const mirrored of [toolUse(item, IMAGE_TOOL, landed), toolResult(item, false, landed)]) {
+      request.onEvent?.(withInitFields(mirrored, init));
     }
   }
 
@@ -1915,6 +1943,8 @@ interface Translated {
   /** Set when the CLI reported the turn as completed — any earlier error notice was survived. */
   completed?: true;
   turns?: number;
+  /** Pictures Codex's image tool saved in its home, for the studio to bring into the session's folder. */
+  images?: string[];
 }
 
 /** A Codex item, as `item.*` events carry it. */
@@ -2012,6 +2042,8 @@ function translateItem(item: CodexItemRecord, cwd?: string): Translated {
       };
     case CodexItem.Error:
       return itemError(item);
+    case CodexItem.ImageGeneration:
+      return { events: [], images: typeof item.saved_path === "string" && item.saved_path ? [item.saved_path] : [] };
     default:
       // todo_list and anything the CLI grows later: stream mechanics, not part of the build's story.
       return { events: [] };

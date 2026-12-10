@@ -1,0 +1,88 @@
+/**
+ * A picture Codex's image tool saved in its home comes into the session's folder under
+ * assets/codex/<uuid>/; nothing outside that home's generated_images, and nothing that is not a
+ * picture, is ever copied.
+ */
+import assert from "node:assert/strict";
+import { mkdir, readdir, readFile, realpath, symlink, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { bringCodexImage } from "../../src/substrate/engines/codex-images.ts";
+import { tmpDir } from "../helpers/tmp.ts";
+
+const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 9]);
+
+async function setting() {
+  const root = await realpath(await tmpDir("codex-images-"));
+  const home = path.join(root, "home");
+  const thread = path.join(home, "generated_images", "thread-1");
+  const cwd = path.join(root, "game");
+  await mkdir(thread, { recursive: true });
+  await mkdir(cwd, { recursive: true });
+  return { root, home, thread, cwd };
+}
+
+describe("Codex's pictures", () => {
+  it("brings a finished picture into assets/codex/<uuid>/ with its bytes", async () => {
+    const { home, thread, cwd } = await setting();
+    await writeFile(path.join(thread, "call-1.png"), PNG);
+    const landed = await bringCodexImage(path.join(thread, "call-1.png"), home, cwd);
+    assert.match(landed ?? "", /^assets\/codex\/[0-9a-f-]{36}\/call-1\.png$/);
+    assert.deepEqual([...(await readFile(path.join(cwd, ...(landed ?? "").split("/"))))], [...PNG]);
+    const jpeg = path.join(thread, "call-2.jpg");
+    await writeFile(jpeg, JPEG);
+    assert.ok(await bringCodexImage(jpeg, home, cwd));
+  });
+
+  const refused: Array<[string, (s: Awaited<ReturnType<typeof setting>>) => Promise<unknown>]> = [
+    ["a path that is not text", async () => 42],
+    ["a relative path", async () => "generated_images/thread-1/x.png"],
+    [
+      "a file elsewhere in the home",
+      async ({ home }) => {
+        await writeFile(path.join(home, "auth.png"), PNG);
+        return path.join(home, "auth.png");
+      },
+    ],
+    [
+      "a path that climbs out of generated_images",
+      async ({ thread, home }) => {
+        await writeFile(path.join(home, "secret.png"), PNG);
+        return `${thread}${path.sep}..${path.sep}..${path.sep}secret.png`;
+      },
+    ],
+    [
+      "a file that is not a picture",
+      async ({ thread }) => {
+        await writeFile(path.join(thread, "fake.png"), "not a picture");
+        return path.join(thread, "fake.png");
+      },
+    ],
+    [
+      "a name without a picture's extension",
+      async ({ thread }) => {
+        await writeFile(path.join(thread, "notes.txt"), PNG);
+        return path.join(thread, "notes.txt");
+      },
+    ],
+    ["a file that is not there", async ({ thread }) => path.join(thread, "gone.png")],
+  ];
+  for (const [what, make] of refused) {
+    it(`leaves ${what} and writes nothing`, async () => {
+      const s = await setting();
+      assert.equal(await bringCodexImage(await make(s), s.home, s.cwd), null);
+      assert.deepEqual(await readdir(s.cwd), []);
+    });
+  }
+
+  it("does not follow a link in generated_images to a picture outside it", {
+    skip: process.platform === "win32" ? "symlinks need extra rights on Windows" : false,
+  }, async () => {
+    const s = await setting();
+    await writeFile(path.join(s.root, "outside.png"), PNG);
+    await symlink(path.join(s.root, "outside.png"), path.join(s.thread, "link.png"));
+    assert.equal(await bringCodexImage(path.join(s.thread, "link.png"), s.home, s.cwd), null);
+    assert.deepEqual(await readdir(s.cwd), []);
+  });
+});
