@@ -4518,7 +4518,9 @@ happens there, Set up installs the addon there (bin/play naming it by its path),
 session, leads, workers and Genex's play engine reach that folder.
 `web-export` (agent tool, and the panel's Export for the web) writes Godot's Web export into `web/`
 at the game's root (`web-export.ts`): Genex's own `Genex Web` preset (no threads) added to
-`export_presets.cfg` beside the person's, `web/.gdignore`, and the person's Web template for that
+`export_presets.cfg` beside the person's (every Genex preset, Web or app, leaves the addon's editor
+plugin out of the pack, `EDITOR_ONLY_EXCLUDE`, and an older one with an empty filter gets it; the
+Play Protocol autoload stays in, since `project.godot` names it), `web/.gdignore`, and the person's Web template for that
 version (`export_templates/<version>.<status>[.mono]/web_nothreads_release.zip`, installed by
 Godot's Export Template Manager in Godot's data folder, a Mac's Application Support or Windows's
 `%APPDATA%`) linked read-only into a Mac job's private home; on Windows a Godot job of Genex's
@@ -4591,7 +4593,7 @@ the online play) puts Genex multiplayer into the game's Godot project, web and n
     writes its own `colyseus.gdextension` loading them in the editor too, plus its MIT license.
   - A native part that couldn't be added is a note; the web part still stands.
 - **The web build.** Genex's Web preset gets the head include
-  `<script src="genex-multiplayer-bridge.js">` and leaves `addons/colyseus/*` out. Every export of
+  `<script src="genex-multiplayer-bridge.js">` and leaves `addons/colyseus/*` out too. Every export of
   a game with the addon copies the pinned SDK's `bridge.global.js` beside the page, with `genex-multiplayer-bridge.LICENSES.md` (the licenses of what it bundles, made at build by `bridgeLicenses`), which the
   addon's web backend drives through `window.GenexMultiplayerBridge`. The publish connect module
   hands that bridge the page's one player (`setIdentity` with Studio's embed SDK), exposes it as

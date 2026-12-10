@@ -12,7 +12,7 @@ import { GodotTool } from "../../src/plugins/godot/backend.ts";
 import { HookEvent } from "../../src/shared/plugin-hooks.ts";
 import { parseVersion } from "../../src/plugins/godot/find-godot.ts";
 import { type GodotCall, GodotJob } from "../../src/plugins/godot/godot-run.ts";
-import { templateVersion, WEB_PRESET, withWebPreset } from "../../src/plugins/godot/web-export.ts";
+import { EDITOR_ONLY_EXCLUDE, templateVersion, WEB_PRESET, withWebPreset } from "../../src/plugins/godot/web-export.ts";
 import {
   GODOT_461,
   godotBackendFixture,
@@ -84,6 +84,24 @@ describe("a Godot game's web export", () => {
     assert.match(added, /\[preset\.4\]\n\nname="Genex Web"/);
     assert.match(added, /variant\/thread_support=false/);
     assert.equal(withWebPreset(added), added, "twice is once");
+  });
+
+  it("leaves the addon's editor plugin out of the pack and keeps the Play Protocol autoload in it", () => {
+    assert.equal(EDITOR_ONLY_EXCLUDE, "addons/genex/plugin.cfg, addons/genex/editor_bridge.gd");
+    assert.match(
+      withWebPreset(""),
+      /\nexclude_filter="addons\/genex\/plugin\.cfg, addons\/genex\/editor_bridge\.gd"\n/,
+    );
+    const older = withWebPreset("").replace(/exclude_filter="[^"\n]*"/, 'exclude_filter=""');
+    assert.match(
+      withWebPreset(older),
+      /exclude_filter="addons\/genex\/plugin\.cfg, /,
+      "an older Genex preset gets it too",
+    );
+    const chosen = older.replace('exclude_filter=""', 'exclude_filter="docs/*"');
+    assert.equal(withWebPreset(chosen), chosen, "a filter the person set stays theirs");
+    const theirs = '[preset.0]\n\nname="macOS"\nexclude_filter=""\n';
+    assert.ok(withWebPreset(theirs).startsWith(theirs.trimEnd()), "the person's own preset is not touched");
   });
 
   it("exports into web/ with the person's template linked in, writing only the project and web/", async () => {

@@ -110,6 +110,13 @@ describe("a Godot game's app export", () => {
     assert.match(withAppPreset("", ExportPlatform.Linux, "Moon"), /platform="Linux"[\s\S]*Builds\/Linux\/Moon\.x86_64/);
   });
 
+  it("leaves the addon's editor plugin out of an app, in a new preset and in an older one of Genex's", () => {
+    const fresh = withAppPreset("", ExportPlatform.Windows, "Moon");
+    assert.match(fresh, /\nexclude_filter="addons\/genex\/plugin\.cfg, addons\/genex\/editor_bridge\.gd"\n/);
+    const older = fresh.replace(/exclude_filter="[^"\n]*"/, 'exclude_filter=""');
+    assert.equal(withAppPreset(older, ExportPlatform.Windows, "Moon"), fresh);
+  });
+
   it("exports a Mac app as a Godot job of Genex's: the template linked in, writing the project and Godot's signing folder", async () => {
     const game = await gameToExport();
     const answer = String(await game.exportApp("mac"));

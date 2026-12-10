@@ -118,7 +118,10 @@ describe("Genex multiplayer in a Godot game", () => {
     assert.deepEqual(JSON.parse(await readFile(path.join(game.gameDir, "genex.json"), "utf8")), { matchmaking });
     const presets = await readFile(path.join(game.project, "export_presets.cfg"), "utf8");
     assert.match(presets, /html\/head_include="<script src=\\"genex-multiplayer-bridge\.js\\"><\/script>"/);
-    assert.match(presets, /exclude_filter="addons\/colyseus\/\*"/);
+    assert.match(
+      presets,
+      /exclude_filter="addons\/genex\/plugin\.cfg, addons\/genex\/editor_bridge\.gd, addons\/colyseus\/\*"/,
+    );
     assert.ok(
       game.jobs.some((job) => job.call.job === GodotJob.Import),
       "Godot imports the project, so the extension registers",
@@ -237,7 +240,10 @@ describe("Genex's Web preset for a multiplayer game", () => {
     const added = withMultiplayerWebPreset(withWebPreset(theirs));
     assert.ok(added.startsWith(theirs.trimEnd()), "the person's preset stays as it was");
     const genex = added.slice(added.indexOf("[preset.1]"));
-    assert.match(genex, /exclude_filter="addons\/colyseus\/\*"/);
+    assert.match(
+      genex,
+      /exclude_filter="addons\/genex\/plugin\.cfg, addons\/genex\/editor_bridge\.gd, addons\/colyseus\/\*"/,
+    );
     assert.match(genex, /html\/head_include="<script src=\\"genex-multiplayer-bridge\.js\\"><\/script>"/);
     assert.equal(withMultiplayerWebPreset(added), added, "twice is once");
     assert.equal(withMultiplayerWebPreset(theirs), theirs, "no Genex preset, nothing to change");

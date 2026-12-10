@@ -22,6 +22,8 @@ import {
   GDIGNORE,
   PRESETS_FILE,
   TEMPLATES_HOME,
+  EDITOR_ONLY_EXCLUDE,
+  withEditorExcluded,
   withPreset,
 } from "./web-export.ts";
 
@@ -156,7 +158,7 @@ function presetText(index: number, platform: AppPlatform, name: string): string 
     "runnable=false",
     'export_filter="all_resources"',
     'include_filter=""',
-    'exclude_filter=""',
+    `exclude_filter=${godotString(EDITOR_ONLY_EXCLUDE)}`,
     `export_path="${BUILDS_FOLDER}/${PLATFORM_FOLDER[platform]}/${name}${APP_SUFFIX[platform]}"`,
     "",
     `[preset.${index}.options]`,
@@ -169,7 +171,8 @@ function presetText(index: number, platform: AppPlatform, name: string): string 
 
 /** The project's presets with Genex's preset for `platform` added after them; unchanged when it is there. */
 export function withAppPreset(presets: string, platform: AppPlatform, name: string): string {
-  return withPreset(presets, APP_PRESET[platform], (index) => presetText(index, platform, name));
+  const added = withPreset(presets, APP_PRESET[platform], (index) => presetText(index, platform, name));
+  return withEditorExcluded(added, APP_PRESET[platform]);
 }
 
 /**

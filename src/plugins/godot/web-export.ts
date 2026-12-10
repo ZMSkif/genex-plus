@@ -55,6 +55,13 @@ export async function hasWebTemplate(dataHome: string, install: GodotInstall): P
   return (await lstat(webTemplates(dataHome, install).template).catch(() => null))?.isFile() === true;
 }
 
+/**
+ * What every preset of Genex's leaves out of the pack: the addon's editor plugin, which only Godot's
+ * editor loads. The Play Protocol autoload stays in, since `project.godot` names it and a game whose
+ * pack lacks it logs a failed autoload at every start.
+ */
+export const EDITOR_ONLY_EXCLUDE = "addons/genex/plugin.cfg, addons/genex/editor_bridge.gd";
+
 /** Genex's preset as Godot writes one, numbered after the project's own. */
 function presetText(index: number): string {
   return [
@@ -65,7 +72,7 @@ function presetText(index: number): string {
     "runnable=false",
     'export_filter="all_resources"',
     'include_filter=""',
-    'exclude_filter=""',
+    `exclude_filter=${godotString(EDITOR_ONLY_EXCLUDE)}`,
     `export_path="../${WEB_EXPORT_FOLDER}/${WEB_PAGE}"`,
     "",
     `[preset.${index}.options]`,
@@ -93,13 +100,42 @@ export function withPreset(presets: string, name: string, textOf: (index: number
   return `${before}${textOf(next)}`;
 }
 
-/** The project's presets with Genex's Web preset added after them; unchanged when it is there. */
-export const withWebPreset = (presets: string): string => withPreset(presets, WEB_PRESET, presetText);
+/** Where the preset named `name` starts among `lines` (its `[preset.N]` line), or -1. */
+function presetHeading(lines: readonly string[], name: string): number {
+  const named = lines.findIndex((line) => line.trim() === `name="${name}"`);
+  if (named < 0) return -1;
+  return lines.slice(0, named).findLastIndex((line) => /^\[preset\.\d+\]\s*$/.test(line.trim()));
+}
+
+/** The line after a section's last: the next heading's, or the end. */
+function sectionEnd(lines: readonly string[], from: number): number {
+  const next = lines.findIndex((line, at) => at > from && line.trim().startsWith("["));
+  return next < 0 ? lines.length : next;
+}
+
+/**
+ * The presets with Genex's preset `name` leaving the editor plugin out (`EDITOR_ONLY_EXCLUDE`) where
+ * its filter is still empty: a preset Genex wrote before it did. A filter anyone set stays.
+ */
+export function withEditorExcluded(presets: string, name: string): string {
+  const lines = presets.split("\n");
+  const heading = presetHeading(lines, name);
+  if (heading < 0) return presets;
+  const end = sectionEnd(lines, heading);
+  const empty = lines.findIndex((line, at) => at > heading && at < end && line.trim() === 'exclude_filter=""');
+  if (empty < 0) return presets;
+  lines[empty] = `exclude_filter=${godotString(EDITOR_ONLY_EXCLUDE)}`;
+  return lines.join("\n");
+}
+
+/** The project's presets with Genex's Web preset added after them, its filter brought up to date. */
+export const withWebPreset = (presets: string): string =>
+  withEditorExcluded(withPreset(presets, WEB_PRESET, presetText), WEB_PRESET);
 
 /** What a multiplayer game's Web preset loads before the engine: Genex's SDK bridge, beside the page. */
 export const BRIDGE_HEAD_INCLUDE = `<script src="${BRIDGE_PAGE_FILE}"></script>`;
 /** What a multiplayer game's Web preset leaves out: the native GDExtension, which a web build never loads. */
-export const WEB_EXCLUDE = `${COLYSEUS_FOLDER}/*`;
+export const WEB_EXCLUDE = `${EDITOR_ONLY_EXCLUDE}, ${COLYSEUS_FOLDER}/*`;
 
 /** One `key=value` line of a section's lines, set: replaced where it is, else added after the heading. */
 function setLine(lines: string[], heading: number, end: number, key: string, value: string): void {
@@ -115,19 +151,13 @@ function setLine(lines: string[], heading: number, end: number, key: string, val
  */
 export function withMultiplayerWebPreset(presets: string): string {
   const lines = presets.split("\n");
-  const named = lines.findIndex((line) => line.trim() === `name="${WEB_PRESET}"`);
-  const heading =
-    named < 0 ? -1 : lines.slice(0, named).findLastIndex((line) => /^\[preset\.\d+\]\s*$/.test(line.trim()));
+  const heading = presetHeading(lines, WEB_PRESET);
   if (heading < 0) return presets;
   const index = /^\[preset\.(\d+)\]/.exec(lines[heading]?.trim() ?? "")?.[1] ?? "";
-  const endOf = (from: number) => {
-    const next = lines.findIndex((line, at) => at > from && line.trim().startsWith("["));
-    return next < 0 ? lines.length : next;
-  };
-  setLine(lines, heading, endOf(heading), "exclude_filter", godotString(WEB_EXCLUDE));
+  setLine(lines, heading, sectionEnd(lines, heading), "exclude_filter", godotString(WEB_EXCLUDE));
   const options = lines.findIndex((line) => line.trim() === `[preset.${index}.options]`);
   if (options < 0) return lines.join("\n");
-  setLine(lines, options, endOf(options), "html/head_include", godotString(BRIDGE_HEAD_INCLUDE));
+  setLine(lines, options, sectionEnd(lines, options), "html/head_include", godotString(BRIDGE_HEAD_INCLUDE));
   return lines.join("\n");
 }
 
