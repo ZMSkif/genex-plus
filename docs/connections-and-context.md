@@ -760,15 +760,19 @@ mark (`genex-mark-prompts.ts`), the prompt as its sender wrote it, then Codex's 
 (the bridge's tools, plan or read-only, the off-limits paths), each its own text item on the app
 server and apart by blank lines on exec's stdin.
 
-A picture Codex's own image tool makes is saved in its sign-in home
-(`generated_images/<thread>/<call>.png`), which the brief keeps the session out of. On the app
-server its `imageGeneration` item names the file (`savedPath`), and the engine copies it into the
-session's folder under `assets/codex/<uuid>/` (`substrate/engines/codex-images.ts`): only a
-regular file inside that home's `generated_images` by real path, with a PNG, JPEG or WebP's own
-bytes, at most 32 MB. The chat shows it as a GenerateImage call naming where it landed, the
-Assets tab groups it as Codex, and a writing session's brief says where its pictures go. A
-read-only session or a reviewer leaves them where Codex put them; `codex exec` prints no such
-item, so a session there keeps its pictures in the home.
+A picture an engine's own image tool makes is saved in a folder of the CLI's own, which the
+brief keeps the session out of: Codex's in its sign-in home (`generated_images/<thread>/<call>.png`),
+Antigravity's in its app data (`brain/<session id>/<name>_<ms>.jpg`, the id ACP names the session
+by). The engine copies it into the session's folder under `assets/<engine>/<uuid>/`
+(`substrate/engines/engine-images.ts`): only a regular file inside that folder by real path, with a
+PNG, JPEG or WebP's own bytes, at most 32 MB. Codex's app server names each file in its
+`imageGeneration` item (`savedPath`), so it comes in as it finishes; no ACP update names
+Antigravity's, so the session's brain folder is read once the turn ends and the pictures changed
+since it began come in (Antigravity's image-generator subagent reports back within the same turn).
+The chat shows each as a GenerateImage call naming where it landed, the Assets tab groups them by
+engine, and a building session's brief says where its pictures go. A read-only session, Plan or a
+reviewer leaves them where the CLI put them; `codex exec` prints no such item, so a session there
+keeps its pictures in the home.
 
 A read-only follow-up that leaves the game's content unchanged does not reload the preview or
 warn about an untouched empty scaffold. The bounded content stamp includes Git-ignored runtime

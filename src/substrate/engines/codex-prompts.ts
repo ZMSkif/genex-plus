@@ -26,11 +26,12 @@ export function offLimitsNote(dirs: string[]): string {
 }
 
 /**
- * Where the pictures a writing session makes with Codex's own image tool end up: the studio copies
- * each finished one out of the CLI's home, which the brief keeps the session out of.
+ * Where the pictures a writing session makes with its CLI's own image tool end up (Codex,
+ * Antigravity): the studio copies each finished one out of the CLI's own folder, which the brief
+ * keeps the session out of, into `assets/<engine>/<id>/` (`engine-images.ts`).
  */
-export function imagesNote(): string {
-  return "\n\nPictures you make with your image tool are copied by the studio into assets/codex/<id>/ in this folder as each one finishes; the chat shows the file. Use them from there (move or rename them as the game needs). Never copy them out of your own home folder yourself.";
+export function imagesNote(engine: string): string {
+  return `\n\nPictures you make with your image tool are copied by the studio into assets/${engine}/<id>/ in this folder once they are saved; the chat shows the file. Use them from there (move or rename them as the game needs). Never copy them out of your own home or app-data folder yourself.`;
 }
 
 /**

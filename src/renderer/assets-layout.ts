@@ -96,8 +96,9 @@ const SOURCE_LABEL = new Map<string, string>([
   [Source.Library, ASSET_LIBRARY_WORDS.myLibrary],
   [Source.Community, ASSET_LIBRARY_WORDS.community],
   [Source.Free, FREE_ASSETS_WORDS.heading],
-  // Pictures Codex's own image tool made, brought into `assets/codex/<uuid>/` by the engine.
+  // Pictures an engine's own image tool made, brought into `assets/<engine>/<uuid>/` by the engine.
   [EngineId.Codex, "Codex"],
+  [EngineId.Antigravity, "Antigravity"],
   [Source.Imported, t("Your files")],
 ]);
 

@@ -57,7 +57,7 @@ import {
   type CodexAuthStatus,
 } from "./codex-cli.ts";
 import { credentialHomes } from "../credential-homes.ts";
-import { bringCodexImage } from "./codex-images.ts";
+import { bringPicture, pictureEvents } from "./engine-images.ts";
 import { neverTouchWhole, writableRoots } from "./never-touch.ts";
 import { normalizeCodexUsage, type ProviderUsage } from "../../shared/provider-usage.ts";
 import { LOCK_RECOVERY_DIR, releaseStaleLocks } from "./ownership-locks.ts";
@@ -238,8 +238,8 @@ const AUTH_CACHE_MS = 15 * SECOND_MS;
 const METADATA_POLL_MS = 5 * SECOND_MS;
 /** The end of stderr kept for a failure's explanation. */
 const STDERR_TAIL_CHARS = 4_000;
-/** The tool name a picture Codex made shows under in the chat, the file it landed in as its input. */
-const IMAGE_TOOL = "GenerateImage";
+/** The folder under a Codex home its image tool saves into. */
+const GENERATED_IMAGES = "generated_images";
 /** How long a stopped CLI gets between SIGTERM and SIGKILL. */
 const KILL_GRACE_MS = 5 * SECOND_MS;
 /** The CLI command Compact Now's app server runs as (codex-app-server.ts). */
@@ -1153,7 +1153,7 @@ export class CodexEngine implements Engine {
             ctx.scratch,
           ),
       offLimitsNote(offLimits),
-      request.readOnly || request.reviewer ? "" : imagesNote(),
+      request.readOnly || request.reviewer ? "" : imagesNote(EngineId.Codex),
     ]
       .filter((part) => part?.trim())
       .join("\n\n");
@@ -1194,24 +1194,21 @@ export class CodexEngine implements Engine {
       this.#reportActivity(event, run, request);
       const translated = translateEvent(event, stream.cwd);
       if (translated) applyTranslated(translated, run, request, init);
-      for (const saved of translated?.images ?? []) await this.#bringImage(saved, request, stream, init);
+      for (const saved of translated?.images ?? []) await this.#bringImage(saved, request, stream);
     }
   }
 
   /**
    * A picture Codex's image tool saved in its home, brought into the folder the session works in
-   * (`codex-images.ts`) and shown in the chat as the tool call it was. A read-only session's folder
+   * (`engine-images.ts`) and shown in the chat as the tool call it was. A read-only session's folder
    * is its own scratch, so its pictures stay where Codex left them.
    */
-  async #bringImage(saved: string, request: DelegateRequest, stream: StreamContext, init: InitFields): Promise<void> {
+  async #bringImage(saved: string, request: DelegateRequest, stream: StreamContext): Promise<void> {
     if (request.readOnly || request.reviewer) return;
     const home = (await this.resolveLogin()).home ?? this.systemHome;
-    const landed = await bringCodexImage(saved, home, stream.cwd);
+    const landed = await bringPicture(saved, path.join(home, GENERATED_IMAGES), stream.cwd, EngineId.Codex);
     if (!landed) return;
-    const item = { id: `image-${landed}` };
-    for (const mirrored of [toolUse(item, IMAGE_TOOL, landed), toolResult(item, false, landed)]) {
-      request.onEvent?.(withInitFields(mirrored, init));
-    }
+    for (const event of pictureEvents(landed)) request.onEvent?.(event);
   }
 
   /**

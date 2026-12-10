@@ -9,7 +9,7 @@
  */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, readdir, readFile, realpath, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, realpath, stat, symlink, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -314,6 +314,38 @@ describe("Antigravity's sign-in, plan and models", () => {
       agents.map((agent) => (picked(agent) as Json | undefined)?.modelId),
       ["gemini-3.8-flash-low", "gemini-3.8-flash-high", "gemini-3.8-flash-medium", "gemini-3.8-flash-medium"],
     );
+  });
+
+  it("brings the pictures its image tool saved this turn into the game's assets/antigravity; a reader none", async () => {
+    const SESSION = "4342cc8c-a27e-4ee8-b004-6528881493bb";
+    const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]);
+    let brain = "";
+    const { engine, root } = await engineWith({
+      prompt: async () => {
+        await writeFile(path.join(brain, "gold_coin_1796.jpg"), JPEG);
+        return { stopReason: "end_turn" };
+      },
+    });
+    brain = path.join(antigravityAppData(root), "brain", SESSION);
+    await mkdir(brain, { recursive: true });
+    const earlier = path.join(brain, "earlier_1.jpg");
+    await writeFile(earlier, JPEG);
+    await utimes(earlier, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000));
+    const cwd = await game();
+    const mirrored: DelegateEvent[] = [];
+    const result = await engine.delegate({ cwd, prompt: "Draw a coin", onEvent: (event) => mirrored.push(event) });
+    assert.equal(result.ok, true);
+    const [id, ...others] = await readdir(path.join(cwd, "assets", "antigravity"));
+    assert.deepEqual(others, [], "one picture: the earlier turn's stays where it was");
+    assert.deepEqual(await readdir(path.join(cwd, "assets", "antigravity", id ?? "")), ["gold_coin_1796.jpg"]);
+    const shown = mirrored
+      .flatMap((event) => (event.payload as { parts?: Json[] }).parts ?? [])
+      .find((part) => part.name === "GenerateImage");
+    assert.equal(shown?.input, `assets/antigravity/${id}/gold_coin_1796.jpg`);
+
+    const planned = await game();
+    await engine.delegate({ cwd: planned, prompt: "Draw a coin", readOnly: true });
+    assert.deepEqual(await readdir(planned), ["main.js"], "a session that only reads brings nothing in");
   });
 
   it("is not installed, signed out, or ready with its plan and models, asking the CLI once until a sign-in", async () => {

@@ -65,7 +65,8 @@ import { ModelCatalog } from "./model-catalog.ts";
 import { cliVersion, resolveCodingCli } from "./external-cli.ts";
 import { releaseStaleLocks } from "./ownership-locks.ts";
 import { StudioBridge, answerBridgeCall, bridgeTools } from "./studio-bridge.ts";
-import { JUDGE_RULES, offLimitsNote, planModeNote, readOnlyNote } from "./codex-prompts.ts";
+import { JUDGE_RULES, imagesNote, offLimitsNote, planModeNote, readOnlyNote } from "./codex-prompts.ts";
+import { bringPicture, pictureEvents, picturesSince } from "./engine-images.ts";
 import { textsAsSent } from "./genex-mark-prompts.ts";
 import {
   type CompleteRequest,
@@ -128,6 +129,10 @@ const GIT_PROBE_TIMEOUT_MS = 5 * SECOND_MS;
 const COMPLETE_TIMEOUT_MS = 15 * MINUTE_MS;
 /** How long a failed sign-in check (offline, a CLI that hangs) stands before the CLI is asked again. */
 const PROBE_RETRY_MS = 15 * SECOND_MS;
+/** The folder under Antigravity's app data that holds each session's files, its pictures among them. */
+const BRAIN = "brain";
+/** A session id as ACP names it, and as its brain folder is named: nothing that could climb out. */
+const SESSION_FOLDER = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /**
  * How many times a failed check is asked again by itself (`#retryLater`), each wait twice the last
  * (15 s to 2 min); after that the next `status()` asks.
@@ -691,6 +696,8 @@ export class AntigravityEngine implements Engine {
       );
       applyTranslated(request, run, flushAntigravityStream(run.stream));
       noteAnswer(run, answer);
+      if (access === AntigravityAccess.Build && !request.reviewer)
+        await this.#bringPictures(request, run, cwd, startedAt);
       await this.#refusedByNotice(run, startedAt);
     } catch (err) {
       return this.#endingAfterThrow(err, run, request, partial);
@@ -798,6 +805,21 @@ export class AntigravityEngine implements Engine {
     if (scratch) await rm(scratch, { recursive: true, force: true }).catch(() => {});
   }
 
+  /**
+   * The pictures Antigravity's image-generator saved in this session's brain folder during the turn
+   * (`<app data>/brain/<session id>/`, the same id ACP names the session by), brought into the
+   * folder the session builds (`engine-images.ts`). No ACP update names them, so the folder is
+   * read after the turn: pictures from earlier turns of a resumed session are older than it.
+   */
+  async #bringPictures(request: DelegateRequest, run: AntigravityRun, cwd: string, since: number): Promise<void> {
+    if (!run.sessionId || !SESSION_FOLDER.test(run.sessionId)) return;
+    const brain = path.join(antigravityAppData(this.#home), BRAIN, run.sessionId);
+    for (const file of await picturesSince(brain, since)) {
+      const landed = await bringPicture(file, brain, cwd, EngineId.Antigravity);
+      if (landed) for (const event of pictureEvents(landed)) request.onEvent?.(event);
+    }
+  }
+
   /** The brief, plus what Antigravity can only be told: its tools, its folder, what is off limits. */
   #brief(request: DelegateRequest, ctx: { cwd: string; scratch: string | null; bridge: StudioBridge | null }): string {
     const plan = chatMode(request) === PermissionMode.Plan && ctx.scratch;
@@ -812,6 +834,7 @@ export class AntigravityEngine implements Engine {
             ctx.scratch,
           ),
       offLimitsNote([...this.#protectedPaths, ...credentialHomes(), ...(request.denyReads ?? [])]),
+      ctx.scratch || request.reviewer ? "" : imagesNote(EngineId.Antigravity),
     ]
       .filter((part) => part.trim())
       .join("\n\n");
