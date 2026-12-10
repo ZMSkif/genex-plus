@@ -96,7 +96,9 @@ Tests that read local projects or open the network are skipped unless opted in:
 local Ollama probes (on Windows also Local Blender's and Godot's real downloads and sandboxed
 jobs, `blender-windows-live.test.ts` and `godot-windows-live.test.ts`, and a Play game's reach to
 Genex's API, `windows-game-live.test.ts`), `STUDIO_GODOT_LIVE=1` for the Godot plugin against this Mac's own Godot
-(`godot-live.test.ts`), `STUDIO_UNITY_LIVE=1` for the Unity plugin against this computer's own Unity 6, signed in
+(`godot-live.test.ts`), `STUDIO_GODOT_BIN` for a named Godot (`godot-play-state-live.test.ts`; with
+`GENEX_WINDOWS_SANDBOX=ready`, also `godot-play-windows-live.test.ts`, a game played through its
+launcher in the real Windows sandbox), `STUDIO_UNITY_LIVE=1` for the Unity plugin against this computer's own Unity 6, signed in
 (`unity-live.test.ts`; it opens Unity's windows and takes several minutes a case), `STUDIO_CLAUDE_CLI_TESTS=1` for the real Claude Code CLI against
 `fake-anthropic.ts` (`claude-studio-shell-cli.test.ts`, `claude-tool-loading.test.ts`, `claude-steer-cli.test.ts`),
 `STUDIO_CODEX_CLI_TESTS=1` for the real Codex CLI against `fake-openai-responses.ts`
