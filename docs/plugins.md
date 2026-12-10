@@ -50,6 +50,9 @@ started by `chrome-link.mjs` against the person's own Chrome, with usage statist
 checks off), `godot-studio` (studio-habit skills, the `log-asset` tool and the Tech Artist and QA
 workers) and `elevenlabs` (voice and sound effects by API key, kept through its panel's `connect`,
 or in the person's Chrome with its own `chrome` server and `import-download` from Downloads).
+Both web-studio plugins share one Browser section on their page (`browser-check.mjs`,
+`browser-panel.html` in `hunyuan-web`): remote debugging on, Chrome's Allow answered, signed in to
+the site (where a background tab lands), each a coloured line.
 The Plugins page lists what is still coming (`ComingSoon.tsx`, Meshy). All three, and upstream's Godot plugin, start on from the first launch. A seed replaces a profile's copy only
 when its version is higher, so every change to a plugin here raises its version, and after merging
 upstream ours stays above upstream's. `npm run fork:updates` fetches upstream (read only) and lists

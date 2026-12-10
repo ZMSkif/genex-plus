@@ -1,20 +1,23 @@
 {
   "apiVersion": 3,
   "id": "elevenlabs",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "name": "ElevenLabs",
   "publisher": "ZMSkif (local)",
   "description": "Voice lines and sound effects from ElevenLabs, two ways: with your API key (saved on this page), or in your own signed-in Chrome on elevenlabs.io with no key. Each file arrives in the game with a provenance record.",
   "backend": "backend.mjs",
   "capabilities": ["network", "credentials", "project.write"],
   "network": {
-    "hosts": ["api.elevenlabs.io"]
+    "hosts": ["api.elevenlabs.io", "127.0.0.1"]
   },
   "tools": [
     {
       "name": "voices",
       "description": "List the voices of the person's ElevenLabs account (needs the API key): voice id, name, category and labels. Read-only and free. Use a voice id from here with elevenlabs__speak.",
-      "parameters": { "type": "object", "properties": {} }
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
     },
     {
       "name": "speak",
@@ -22,8 +25,14 @@
       "parameters": {
         "type": "object",
         "properties": {
-          "text": { "type": "string", "description": "The words to say, at most 5000 characters." },
-          "voice": { "type": "string", "description": "A voice id from elevenlabs__voices." },
+          "text": {
+            "type": "string",
+            "description": "The words to say, at most 5000 characters."
+          },
+          "voice": {
+            "type": "string",
+            "description": "A voice id from elevenlabs__voices."
+          },
           "name": {
             "type": "string",
             "description": "The file name in the game, ending in .mp3, e.g. guard_halt.mp3."
@@ -37,7 +46,11 @@
       },
       "confirmation": "Makes a voice line with your ElevenLabs API key: spends your ElevenLabs credits (about one per character).",
       "onAccount": true,
-      "asset": { "kind": "voice", "prompt": "text", "tool": "ElevenLabs" }
+      "asset": {
+        "kind": "voice",
+        "prompt": "text",
+        "tool": "ElevenLabs"
+      }
     },
     {
       "name": "sound-effect",
@@ -45,7 +58,10 @@
       "parameters": {
         "type": "object",
         "properties": {
-          "text": { "type": "string", "description": "What the sound is, at most 2000 characters." },
+          "text": {
+            "type": "string",
+            "description": "What the sound is, at most 2000 characters."
+          },
           "name": {
             "type": "string",
             "description": "The file name in the game, ending in .mp3, e.g. sword_clash.mp3."
@@ -67,12 +83,19 @@
       },
       "confirmation": "Makes a sound effect with your ElevenLabs API key: spends your ElevenLabs credits.",
       "onAccount": true,
-      "asset": { "kind": "sound-effect", "prompt": "text", "tool": "ElevenLabs" }
+      "asset": {
+        "kind": "sound-effect",
+        "prompt": "text",
+        "tool": "ElevenLabs"
+      }
     },
     {
       "name": "downloads",
       "description": "List the audio files (.mp3, .wav, .ogg) saved to the person's Downloads folder in the last two hours, newest first. Use it after pressing Download on elevenlabs.io in the browser, to find the file to import.",
-      "parameters": { "type": "object", "properties": {} }
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
     },
     {
       "name": "import-download",
@@ -84,13 +107,26 @@
             "type": "string",
             "description": "The file's name in Downloads, exactly as elevenlabs__downloads lists it."
           },
-          "name": { "type": "string", "description": "The name in the game without extension, e.g. boss_laugh." },
-          "kind": { "type": "string", "description": "voice, sound-effect or music." },
-          "prompt": { "type": "string", "description": "The text or description it was made from." }
+          "name": {
+            "type": "string",
+            "description": "The name in the game without extension, e.g. boss_laugh."
+          },
+          "kind": {
+            "type": "string",
+            "description": "voice, sound-effect or music."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "The text or description it was made from."
+          }
         },
         "required": ["file", "name", "kind"]
       },
-      "asset": { "kind": "sound-effect", "prompt": "prompt", "tool": "ElevenLabs" }
+      "asset": {
+        "kind": "sound-effect",
+        "prompt": "prompt",
+        "tool": "ElevenLabs"
+      }
     }
   ],
   "mcpServers": [
@@ -134,7 +170,7 @@
   "panels": [
     {
       "id": "key",
-      "title": "API key",
+      "title": "API key and browser",
       "file": "panel.html",
       "placement": "settings",
       "width": "narrow"
@@ -160,6 +196,15 @@
     {
       "name": "key-state",
       "label": "Key state"
+    },
+    {
+      "name": "browser-state",
+      "label": "Browser state"
+    },
+    {
+      "name": "check-browser",
+      "label": "Check browser",
+      "native": true
     }
   ],
   "toolbar": []

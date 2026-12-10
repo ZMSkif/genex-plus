@@ -127,9 +127,17 @@ async function fetchModel(args, ctx) {
 }
 
 /** @type {import('../../plugin-sdk/index.d.ts').Activate} */
+/** The Browser panel's check: the studio's creation page, which sends a signed-out visitor to /login. */
+const SITE = { url: "https://hy3d.tencent.ai/studio/creation/role/geo", signedOut: /^\/login(\/|$)/ };
+
 export const activate = async () => ({
   async tool(name, args, ctx) {
     if (name === "fetch-model") return fetchModel(args, ctx);
     throw failure("unknown-tool", `No tool named ${name}.`);
+  },
+  async action(name, _args, ctx) {
+    // Built beside this backend from one source (scripts/build-plugins.mjs).
+    const { browserAction } = await import("./browser-check.mjs");
+    return browserAction(name, SITE, ctx);
   },
 });

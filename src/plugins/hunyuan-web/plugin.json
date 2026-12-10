@@ -1,14 +1,14 @@
 {
   "apiVersion": 3,
   "id": "hunyuan-web",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "name": "Hunyuan 3D (web studio)",
   "publisher": "ZMSkif (local)",
   "description": "Makes 3D models in Tencent HY 3D Global's web studio through your own signed-in Chrome, and brings the finished GLB into the game with a provenance record. Ships its own browser connection (chrome-devtools-mcp); in Chrome, turn on remote debugging once at chrome://inspect/#remote-debugging.",
   "backend": "backend.mjs",
   "capabilities": ["network", "project.write"],
   "network": {
-    "hosts": ["hy-3d-studio-pre-sg-1258344703.cos.ap-singapore.myqcloud.com"]
+    "hosts": ["hy-3d-studio-pre-sg-1258344703.cos.ap-singapore.myqcloud.com", "127.0.0.1"]
   },
   "tools": [
     {
@@ -89,8 +89,26 @@
       "description": "The person's own Chrome, where they are signed in to Tencent HY 3D's web studio: open and read pages, click the studio's own buttons, upload a reference image, read the works list. Needs remote debugging turned on once at chrome://inspect/#remote-debugging; Chrome then asks the person to allow each new connection."
     }
   ],
-  "panels": [],
+  "panels": [
+    {
+      "id": "browser",
+      "title": "Browser",
+      "file": "panel.html",
+      "placement": "settings",
+      "width": "narrow"
+    }
+  ],
   "settings": [],
-  "actions": [],
+  "actions": [
+    {
+      "name": "browser-state",
+      "label": "Browser state"
+    },
+    {
+      "name": "check-browser",
+      "label": "Check browser",
+      "native": true
+    }
+  ],
   "toolbar": []
 }

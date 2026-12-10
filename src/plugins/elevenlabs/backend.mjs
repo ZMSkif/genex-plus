@@ -39,6 +39,8 @@ const GAME_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.mp3$/;
 const DOWNLOAD_NAME = /^[^\\/:*?"<>|\u0000-\u001f]{1,200}\.(mp3|wav|ogg)$/i;
 const VOICE_ID = /^[A-Za-z0-9]{8,40}$/;
 const API_KEY = /^[A-Za-z0-9_-]{16,200}$/;
+/** The Browser panel's check: the app's home, which sends a signed-out visitor to /app/sign-in. */
+const SITE = { url: "https://elevenlabs.io/app/home", signedOut: /^\/app\/(sign-in|sign-up)(\/|$)/ };
 const KINDS = new Set(["voice", "sound-effect", "music"]);
 const TERMS =
   "ElevenLabs Terms of Use: free-plan output is for non-commercial use with attribution to ElevenLabs; a paid plan grants commercial use. Check the plan the account was on when this was made.";
@@ -293,6 +295,11 @@ export const activate = async () => ({
       return { connected: false };
     }
     if (name === "key-state") return keyState(ctx);
+    if (name === "browser-state" || name === "check-browser") {
+      // Built beside this backend from one source (scripts/build-plugins.mjs).
+      const { browserAction } = await import("./browser-check.mjs");
+      return browserAction(name, SITE, ctx);
+    }
     throw failure("unknown-action", `No action named ${name}.`);
   },
   review: async (name, args) => review(name, args),

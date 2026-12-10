@@ -8,8 +8,10 @@
   button { cursor: pointer; margin-right: 8px; }
   button.primary { background: #2f5bd3; border-color: #2f5bd3; }
   #state { margin-top: 12px; color: #b8bcc2; }
+  button:disabled { opacity: 0.6; cursor: default; }
 </style>
-<h2 data-panel-head>ElevenLabs API key</h2>
+<h2 data-panel-head>ElevenLabs</h2>
+<h3>API key</h3>
 <p>With a key, agents make voice lines and sound effects through ElevenLabs' API (each call asks you first). Without one they use elevenlabs.io in your own signed-in Chrome.</p>
 <p>Make a key at elevenlabs.io → Developers → API keys. It is kept in Genex's protected storage on this computer.</p>
 <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk_..." aria-label="ElevenLabs API key" />
@@ -39,3 +41,4 @@
   document.querySelector("#remove").onclick = () => run("disconnect");
   run("key-state");
 </script>
+<!-- STUDIO_BROWSER_PANEL -->

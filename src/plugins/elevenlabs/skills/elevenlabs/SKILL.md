@@ -38,7 +38,8 @@ The plugin's browser tools (`elevenlabs-chrome__navigate_page`, `__take_snapshot
   web endpoints yourself in the browser: only the site's own buttons.
 - A browser tool that cannot reach Chrome (it times out or says it could not connect): tell the
   person to open `chrome://inspect/#remote-debugging` in Chrome, turn remote debugging on, and
-  allow the connection when Chrome asks.
+  allow the connection when Chrome asks. The Browser section on the ElevenLabs plugin's page checks
+  Chrome and the person's sign-in in one press.
 - Licence: on the free plan, output is for non-commercial use with attribution to ElevenLabs; a
   paid plan allows commercial use. Every file's `provenance.json` says so. Mention it when the
   person plans to sell or publish the game, and list the files in the game's credits.

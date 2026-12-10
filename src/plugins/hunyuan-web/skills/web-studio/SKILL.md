@@ -21,7 +21,8 @@ the game.
   already running or done, use it instead of starting another.
 - A browser tool that cannot reach Chrome (it times out or says it could not connect): tell the
   person to open `chrome://inspect/#remote-debugging` in Chrome, turn remote debugging on, and
-  allow the connection when Chrome asks. Then try again.
+  allow the connection when Chrome asks. Then try again. The Browser section on the plugin's page
+  checks Chrome and the person's sign-in in one press.
 
 ## The studio's modules
 

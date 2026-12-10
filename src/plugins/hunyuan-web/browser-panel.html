@@ -1,0 +1,73 @@
+<!-- The Browser section of every web-studio plugin's panel, inlined at STUDIO_BROWSER_PANEL by
+     scripts/build-plugins.mjs (after the panel SDK, which its script calls). -->
+<style>
+  #browser { margin-top: 22px; padding-top: 16px; border-top: 1px solid #2c3035; }
+  #browser h3 { margin: 0 0 8px; font-size: 15px; }
+  .checks { list-style: none; padding: 0; margin: 0 0 12px; }
+  .checks li { display: flex; gap: 10px; align-items: center; padding: 6px 0; }
+  .checks .what { min-width: 180px; }
+  .checks .said { color: #b8bcc2; }
+  .checks .dot { width: 9px; height: 9px; border-radius: 50%; background: #5b6168; flex: none; }
+  .checks li[data-tone="ok"] .dot { background: #3fb950; }
+  .checks li[data-tone="bad"] .dot { background: #f85149; }
+  .checks li[data-tone="warn"] .dot { background: #d29922; }
+  .note { margin-top: 10px; color: #b8bcc2; }
+  .hint { margin-top: 12px; font-size: 12px; color: #8b9096; }
+</style>
+<section id="browser" aria-label="Browser">
+  <h3>Browser</h3>
+  <p>Agents work in your own Chrome, signed in to <b data-site>the site</b>. Check that Chrome lets Genex in and that you are signed in there.</p>
+  <ul class="checks">
+    <li data-row="debugging"><span class="dot"></span><span class="what">Chrome remote debugging</span><span class="said">…</span></li>
+    <li data-row="chrome"><span class="dot"></span><span class="what">Connection allowed</span><span class="said">not checked yet</span></li>
+    <li data-row="account"><span class="dot"></span><span class="what">Signed in</span><span class="said">not checked yet</span></li>
+  </ul>
+  <button type="button" id="check-browser" class="primary">Check browser</button>
+  <div id="browser-note" class="note" role="status"></div>
+  <p class="hint">The check opens <span data-site>the site</span> in a background tab of your Chrome for a few seconds and closes it. Chrome asks you to allow the connection; the agent's browser tools ask once more when they start. It shows whether you are signed in, not which account.</p>
+</section>
+<script>
+  const BROWSER_WORDS = {
+    debugging: { true: ["ok", "on"], false: ["bad", "off: open chrome://inspect/#remote-debugging in Chrome and turn it on"] },
+    chrome: {
+      connected: ["ok", "yes"],
+      "not-allowed": ["bad", "no: press Allow when Chrome asks, then check again"],
+      off: ["bad", "Chrome is closed or remote debugging is off"],
+    },
+    account: {
+      "signed-in": ["ok", "yes"],
+      "signed-out": ["bad", "no: sign in to {site} in Chrome, then check again"],
+      unknown: ["warn", "could not tell"],
+    },
+  };
+  const row = (name, [tone, words], site) => {
+    const li = document.querySelector(`[data-row="${name}"]`);
+    li.dataset.tone = tone;
+    li.querySelector(".said").textContent = words.replace("{site}", site);
+  };
+  const showBrowser = (answer) => {
+    if (!answer) return;
+    for (const el of document.querySelectorAll("[data-site]")) el.textContent = answer.site;
+    row("debugging", BROWSER_WORDS.debugging[String(answer.debugging)], answer.site);
+    const last = answer.last;
+    if (!last) return;
+    row("chrome", BROWSER_WORDS.chrome[last.chrome], answer.site);
+    if (last.chrome === "connected") row("account", BROWSER_WORDS.account[last.account], answer.site);
+    else row("account", ["warn", "not checked"], answer.site);
+    const when = new Date(last.checkedAt).toLocaleString();
+    document.querySelector("#browser-note").textContent = `Last checked ${when}${last.page ? ` · landed on ${last.page}` : ""}`;
+  };
+  const checkButton = document.querySelector("#check-browser");
+  checkButton.onclick = async () => {
+    checkButton.disabled = true;
+    document.querySelector("#browser-note").textContent = "Checking… answer Chrome's Allow prompt if it asks.";
+    try {
+      showBrowser(await studioPlugin.call("action", "check-browser", {}, { timeoutMs: 180000 }));
+    } catch (error) {
+      document.querySelector("#browser-note").textContent = String(error.message || error);
+    } finally {
+      checkButton.disabled = false;
+    }
+  };
+  studioPlugin.call("action", "browser-state", {}).then(showBrowser, () => undefined);
+</script>

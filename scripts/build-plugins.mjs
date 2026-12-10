@@ -182,18 +182,24 @@ async function buildPlainPlugin(root, resources, id, sdk) {
     if (err.code !== "ENOENT") throw err;
     return null;
   });
-  if (panel !== null) await writeFile(path.join(target, "panel.html"), await inlinePanelSdk(panel, sdk));
+  if (panel === null) return;
+  // A web-studio plugin's Browser section has one source, inlined where its panel marks it.
+  const browser = await readFile(path.join(root, "src/plugins/hunyuan-web/browser-panel.html"), "utf8");
+  const withBrowser = panel.replace("<!-- STUDIO_BROWSER_PANEL -->", () => browser);
+  await writeFile(path.join(target, "panel.html"), await inlinePanelSdk(withBrowser, sdk));
 }
 
 /**
  * The browser connection a web-studio plugin (Hunyuan 3D, ElevenLabs) runs as its own MCP server:
  * the pinned chrome-devtools-mcp (it has no dependencies of its own) beside the script that starts
- * it, one source for both (hunyuan-web's chrome-link.mjs). Not under node_modules, which a seed's
+ * it and the Browser panel's check, one source for both (hunyuan-web's chrome-link.mjs and
+ * browser-check.mjs). Not under node_modules, which a seed's
  * copy in a profile leaves out; without source maps and declarations, which nothing loads.
  */
 async function buildBrowserLink(root, resources, id) {
   const target = path.join(resources, "plugins", id);
-  await cp(path.join(root, "src/plugins/hunyuan-web/chrome-link.mjs"), path.join(target, "chrome-link.mjs"));
+  for (const file of ["chrome-link.mjs", "browser-check.mjs"])
+    await cp(path.join(root, "src/plugins/hunyuan-web", file), path.join(target, file));
   await cp(path.join(root, "node_modules/chrome-devtools-mcp"), path.join(target, "chrome-devtools-mcp"), {
     recursive: true,
     filter: (source) => !UNLOADED_FILES.test(source),
