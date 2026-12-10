@@ -63,7 +63,8 @@ export const RUN_FPS = PLAY_FPS;
 export const MAX_RUN_SECONDS = 60;
 export const DEFAULT_RUN_SECONDS = 5;
 /** The size of a still, and where its window opens: off every screen, so it never covers the person's work. */
-const STILL_SIZE = "1280x720";
+/** The window a still is drawn in when the call names no size. */
+export const STILL_SIZE = "1280x720";
 const OFF_SCREEN = "-10000,-10000";
 /** The most of Godot's output one job keeps, from its end. */
 const OUTPUT_BYTES = 200_000;
@@ -227,6 +228,10 @@ export type PlayRequest = {
   out: string | null;
   most: number;
   hero: boolean;
+  /** The window's size, as `1280x720`; {@link STILL_SIZE} when left out. */
+  size?: string;
+  /** Asks the play script to name UI past the screen's edge or overlapping at the stills' moment. */
+  ui?: boolean;
 };
 
 /** The play script's arguments for a request, each one `key=value`. */
@@ -239,13 +244,15 @@ function playArgs(request: PlayRequest): string[] {
     ...(request.out ? [`out=${request.out}`] : []),
     `most=${request.most}`,
     ...(request.hero ? ["hero=1"] : []),
+    ...(request.ui ? ["ui=1"] : []),
   ];
 }
 
 /** A play job: drawn with stills to take, headless without. */
 export function playCall(project: string, scripts: string, request: PlayRequest): GodotCall {
   const draws = request.out !== null && request.shots.length > 0;
-  const window = draws ? ["--position", OFF_SCREEN, "--resolution", STILL_SIZE, "--disable-vsync"] : ["--headless"];
+  const size = request.size ?? STILL_SIZE;
+  const window = draws ? ["--position", OFF_SCREEN, "--resolution", size, "--disable-vsync"] : ["--headless"];
   const seconds = request.frames / PLAY_FPS;
   return {
     job: draws ? GodotJob.Capture : GodotJob.Play,

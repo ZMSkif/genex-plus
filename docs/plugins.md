@@ -4480,6 +4480,10 @@ stills that fail answer nothing, as the checkpoint's check does.
 (Genex ships neither), headless after an import, and answers from the JUnit report they write into
 `.godot/genex-tests/`, emptied before each run: a run that wrote none failed, whatever it printed.
 A test folder named outside the project is refused before anything runs.
+`screenshot` takes a window `size` (`1280x720` when left out, each side 160 to 3840) and asks the
+play script for its UI check (`ui=1`): at the stills' moment it names each visible control past the
+screen's edge and each pair of labels, buttons or text fields on top of each other, by node path,
+and the answer carries them as `ui` only when it found any.
 A game set up for Genex's play (`genex-addon.ts`: `runtime: bridge`, the plugin's Godot as its
 engine) starts only when an agent's `computer` makes its first move, never because a chat turn
 began, and stops when that session lets go. Its observer is a `card` whose `stage-status` says where the game stands (get Godot, set

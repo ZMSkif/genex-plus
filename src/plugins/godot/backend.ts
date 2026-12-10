@@ -52,7 +52,15 @@ import {
   PLATFORM_TEMPLATES,
   withMacTextures,
 } from "./export-templates.ts";
-import { checkedCount, dataCopied, isError, MAX_PROBLEMS, problemLines, readProblems } from "./godot-output.ts";
+import {
+  checkedCount,
+  dataCopied,
+  isError,
+  MAX_PROBLEMS,
+  problemLines,
+  readProblems,
+  uiIssues,
+} from "./godot-output.ts";
 import {
   clearReports,
   findTestFramework,
@@ -84,6 +92,7 @@ import {
   importCall,
   MAX_RUN_SECONDS,
   playCall,
+  STILL_SIZE,
   runCall,
 } from "./godot-run.ts";
 import { GAME_PROJECT_FOLDER, PROJECT_FILE, projectScene } from "./game-project.ts";
@@ -223,6 +232,7 @@ const NEW_GAME = "godot__new-game";
  * toolbar, Live's card, Set up's question and the panel's answers) are functions, translated when said.
  */
 const MESSAGE = {
+  BadStillSize: `size is the window's width and height in pixels, as 1280x720 or 720x1280: each 160 to 3840.`,
   NoTestReport:
     "The tests wrote no report: the run stopped before its end. Its output is below; call check for parse errors.",
   TestsTimedOut: "The tests ran past their time and wrote no report.",
@@ -535,6 +545,10 @@ async function check(deps: GodotBackendDeps, context: PluginContext) {
     summary: checkSummary(result),
   };
 }
+
+/** The sides a screenshot's window may have, in pixels. */
+const MIN_STILL_SIDE = 160;
+const MAX_STILL_SIDE = 3840;
 
 /** The end of what a test run printed, for a run that wrote no report. */
 const TEST_OUTPUT_TAIL_CHARS = 4000;
@@ -915,6 +929,16 @@ const stillCount = (args: Record<string, unknown>) => {
 };
 
 /** The moment a screenshot is taken, in seconds of play: from a tenth of a second to a minute, else the default. */
+/** The window a screenshot draws in: `WIDTHxHEIGHT`, each {@link MIN_STILL_SIDE} to {@link MAX_STILL_SIDE}; Godot's default when left out. */
+function stillSize(args: Record<string, unknown>): string {
+  if (args.size === undefined || args.size === "") return STILL_SIZE;
+  const found = typeof args.size === "string" ? /^(\d{1,5})x(\d{1,5})$/.exec(args.size) : null;
+  const sides = found ? [Number(found[1]), Number(found[2])] : [];
+  const fits = sides.length === 2 && sides.every((side) => side >= MIN_STILL_SIDE && side <= MAX_STILL_SIDE);
+  if (!fits) throw new Error(MESSAGE.BadStillSize);
+  return `${sides[0]}x${sides[1]}`;
+}
+
 function shotSeconds(args: Record<string, unknown>): number {
   if (args.seconds === undefined || args.seconds === "") return SCREENSHOT_SECONDS;
   const seconds = Number(args.seconds);
@@ -939,6 +963,7 @@ function noStills(output: string): string {
 async function screenshot(deps: GodotBackendDeps, args: Record<string, unknown>, context: PluginContext) {
   const project = await requireProject(context);
   const seconds = shotSeconds(args);
+  const size = stillSize(args);
   const keys = readKeys(textArg(args, "keys"));
   const scene = await projectScene(project, textArg(args, "scene"));
   const install = await requireGodot(deps, context);
@@ -953,10 +978,14 @@ async function screenshot(deps: GodotBackendDeps, args: Record<string, unknown>,
     keys,
     most: stillCount(args),
     hero: false,
+    size,
+    ui: true,
   };
   const taken = await takeStills({ ...deps, storage }, install, project, request, job);
   if (taken.stills.length === 0) throw new Error(noStills(taken.output));
-  return stillsForAgent(taken);
+  const ui = uiIssues(taken.output);
+  const uiFound = ui.offscreen.length + ui.overlapping.length > 0;
+  return { ...stillsForAgent(taken), ...(uiFound ? { ui: { size, ...ui } } : {}) };
 }
 
 /**

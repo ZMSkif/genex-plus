@@ -107,7 +107,7 @@
     {
       "name": "screenshot",
       "timeoutMs": 540000,
-      "description": "See this game playing: play a scene of its Godot project in a window off the screen, press keys when you give them, and answer what each camera in the genex_shot group sees (else the scene's own camera) at a moment of play, as pictures you look at; frames adds a short recording up to that moment. Use it to check controls, motion and what a player sees.",
+      "description": "See this game playing: play a scene of its Godot project in a window off the screen, press keys when you give them, and answer what each camera in the genex_shot group sees (else the scene's own camera) at a moment of play, as pictures you look at; frames adds a short recording up to that moment. Use it to check controls, motion and what a player sees. Its ui names UI controls past the screen's edge and text or buttons on top of each other at that moment, by node path: call it at each size the game should fit and fix what it names.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -130,6 +130,10 @@
           "frames": {
             "type": "number",
             "description": "Also a recording of the first camera: 2 to 8 frames spread up to that moment. Left out: stills only."
+          },
+          "size": {
+            "type": "string",
+            "description": "The window's width and height in pixels, as 1280x720 (when left out), 2560x1080 (ultrawide), 720x1280 or 1080x2400 (phones held upright): each 160 to 3840. Look at each size the game should fit."
           }
         }
       },

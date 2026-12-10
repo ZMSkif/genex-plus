@@ -7,6 +7,9 @@
 # A game may move its hero shot with project settings genex/shot_seconds and genex/shot_keys
 # (`hero=1` asks for them). It writes only the PNGs named by the prefix, and prints one
 # `GENEX_SHOT <camera> <frame> <file>` line per still and `GENEX_PLAYED <frames>` at the end.
+# With `ui=1` it also names, at the stills' moment, each visible control past the screen's edge
+# (`GENEX_UI_OUT <node> <x> <y> <width> <height>`) and each pair of text or button controls on top
+# of each other (`GENEX_UI_OVERLAP <node> <node>`).
 extends SceneTree
 
 const SHOT_GROUP := "genex_shot"
@@ -16,6 +19,11 @@ const PLAYED_LINE := "GENEX_PLAYED %d"
 const NO_SCENE := "GENEX_NO_SCENE %s"
 const SHOT_SECONDS_SETTING := "genex/shot_seconds"
 const SHOT_KEYS_SETTING := "genex/shot_keys"
+const UI_OUT_LINE := "GENEX_UI_OUT %s %d %d %d %d"
+const UI_OVERLAP_LINE := "GENEX_UI_OVERLAP %s %s"
+const MAX_UI_LINES := 20
+# Rounding and a hairline border are not a problem: a control must cross the edge or another by more.
+const UI_SLACK := 2.0
 const KEYS := {
 	"left": KEY_LEFT, "right": KEY_RIGHT, "up": KEY_UP, "down": KEY_DOWN, "space": KEY_SPACE,
 	"enter": KEY_ENTER, "escape": KEY_ESCAPE, "tab": KEY_TAB, "shift": KEY_SHIFT, "ctrl": KEY_CTRL,
@@ -77,6 +85,8 @@ func _play(frames: int) -> void:
 		for shot in shots:
 			if shot.frame == frame:
 				await _shoot(shot.mode == "all", frame)
+				if shot.mode == "all" and args.get("ui", "") == "1":
+					_report_ui()
 	print(PLAYED_LINE % frames)
 
 
@@ -119,6 +129,60 @@ func _save(name: String, prefix: String, frame: int, index: int) -> void:
 	var file := "%s-%d-%d.png" % [prefix, frame, index]
 	if root.get_texture().get_image().save_png(file) == OK:
 		print(SHOT_LINE % [name.replace(" ", "_"), frame, file])
+
+
+# Each visible control's rectangle on the screen, the screen's own, and the controls that show words
+# or take a press: past the screen's edge is any of them, on top of each other only those.
+func _report_ui() -> void:
+	var screen := root.get_visible_rect().grow(UI_SLACK)
+	var shown: Array[Dictionary] = []
+	var out := 0
+	for node in _controls(root):
+		var control := node as Control
+		var xform := control.get_global_transform_with_canvas()
+		var rect := Rect2(xform.origin, control.size * xform.get_scale()).abs()
+		if rect.size.x < 1.0 or rect.size.y < 1.0:
+			continue
+		var where := _node_name(control)
+		if not screen.encloses(rect) and out < MAX_UI_LINES:
+			print(UI_OUT_LINE % [where, rect.position.x, rect.position.y, rect.size.x, rect.size.y])
+			out += 1
+		if _shows_words(control):
+			shown.append({"name": where, "rect": rect.grow(-UI_SLACK), "control": control})
+	_report_overlaps(shown)
+
+
+func _report_overlaps(shown: Array[Dictionary]) -> void:
+	var told := 0
+	for a in shown.size():
+		for b in range(a + 1, shown.size()):
+			if told >= MAX_UI_LINES:
+				return
+			var first: Dictionary = shown[a]
+			var second: Dictionary = shown[b]
+			var nested: bool = first.control.is_ancestor_of(second.control) or second.control.is_ancestor_of(first.control)
+			if not nested and first.rect.intersects(second.rect):
+				print(UI_OVERLAP_LINE % [first.name, second.name])
+				told += 1
+
+
+func _controls(node: Node) -> Array[Node]:
+	var found: Array[Node] = []
+	for child in node.get_children():
+		if child is CanvasItem and not child.is_visible_in_tree():
+			continue
+		if child is Control:
+			found.append(child)
+		found.append_array(_controls(child))
+	return found
+
+
+func _shows_words(control: Control) -> bool:
+	return control is Label or control is BaseButton or control is LineEdit or control is RichTextLabel
+
+
+func _node_name(node: Node) -> String:
+	return String(current_scene.get_path_to(node) if current_scene and current_scene.is_ancestor_of(node) else node.name).replace(" ", "_")
 
 
 # keys=<key>@<start frame>:<length in frames>;... as Genex sends them, already checked.

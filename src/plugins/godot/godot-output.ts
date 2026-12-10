@@ -31,6 +31,10 @@ const ENGINE_AT = /^\s+at: /;
 const CHECKED = /^GENEX_CHECKED (\d+)$/m;
 const SHOT = /^GENEX_SHOT (\S+) (\d+) (.+\.png)$/gm;
 const PLAYED = /^GENEX_PLAYED (\d+)$/m;
+const UI_OUT = /^GENEX_UI_OUT (\S+) (-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)\s*$/gm;
+const UI_OVERLAP = /^GENEX_UI_OVERLAP (\S+) (\S+)\s*$/gm;
+/** The UI problems of each kind an answer names. */
+export const MAX_UI_ISSUES = 20;
 const DATA_COPIED = /^GENEX_DATA_COPIED (.+)$/m;
 const DATA_FAILED = /^GENEX_DATA_FAILED (.+)$/m;
 /**
@@ -91,6 +95,16 @@ export function savedShots(output: string): SavedShot[] {
   return [...output.matchAll(SHOT)].flatMap((match) =>
     match[1] && match[2] && match[3] ? [{ name: match[1], frame: Number(match[2]), file: match[3] }] : [],
   );
+}
+
+/** What the play script found wrong with the UI at the stills' moment (`ui=1`): controls past the screen's edge, and pairs on top of each other. */
+export function uiIssues(output: string): { offscreen: string[]; overlapping: string[] } {
+  const whole = (text: string | undefined) => Math.round(Number(text));
+  const offscreen = [...output.matchAll(UI_OUT)].map(
+    ([, node, x, y, width, height]) => `${node} at ${whole(x)},${whole(y)} size ${whole(width)}x${whole(height)}`,
+  );
+  const overlapping = [...output.matchAll(UI_OVERLAP)].map(([, a, b]) => `${a} and ${b}`);
+  return { offscreen: offscreen.slice(0, MAX_UI_ISSUES), overlapping: overlapping.slice(0, MAX_UI_ISSUES) };
 }
 
 /** How many frames Genex's play script played, or null when it stopped before the end. */
