@@ -60,7 +60,14 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.tsx";
 import { GENEX_WORDS } from "../words.ts";
 import { GenexPublishDialog, GenexSetupDialog, PublishSignInDialog } from "./plugins/genex/GenexPublish.tsx";
 import { webFolderOf } from "../../shared/project-workspace.ts";
-import { isGenexPublish, publishesWeb, stripEntries, studioPublishButton } from "./plugins/genex/genex-publish-view.ts";
+import {
+  drawnStripEntries,
+  GENEX_PUBLISH_DRAWN,
+  isGenexPublish,
+  publishesWeb,
+  stripEntries,
+  studioPublishButton,
+} from "./plugins/genex/genex-publish-view.ts";
 import { PublishTarget } from "../../shared/publish-platforms.ts";
 import { RobloxPublish } from "./plugins/roblox/RobloxPublish.tsx";
 import { robloxPublishShown } from "./plugins/roblox/roblox-publish-view.ts";
@@ -447,7 +454,7 @@ function useStudioPublish(
   genexPublish: PluginToolbarEntry | undefined,
 ) {
   const [setup, setSetup] = useState(false);
-  const shown = studioPublishButton(plugins, project, facts, holds, apps);
+  const shown = GENEX_PUBLISH_DRAWN && studioPublishButton(plugins, project, facts, holds, apps);
   useEffect(() => {
     if (setup && !project) setSetup(false);
   }, [setup, project]);
@@ -562,7 +569,7 @@ function useStripEntries(
   const ready = useReadyApps(project, web || engine);
   const apps = engine || ready;
   const entries = useMemo(
-    () => stripEntries(plugins, project, facts, holds, apps),
+    () => drawnStripEntries(stripEntries(plugins, project, facts, holds, apps)),
     [plugins, project, facts, holds, apps],
   );
   return { entries, web, apps };

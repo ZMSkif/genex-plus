@@ -587,6 +587,21 @@ export function stripEntries(
 }
 
 /**
+ * Whether this build draws any Publish to Genex. A private build that never puts games on Genex
+ * keeps it false: Genex's Publish, Studio's own and the chat cover card's are not drawn, and
+ * Multiplayer beside them goes with them.
+ */
+export const GENEX_PUBLISH_DRAWN = false;
+
+/** The strip's entries as this build draws them: without Genex's Publish while publishing is off. */
+export function drawnStripEntries(
+  entries: readonly PluginToolbarEntry[],
+  publishDrawn: boolean = GENEX_PUBLISH_DRAWN,
+): PluginToolbarEntry[] {
+  return publishDrawn ? [...entries] : entries.filter((entry) => !isGenexPublish(entry));
+}
+
+/**
  * Whether Studio puts Publish on the strip itself: a web game is open and no Genex is installed to
  * add its own (signing in from it brings Genex back).
  */

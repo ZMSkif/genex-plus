@@ -4,6 +4,8 @@ import {
   canAskCover,
   clock,
   coverCardPublish,
+  drawnStripEntries,
+  GENEX_PUBLISH_DRAWN,
   coverChoices,
   flipCover,
   GenexSetup,
@@ -778,4 +780,21 @@ test("a game with only apps whose app players get says Live on its banner, never
   assert.equal(drafted.chip?.text, "Not published", "the plain view is left as it was");
   const web = withAppsReview(drafted, { apps: true, appsOnly: false, admin: false, record }, now);
   assert.equal(web.chip?.text, "Not published", "a game with a web version keeps the web game's chip");
+});
+
+test("this build publishes nothing on Genex: Genex's Publish leaves the strip and other buttons stay", () => {
+  const web: FactRef[] = [{ id: CoreFact.WebGame, path: "." }];
+  const entries = stripEntries([genex(), other()], "game", web);
+  assert.ok(entries.some(isGenexPublish), "Genex offers its Publish for a web game");
+  assert.deepEqual(
+    drawnStripEntries(entries).map((entry) => entry.key),
+    ["demo:demo"],
+    "the strip draws every button but Genex's Publish",
+  );
+  assert.equal(GENEX_PUBLISH_DRAWN, false);
+  assert.deepEqual(
+    drawnStripEntries(entries, true).map((entry) => entry.key),
+    entries.map((entry) => entry.key),
+    "with publishing on, the strip is Genex's own",
+  );
 });

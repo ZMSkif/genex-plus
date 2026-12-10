@@ -16,7 +16,7 @@ import { GENEX_PLUGIN_ID } from "../../shared/genex.ts";
 import type { GenexCoverEntry } from "../chat-entries.ts";
 import { openBeside } from "../open-beside.ts";
 import { readGenexShot } from "../panels/plugins/genex/genex-cover-shot.ts";
-import { coverCardPublish } from "../panels/plugins/genex/genex-publish-view.ts";
+import { coverCardPublish, GENEX_PUBLISH_DRAWN } from "../panels/plugins/genex/genex-publish-view.ts";
 import { type GenexPublishReading, useGenexPublishState } from "../panels/plugins/genex/use-genex-publishing.ts";
 import { composeInChat } from "../compose-in-chat.ts";
 import { openPluginSetup } from "../plugin-setup.ts";
@@ -83,7 +83,7 @@ async function openShot(project: string, shown: string): Promise<void> {
 function CoverPublish({ project, reading }: { project: string; reading: GenexPublishReading }): JSX.Element | null {
   const plugins = usePlugins((s) => s.list);
   const { read, state } = reading;
-  if (!read || !coverCardPublish(plugins, project, state)) return null;
+  if (!GENEX_PUBLISH_DRAWN || !read || !coverCardPublish(plugins, project, state)) return null;
   return (
     // The chat's result button (Play on a build card) in size and type; the accent fill marks it due.
     <Button
