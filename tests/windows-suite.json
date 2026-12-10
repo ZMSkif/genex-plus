@@ -99,6 +99,7 @@
   "tests/conformance/door.test.ts",
   "tests/conformance/draw-counters.test.ts",
   "tests/conformance/electron-fixture.test.ts",
+  "tests/conformance/elevenlabs-plugin.test.ts",
   "tests/conformance/empty-scaffold.test.ts",
   "tests/conformance/engine-codex.test.ts",
   "tests/conformance/engine-common.test.ts",

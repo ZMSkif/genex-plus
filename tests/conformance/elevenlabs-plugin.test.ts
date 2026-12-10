@@ -8,7 +8,14 @@ import assert from "node:assert/strict";
 import { mkdir, readdir, readFile, symlink, utimes, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, it } from "node:test";
-import { connect, importDownload, recentDownloads, soundEffect, speak } from "../../src/plugins/elevenlabs/backend.mjs";
+import {
+  connect,
+  importDownload,
+  recentDownloads,
+  review,
+  soundEffect,
+  speak,
+} from "../../src/plugins/elevenlabs/backend.mjs";
 import { tmpDir } from "../helpers/tmp.ts";
 
 const realFetch = globalThis.fetch;
@@ -18,17 +25,18 @@ const HOURS_3_MS = 3 * 60 * 60 * 1000;
 type Request = { url: string; init: RequestInit };
 
 /** A fake fetch answering audio (or `status`), recording every request. */
-function fakeFetch(status = 200): Request[] {
+function fakeFetch(status = 200, body: BodyInit = "nope"): Request[] {
   const seen: Request[] = [];
   globalThis.fetch = (async (url: string, init: RequestInit) => {
     seen.push({ url: String(url), init });
-    return new Response(status === 200 ? MP3 : "nope", { status });
+    return new Response(status === 200 ? MP3 : body, { status });
   }) as typeof fetch;
   return seen;
 }
 
 /** A plugin context whose deliver copies the staging folder aside, so a test can read what arrived. */
-async function context(key: string | null) {
+async function context(unlocked: string | null) {
+  let key = unlocked;
   const root = await tmpDir("studio-elevenlabs-");
   const delivered: Record<string, Buffer> = {};
   const calls: string[] = [];
@@ -37,7 +45,10 @@ async function context(key: string | null) {
     host: async (method: string, args?: { output: string; token?: string }) => {
       calls.push(method);
       if (method === "credentials.session") return key;
-      if (method === "credentials.write") return undefined;
+      if (method === "credentials.write") {
+        key = args?.token ?? null;
+        return undefined;
+      }
       if (method === "storage.root") return root;
       if (method === "assets.deliver" && args) {
         for (const name of await readdir(args.output)) delivered[name] = await readFile(path.join(args.output, name));
@@ -124,6 +135,20 @@ describe("the ElevenLabs plugin through the API", () => {
     const accepted = await context(null);
     assert.deepEqual(await connect({ key: "sk_good_key_0123456789" }, accepted.ctx), { connected: true });
     assert.ok(accepted.calls.includes("credentials.write"));
+  });
+
+  it("keeps a real key limited to other endpoints", async () => {
+    const missing = JSON.stringify({ detail: { status: "missing_permissions" } });
+    fakeFetch(401, missing);
+    const { ctx, calls } = await context(null);
+    assert.deepEqual(await connect({ key: "sk_scoped_key_0123456789" }, ctx), { connected: true });
+    assert.ok(calls.includes("credentials.write"));
+  });
+
+  it("shows the key masked in Save's dialog, never whole", () => {
+    const shown = review("connect", { key: "sk_secretpart_0123456789" });
+    assert.equal(shown.detail, "Key: sk_…6789");
+    assert.ok(!JSON.stringify(shown).includes("secretpart"));
   });
 });
 

@@ -1,7 +1,7 @@
 {
   "apiVersion": 3,
   "id": "elevenlabs",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "name": "ElevenLabs",
   "publisher": "ZMSkif (local)",
   "description": "Voice lines and sound effects from ElevenLabs, two ways: with your API key (saved on this page), or in your own signed-in Chrome on elevenlabs.io with no key. Each file arrives in the game with a provenance record.",
@@ -76,7 +76,7 @@
     },
     {
       "name": "import-download",
-      "description": "Bring one audio file the browser just saved to Downloads (from elevenlabs.io's Download button) into the game's assets, with provenance.json. Takes only a plain file name from elevenlabs__downloads, saved in the last two hours.",
+      "description": "Bring one audio file the browser just saved to Downloads (from elevenlabs.io's Download button) into the game's assets, with provenance.json. Takes only a plain file name from elevenlabs__downloads, saved in the last two hours. The Assets tab lists it as a sound effect; its provenance.json keeps the kind given.",
       "parameters": {
         "type": "object",
         "properties": {

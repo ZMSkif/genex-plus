@@ -29,6 +29,7 @@ const MAX_SECONDS = 30;
 /** The largest audio file taken, from the API or the Downloads folder. */
 const MAX_BYTES = 50 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 3 * 60 * 1000;
+const KEY_CHECK_TIMEOUT_MS = 30 * 1000;
 /** A downloaded file is taken only while it is this fresh: an old one is not what the agent just made. */
 const DOWNLOAD_FRESH_MS = 2 * 60 * 60 * 1000;
 /** A file name the game gets: one plain part. */
@@ -226,19 +227,49 @@ export async function importDownload(args, ctx, home) {
   return deliver(ctx, `${base}${ext}`, record, (file) => copyFile(from, file));
 }
 
+/** Whether a session key is unlocked now, as the panel shows it. */
+async function keyState(ctx) {
+  return { connected: Boolean(await ctx.host("credentials.session")) };
+}
+
+/**
+ * Whether ElevenLabs takes `key`. A key it does not know answers 401 `invalid_api_key`; a real key
+ * limited to some endpoints answers 401 `missing_permissions` for the one asked, and is kept.
+ */
+async function keyAccepted(key) {
+  const response = await fetch(`${API}/v1/voices`, {
+    headers: { "xi-api-key": key },
+    redirect: "error",
+    signal: AbortSignal.timeout(KEY_CHECK_TIMEOUT_MS),
+  });
+  if (response.ok) return true;
+  const status = await response
+    .json()
+    .then((body) => body?.detail?.status)
+    .catch(() => undefined);
+  if (response.status === 401) return status === "missing_permissions";
+  throw failure("api-error", `ElevenLabs answered ${response.status} while checking the key.`);
+}
+
 /** The panel's Save: the key is checked with ElevenLabs before it is kept. */
 export async function connect(args, ctx) {
   const key = String(args.key ?? "").trim();
   if (!API_KEY.test(key)) throw failure("bad-key", "That does not look like an ElevenLabs API key.");
-  const response = await fetch(`${API}/v1/models`, {
-    headers: { "xi-api-key": key },
-    redirect: "error",
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (response.status === 401) throw failure("key-refused", "ElevenLabs refused this key.");
-  if (!response.ok) throw failure("api-error", `ElevenLabs answered ${response.status} while checking the key.`);
+  if (!(await keyAccepted(key))) throw failure("key-refused", "ElevenLabs refused this key.");
   await ctx.host("credentials.write", { token: key });
-  return { connected: true };
+  return keyState(ctx);
+}
+
+/** The native dialog in front of Save: the key masked, never printed whole. */
+export function review(name, args) {
+  if (name !== "connect") return {};
+  const key = String(args.key ?? "").trim();
+  const shown = key.length > 8 ? `${key.slice(0, 3)}…${key.slice(-4)}` : "…";
+  return {
+    message:
+      "Save this ElevenLabs API key in Genex's protected storage on this computer? Agents can then spend your ElevenLabs credits, each call after you allow it.",
+    detail: `Key: ${shown}`,
+  };
 }
 
 /** @type {import('../../plugin-sdk/index.d.ts').Activate} */
@@ -253,12 +284,16 @@ export const activate = async () => ({
   },
   async action(name, args, ctx) {
     if (name === "connect") return connect(args, ctx);
-    if (name === "unlock") return { connected: Boolean(await ctx.host("credentials.read")) };
+    if (name === "unlock") {
+      await ctx.host("credentials.read");
+      return keyState(ctx);
+    }
     if (name === "disconnect") {
       await ctx.host("credentials.clear");
       return { connected: false };
     }
-    if (name === "key-state") return { connected: Boolean(await ctx.host("credentials.session")) };
+    if (name === "key-state") return keyState(ctx);
     throw failure("unknown-action", `No action named ${name}.`);
   },
+  review: async (name, args) => review(name, args),
 });
