@@ -185,6 +185,9 @@ judge can see its input landed:
 `"input": {"pointer": {"x", "y", "buttons": []}, "keys": [], "typed": "", "look": {"dx", "dy"}, "wheel": {"dx", "dy"}}`
 with `look` and `wheel` summed since launch or reset. The conformance suite compares states with
 `volatile` set aside and checks the echo when it is there.
+Godot's addon puts the last frame's engine figures there: `fps`, `frames`, `drawCalls`,
+`objects`, `nodes`, `processMs`, `physicsMs` and `memoryMb` (a headless run draws nothing, so its
+`drawCalls` and `objects` read 0).
 
 ### Key codes
 

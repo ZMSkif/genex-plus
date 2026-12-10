@@ -312,7 +312,22 @@ func _op_state(_r: Dictionary) -> Dictionary:
 		"game": game,
 		"checksum": JSON.stringify(simulation).md5_text(),
 		"input": _echo.duplicate(true),
-		"volatile": {"fps": Engine.get_frames_per_second(), "frames": Engine.get_process_frames()},
+		"volatile": _frame_metrics(),
+	}
+
+
+# What a replay does not reproduce: the engine's rate, counters and timings of the last frame. A
+# headless run draws nothing, so its draw calls and objects read 0.
+func _frame_metrics() -> Dictionary:
+	return {
+		"fps": Engine.get_frames_per_second(),
+		"frames": Engine.get_process_frames(),
+		"drawCalls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		"objects": int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
+		"nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+		"processMs": snappedf(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.01),
+		"physicsMs": snappedf(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, 0.01),
+		"memoryMb": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, 0.1),
 	}
 
 
