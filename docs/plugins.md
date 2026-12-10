@@ -47,8 +47,10 @@ capabilities, escaping paths, symlinks and incompatible API versions are rejecte
 **This build's own plugins.** Besides upstream's seeds, `scripts/build-plugins.mjs` ships
 `hunyuan-web` (Tencent HY 3D's web studio; its `chrome` server is the pinned chrome-devtools-mcp
 started by `chrome-link.mjs` against the person's own Chrome, with usage statistics, CrUX and update
-checks off) and `godot-studio` (studio-habit skills, the `log-asset` tool and the Tech Artist and QA
-workers). Both, and upstream's Godot plugin, start on from the first launch. A seed replaces a profile's copy only
+checks off), `godot-studio` (studio-habit skills, the `log-asset` tool and the Tech Artist and QA
+workers) and `elevenlabs` (voice and sound effects by API key, kept through its panel's `connect`,
+or in the person's Chrome with its own `chrome` server and `import-download` from Downloads).
+The Plugins page lists what is still coming (`ComingSoon.tsx`, Meshy). All three, and upstream's Godot plugin, start on from the first launch. A seed replaces a profile's copy only
 when its version is higher, so every change to a plugin here raises its version, and after merging
 upstream ours stays above upstream's. `npm run fork:updates` fetches upstream (read only) and lists
 the commits waiting, the plugins upstream changed and the pinned package's latest version.

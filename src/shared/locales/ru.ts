@@ -7305,4 +7305,7 @@ export default {
   "an AI judge": "ИИ-судью",
   "Full window": "Всё окно",
   "Back to the full Genex window, with the game beside the chat": "Вернуть всё окно Genex, где игра рядом с чатом",
+  "Coming to this build": "Скоро в этой сборке",
+  "3D models from Meshy's web studio, in your own signed-in browser. Free models may go into a game with credit to Meshy.":
+    "3D-модели из веб-студии Meshy в твоём браузере, где ты вошёл в аккаунт. Бесплатные модели можно класть в игру, указав Meshy в титрах.",
 } satisfies LocaleCatalog;

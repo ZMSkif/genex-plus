@@ -1,0 +1,166 @@
+{
+  "apiVersion": 3,
+  "id": "elevenlabs",
+  "version": "0.1.0",
+  "name": "ElevenLabs",
+  "publisher": "ZMSkif (local)",
+  "description": "Voice lines and sound effects from ElevenLabs, two ways: with your API key (saved on this page), or in your own signed-in Chrome on elevenlabs.io with no key. Each file arrives in the game with a provenance record.",
+  "backend": "backend.mjs",
+  "capabilities": ["network", "credentials", "project.write"],
+  "network": {
+    "hosts": ["api.elevenlabs.io"]
+  },
+  "tools": [
+    {
+      "name": "voices",
+      "description": "List the voices of the person's ElevenLabs account (needs the API key): voice id, name, category and labels. Read-only and free. Use a voice id from here with elevenlabs__speak.",
+      "parameters": { "type": "object", "properties": {} }
+    },
+    {
+      "name": "speak",
+      "description": "Make one voice line through ElevenLabs' API (needs the API key) and deliver it into the game's assets as an MP3 with provenance.json. Spends the account's credits (about one per character). One call per line the game needs; never batches of takes.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "text": { "type": "string", "description": "The words to say, at most 5000 characters." },
+          "voice": { "type": "string", "description": "A voice id from elevenlabs__voices." },
+          "name": {
+            "type": "string",
+            "description": "The file name in the game, ending in .mp3, e.g. guard_halt.mp3."
+          },
+          "model": {
+            "type": "string",
+            "description": "Optional: eleven_multilingual_v2 (default), eleven_v3, eleven_v4, eleven_flash_v2_5 or eleven_turbo_v2_5."
+          }
+        },
+        "required": ["text", "voice", "name"]
+      },
+      "confirmation": "Makes a voice line with your ElevenLabs API key: spends your ElevenLabs credits (about one per character).",
+      "onAccount": true,
+      "asset": { "kind": "voice", "prompt": "text", "tool": "ElevenLabs" }
+    },
+    {
+      "name": "sound-effect",
+      "description": "Make one sound effect through ElevenLabs' API (needs the API key) and deliver it into the game's assets as an MP3 with provenance.json. Spends the account's credits. Describe the sound plainly (\"short metallic sword clash, dry\").",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "text": { "type": "string", "description": "What the sound is, at most 2000 characters." },
+          "name": {
+            "type": "string",
+            "description": "The file name in the game, ending in .mp3, e.g. sword_clash.mp3."
+          },
+          "seconds": {
+            "type": "number",
+            "description": "Optional length, 0.5 to 30 seconds; ElevenLabs guesses when absent."
+          },
+          "loop": {
+            "type": "boolean",
+            "description": "Optional: true for a sound that loops seamlessly (ambience, engines)."
+          },
+          "influence": {
+            "type": "number",
+            "description": "Optional 0 to 1: how closely to follow the text (default 0.3)."
+          }
+        },
+        "required": ["text", "name"]
+      },
+      "confirmation": "Makes a sound effect with your ElevenLabs API key: spends your ElevenLabs credits.",
+      "onAccount": true,
+      "asset": { "kind": "sound-effect", "prompt": "text", "tool": "ElevenLabs" }
+    },
+    {
+      "name": "downloads",
+      "description": "List the audio files (.mp3, .wav, .ogg) saved to the person's Downloads folder in the last two hours, newest first. Use it after pressing Download on elevenlabs.io in the browser, to find the file to import.",
+      "parameters": { "type": "object", "properties": {} }
+    },
+    {
+      "name": "import-download",
+      "description": "Bring one audio file the browser just saved to Downloads (from elevenlabs.io's Download button) into the game's assets, with provenance.json. Takes only a plain file name from elevenlabs__downloads, saved in the last two hours.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The file's name in Downloads, exactly as elevenlabs__downloads lists it."
+          },
+          "name": { "type": "string", "description": "The name in the game without extension, e.g. boss_laugh." },
+          "kind": { "type": "string", "description": "voice, sound-effect or music." },
+          "prompt": { "type": "string", "description": "The text or description it was made from." }
+        },
+        "required": ["file", "name", "kind"]
+      },
+      "asset": { "kind": "sound-effect", "prompt": "prompt", "tool": "ElevenLabs" }
+    }
+  ],
+  "mcpServers": [
+    {
+      "id": "chrome",
+      "transport": "stdio",
+      "command": "node",
+      "args": ["chrome-link.mjs"],
+      "cwd": "storage",
+      "toolPolicy": {
+        "deny": [
+          "lighthouse_audit",
+          "performance_start_trace",
+          "performance_stop_trace",
+          "performance_analyze_insight",
+          "take_heapsnapshot",
+          "screencast_start",
+          "screencast_stop",
+          "set_logpoints",
+          "emulate",
+          "get_devtools_comments",
+          "resolve_devtools_comment",
+          "reveal_in_devtools",
+          "open_devtools",
+          "get_css_styles"
+        ]
+      },
+      "reads": ["list_pages", "select_page", "wait_for", "list_console_messages", "get_console_message"],
+      "maxTools": 32,
+      "callTimeoutMs": 180000,
+      "description": "The person's own Chrome, where they are signed in to elevenlabs.io: open the sound effects or text to speech page, type the prompt, press the site's own Generate and Download buttons. Needs remote debugging turned on once at chrome://inspect/#remote-debugging; Chrome then asks the person to allow each new connection."
+    }
+  ],
+  "skills": [
+    {
+      "name": "elevenlabs",
+      "summary": "How to make voice lines and sound effects with ElevenLabs: by API key, or in the person's signed-in Chrome with no key, and bring the file into the game. Read before any ElevenLabs work.",
+      "file": "skills/elevenlabs/SKILL.md"
+    }
+  ],
+  "panels": [
+    {
+      "id": "key",
+      "title": "API key",
+      "file": "panel.html",
+      "placement": "settings",
+      "width": "narrow"
+    }
+  ],
+  "settings": [],
+  "actions": [
+    {
+      "name": "connect",
+      "label": "Save API key",
+      "confirmation": "Saves this ElevenLabs API key in Genex's protected storage on this computer. Agents can then spend your ElevenLabs credits, each call after you allow it."
+    },
+    {
+      "name": "unlock",
+      "label": "Use saved key",
+      "confirmation": "Unlocks the saved ElevenLabs API key for this session."
+    },
+    {
+      "name": "disconnect",
+      "label": "Remove API key",
+      "confirmation": "Removes the saved ElevenLabs API key from this computer."
+    },
+    {
+      "name": "key-state",
+      "label": "Key state"
+    }
+  ],
+  "toolbar": []
+}

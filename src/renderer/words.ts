@@ -4845,6 +4845,13 @@ export const PLUGINS_WORDS = {
     category: t("Category"),
   },
   /** Community plugins while the catalog has none you don't have yet. */
+  /** Plugins this build is still making (ComingSoon.tsx). */
+  comingSoon: {
+    title: t("Coming to this build"),
+    meshy: t(
+      "3D models from Meshy's web studio, in your own signed-in browser. Free models may go into a game with credit to Meshy.",
+    ),
+  },
   marketplace: {
     title: t("Community plugins"),
     soon: t("Coming soon"),

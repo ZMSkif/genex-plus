@@ -34,8 +34,8 @@ licenses and terms of included third-party software.
   (Colyseus, express, esbuild-wasm, QuickJS and `@genex-ai/physics`: MIT, ISC, BSD-3-Clause and
   0BSD), each keeping its license files there. The two that ship none have sections below.
 - Google's chrome-devtools-mcp 1.16.0 (Apache-2.0), the browser connection of the Hunyuan 3D web
-  studio plugin, keeps its `LICENSE` and its bundled packages' notices under
-  `dist/resources/plugins/hunyuan-web/chrome-devtools-mcp`.
+  studio and ElevenLabs plugins, keeps its `LICENSE` and its bundled packages' notices under
+  each plugin's `chrome-devtools-mcp` folder in `dist/resources/plugins`.
 
 ## Bundled plugin icons
 

@@ -165,9 +165,10 @@ async function buildGenexRecommendations(root, resources) {
 
 /**
  * A plugin this build ships whose backend is plain JavaScript and needs no bundling: its manifest,
- * backend and skills, and its icon when it has one, copied as they are.
+ * backend and skills, and its icon when it has one, copied as they are; its panel, when it has
+ * one, with the panel SDK inlined.
  */
-async function buildPlainPlugin(root, resources, id) {
+async function buildPlainPlugin(root, resources, id, sdk) {
   const source = path.join(root, "src/plugins", id);
   const target = path.join(resources, "plugins", id);
   await mkdir(target, { recursive: true });
@@ -177,16 +178,21 @@ async function buildPlainPlugin(root, resources, id) {
       if (err.code !== "ENOENT") throw err;
     });
   await cp(path.join(source, "skills"), path.join(target, "skills"), { recursive: true });
+  const panel = await readFile(path.join(source, "panel.html"), "utf8").catch((err) => {
+    if (err.code !== "ENOENT") throw err;
+    return null;
+  });
+  if (panel !== null) await writeFile(path.join(target, "panel.html"), await inlinePanelSdk(panel, sdk));
 }
 
 /**
- * The browser connection Hunyuan 3D's web studio plugin runs as its own MCP server: the pinned
- * chrome-devtools-mcp (it has no dependencies of its own) beside the script that starts it. Not
- * under node_modules, which a seed's copy in a profile leaves out; without source maps and
- * declarations, which nothing loads.
+ * The browser connection a web-studio plugin (Hunyuan 3D, ElevenLabs) runs as its own MCP server:
+ * the pinned chrome-devtools-mcp (it has no dependencies of its own) beside the script that starts
+ * it, one source for both (hunyuan-web's chrome-link.mjs). Not under node_modules, which a seed's
+ * copy in a profile leaves out; without source maps and declarations, which nothing loads.
  */
-async function buildHunyuanBrowser(root, resources) {
-  const target = path.join(resources, "plugins/hunyuan-web");
+async function buildBrowserLink(root, resources, id) {
+  const target = path.join(resources, "plugins", id);
   await cp(path.join(root, "src/plugins/hunyuan-web/chrome-link.mjs"), path.join(target, "chrome-link.mjs"));
   await cp(path.join(root, "node_modules/chrome-devtools-mcp"), path.join(target, "chrome-devtools-mcp"), {
     recursive: true,
@@ -492,8 +498,8 @@ export async function buildPlugins(root, resources, { dependencies = true } = {}
   await buildUnity(root, resources, sdk);
   await buildRoblox(root, resources, sdk);
   // This build's own plugins: Hunyuan 3D's web studio and the studio habits for Godot games.
-  for (const id of ["hunyuan-web", "godot-studio"]) await buildPlainPlugin(root, resources, id);
-  await buildHunyuanBrowser(root, resources);
+  for (const id of ["hunyuan-web", "godot-studio", "elevenlabs"]) await buildPlainPlugin(root, resources, id, sdk);
+  for (const id of ["hunyuan-web", "elevenlabs"]) await buildBrowserLink(root, resources, id);
   await mkdir(path.join(resources, "examples"), { recursive: true });
   await cp(path.join(root, "src/plugins/example"), path.join(resources, "examples/example"), { recursive: true });
   const examplePanel = path.join(resources, "examples/example/panel.html");
