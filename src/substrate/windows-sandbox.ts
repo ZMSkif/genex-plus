@@ -239,6 +239,7 @@ const MESSAGE = {
   NotInGroup: "The sandbox user is not in the sandbox users' group.",
   /** Why Genex's own entries are off this start: srt-win's group, or PowerShell ({@link ownAclEntries}). */
   OwnNoGroup: "own entries: the sandbox user is not in the sandbox users' group",
+  OwnGrantGone: (dir: string) => `own entries: ${dir} is gone; its grant is let go`,
   OwnPowerShellRefused:
     "own entries: Windows PowerShell could not run Genex's batch (an antivirus or a policy may block it)",
   OtherRelease: (installed: number | undefined, needed: number) =>
@@ -1183,6 +1184,16 @@ function setsEntry(edit: FolderOwnEdit): boolean {
   return edit.deny !== null || edit.guard || edit.grant !== null;
 }
 
+/**
+ * Whether a refused edit only grants, on a folder that is gone: nothing is left there to open, so
+ * it is let go. Another running Genex may still hold the grant on a folder deleted since (a PATH
+ * folder in Temp), and setting it again stopped every start of this one. A deny or a guard is
+ * never let go: they keep sign-in homes shut.
+ */
+function grantOnGone(edit: FolderOwnEdit, exists: (dir: string) => boolean): boolean {
+  return edit.deny === null && !edit.guard && !exists(edit.dir);
+}
+
 /** What the log says of an edit Windows refused where it was not needed: a deny, a guard or a read grant. */
 function unneededNote(edit: FolderOwnEdit): (dir: string, refused: string) => string {
   if (edit.deny !== null) return MESSAGE.UnneededDeny;
@@ -1225,6 +1236,7 @@ async function ownEach(
   edits: readonly FolderOwnEdit[],
   retryMs: number,
   log?: (line: string) => void,
+  exists: (dir: string) => boolean = existsSync,
 ): Promise<string[] | null> {
   let pending = [...edits];
   const deferred: string[] = [];
@@ -1236,6 +1248,10 @@ async function ownEach(
     const refused = pending.flatMap((one, i) => {
       const outcome = outcomes[i];
       if (outcome?.ok || !setsEntry(one)) return [];
+      if (grantOnGone(one, exists)) {
+        log?.(MESSAGE.OwnGrantGone(one.dir));
+        return [];
+      }
       if (!outcome) return [{ edit: one, error: MESSAGE.NoAnswer, final: false, denied: false }];
       return [
         { edit: one, error: outcome.error, final: outcome.timedOut === true, denied: outcome.accessDenied === true },
@@ -1356,6 +1372,8 @@ export interface OwnAclDeps {
   sid: () => Promise<string | null>;
   /** Applies a batch of own edits (default {@link editFolderOwn}). */
   edit?: FolderOwnEditor;
+  /** Whether a folder is there (default `existsSync`): a refused grant on one that is gone is let go. */
+  exists?: (dir: string) => boolean;
   /** The same on process exit (default {@link editFolderOwnSync}). */
   editSync?: FolderOwnEditorSync;
   /** This holder (default: this process). */
@@ -1430,6 +1448,7 @@ export function ownAclEntries(holders: string, deps: OwnAclDeps): OwnAclEntries 
   const retryMs = deps.retryDelayMs ?? GRANT_RETRY_MS;
   const urgent = deps.urgent ?? (() => true);
   const budgetMs = deps.grantBudgetMs ?? GRANT_BUDGET_MS;
+  const exists = deps.exists ?? existsSync;
   const recordFile = path.join(holders, `${self}.json`);
   // Whole or not at all: a walk reads the record while a sync may be writing it.
   const save = (record: OwnRecord) => atomicWriteText(recordFile, JSON.stringify(record));
@@ -1448,9 +1467,9 @@ export function ownAclEntries(holders: string, deps: OwnAclDeps): OwnAclEntries 
    */
   const setAll = async (edits: readonly FolderOwnEdit[], later: readonly FolderOwnEdit[]) => {
     const now = edits.filter((one) => !later.includes(one));
-    const deferred = await ownEach(edit, now, retryMs, deps.log);
+    const deferred = await ownEach(edit, now, retryMs, deps.log, exists);
     const late = deferred && (await grantsWithin(edit, later, budgetMs, deps.log));
-    const again = late && (await ownEach(edit, late.refused, retryMs, deps.log));
+    const again = late && (await ownEach(edit, late.refused, retryMs, deps.log, exists));
     return deferred && late && again ? [...deferred, ...late.later, ...again] : null;
   };
   const takeBackAll = () => {

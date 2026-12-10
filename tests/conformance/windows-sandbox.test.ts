@@ -2965,6 +2965,7 @@ describe("Genex's own deny entries", () => {
       pid,
       alive: (other) => other !== DEAD_PID,
       retryDelayMs: 0,
+      exists: () => true,
       edit: async (edits) => {
         for (const edit of edits) calls.push([`${pid}`, ...shape(edit)]);
         return done(edits);
@@ -2996,6 +2997,36 @@ describe("Genex's own deny entries", () => {
       "own entries: the sandbox user is not in the sandbox users' group",
       "own entries: Windows PowerShell could not run Genex's batch (an antivirus or a policy may block it)",
     ]);
+  });
+
+  it("lets go a grant another running Genex holds on a folder that is gone, and starts", async () => {
+    // A field PC: the installed Genex granted a PATH folder in Temp that was deleted later. Every
+    // start of a second Genex set that grant again for it, Windows answered "path not found", and
+    // the second Genex never started.
+    const holders = await tmpDir("windows-denies-");
+    const gone = at("AppData", "Local", "Temp", "gone", "bin");
+    const grant = { path: gone, deny: null, guard: false, grant: GrantAccess.Read };
+    await writeFile(path.join(holders, "1.json"), JSON.stringify({ sid: SID, entries: [grant] }));
+    await writeFile(path.join(holders, "7.json"), JSON.stringify({ sid: SID, entries: [grant] }));
+    const logged: string[] = [];
+    const denies = holder(holders, 1, [], {
+      exists: (dir) => dir !== gone,
+      log: (line) => logged.push(line),
+      edit: async (edits) =>
+        edits.map((edit) =>
+          edit.dir === gone ? { ok: false, error: "The system cannot find the path specified." } : { ok: true },
+        ),
+    });
+    assert.equal(await denies.sync([ssh]), true, "the start goes on");
+    assert.ok(
+      logged.some((line) => line.includes(gone)),
+      `the log names the folder: ${logged.join(" | ")}`,
+    );
+    const stillDenies = holder(await tmpDir("windows-denies-"), 1, [], {
+      exists: (dir) => dir !== ssh.path,
+      edit: async (edits) => edits.map(() => ({ ok: false, error: "The system cannot find the path specified." })),
+    });
+    await assert.rejects(stillDenies.sync([ssh]), "a deny Windows refuses still stops the start");
   });
 
   it("records each entry before setting it, and takes back what is no longer needed", async () => {
