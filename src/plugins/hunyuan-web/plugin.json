@@ -1,0 +1,106 @@
+{
+  "apiVersion": 3,
+  "id": "hunyuan-web",
+  "version": "0.2.0",
+  "name": "Hunyuan 3D (web studio)",
+  "publisher": "ZMSkif (local)",
+  "description": "Makes 3D models in Tencent HY 3D Global's web studio through your own signed-in Chrome, and brings the finished GLB into the game with a provenance record. Ships its own browser connection (chrome-devtools-mcp); in Chrome, turn on remote debugging once at chrome://inspect/#remote-debugging.",
+  "backend": "backend.mjs",
+  "capabilities": ["network", "project.write"],
+  "network": {
+    "hosts": ["hy-3d-studio-pre-sg-1258344703.cos.ap-singapore.myqcloud.com"]
+  },
+  "tools": [
+    {
+      "name": "fetch-model",
+      "description": "Download one finished file of a Tencent HY 3D web-studio work (its glbUrl, fbxUrl or a PBR map URL from the studio's works list) and deliver it into this game's assets with a provenance.json beside it. Only the studio's own storage host is accepted. Returns the game-relative paths. Call it once per finished work; it never starts a generation.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The https URL from the works list (glbUrl, fbxUrl or a pbr*ImageUrl)."
+          },
+          "name": {
+            "type": "string",
+            "description": "File name to save as, without folders, e.g. knight.glb. Letters, digits, dash, underscore and one extension."
+          },
+          "worksId": {
+            "type": "string",
+            "description": "The work's worksId from the works list."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "The prompt or a short description of the input image that made it."
+          },
+          "stage": {
+            "type": "string",
+            "description": "Which studio stage made the file: geometry, texture, lowpoly, rig or animation."
+          },
+          "modelVersion": {
+            "type": "string",
+            "description": "The work's modelVersion, e.g. v3.1."
+          }
+        },
+        "required": ["url", "name", "worksId"]
+      },
+      "asset": {
+        "kind": "model",
+        "prompt": "prompt",
+        "tool": "Hunyuan 3D"
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "web-studio",
+      "summary": "How to make a 3D model in Tencent HY 3D's web studio through the person's signed-in Chrome (browser MCP), wait for it, and bring the GLB into the game. Read before any Hunyuan 3D work.",
+      "file": "skills/web-studio/SKILL.md"
+    }
+  ],
+  "mcpServers": [
+    {
+      "id": "chrome",
+      "transport": "stdio",
+      "command": "node",
+      "args": ["chrome-link.mjs"],
+      "cwd": "storage",
+      "toolPolicy": {
+        "deny": [
+          "lighthouse_audit",
+          "performance_start_trace",
+          "performance_stop_trace",
+          "performance_analyze_insight",
+          "take_heapsnapshot",
+          "screencast_start",
+          "screencast_stop",
+          "set_logpoints",
+          "emulate",
+          "get_devtools_comments",
+          "resolve_devtools_comment",
+          "reveal_in_devtools",
+          "open_devtools",
+          "get_css_styles"
+        ]
+      },
+      "reads": [
+        "list_pages",
+        "select_page",
+        "take_snapshot",
+        "take_screenshot",
+        "wait_for",
+        "list_console_messages",
+        "get_console_message",
+        "list_network_requests",
+        "get_network_request"
+      ],
+      "maxTools": 32,
+      "callTimeoutMs": 180000,
+      "description": "The person's own Chrome, where they are signed in to Tencent HY 3D's web studio: open and read pages, click the studio's own buttons, upload a reference image, read the works list. Needs remote debugging turned on once at chrome://inspect/#remote-debugging; Chrome then asks the person to allow each new connection."
+    }
+  ],
+  "panels": [],
+  "settings": [],
+  "actions": [],
+  "toolbar": []
+}

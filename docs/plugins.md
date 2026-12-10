@@ -44,6 +44,15 @@ two actions, a settings panel and one toolbar button). IDs use lowercase letters
 hyphens. Agent tool names are `<plugin-id>__<tool-name>`. Duplicate declarations, unsupported
 capabilities, escaping paths, symlinks and incompatible API versions are rejected.
 
+**This build's own plugins.** Besides upstream's seeds, `scripts/build-plugins.mjs` ships
+`hunyuan-web` (Tencent HY 3D's web studio; its `chrome` server is the pinned chrome-devtools-mcp
+started by `chrome-link.mjs` against the person's own Chrome, with usage statistics, CrUX and update
+checks off) and `godot-studio` (studio-habit skills, the `log-asset` tool and the Tech Artist and QA
+workers). Both, and upstream's Godot plugin, start on from the first launch. A seed replaces a profile's copy only
+when its version is higher, so every change to a plugin here raises its version, and after merging
+upstream ours stays above upstream's. `npm run fork:updates` fetches upstream (read only) and lists
+the commits waiting, the plugins upstream changed and the pinned package's latest version.
+
 Plugins → Add → Load local plugin copies a selected package into host-owned storage after displaying
 its publisher and capabilities. A package is one set of files on every route: dotfiles and
 dot-folders anywhere (`.git`, `.env`) and the scaffold's authoring files at its root

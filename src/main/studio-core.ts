@@ -1375,13 +1375,14 @@ export class StudioCore {
       const shape = await readProjectShape(binding.directory);
       return shape.build ? path.join(binding.directory, "public") : binding.directory;
     };
-    // The Unreal, Unity, Godot and Roblox Studio plugins are bundled and off until the user turns
-    // them on: each needs its editor, and Roblox an account for people 18 and over.
+    // The Unreal, Unity and Roblox Studio plugins are bundled and off until the user turns them
+    // on: each needs its editor, and Roblox an account for people 18 and over. This build is made
+    // for Godot games, so Godot starts on.
     this.plugins.seedEnabled = {
       blender: this.#settings.blender,
       unreal: false,
       unity: false,
-      godot: false,
+      godot: true,
       roblox: false,
     };
     // Genex's own advice works under the hood of Genex: on while Genex is, and shown nowhere.

@@ -1,0 +1,92 @@
+{
+  "apiVersion": 3,
+  "id": "godot-studio",
+  "version": "0.1.0",
+  "name": "Godot Studio",
+  "publisher": "ZMSkif (local)",
+  "description": "Studio habits for building games: which asset source to call first, a style lock, lessons the game keeps, a provenance log of every outside file, audio and 3D import know-how for Godot, a check before done, and Tech Artist and QA workers.",
+  "backend": "backend.mjs",
+  "capabilities": ["project.read", "project.write"],
+  "tools": [
+    {
+      "name": "log-asset",
+      "description": "Record where an outside file in this game came from, in ASSET-SOURCES.md at the game's root: one row per file (a new call for the same file replaces its row), with its source, plan, license, date and prompt. Call it once for every file you bring in from a generator, a library or the web, right after it lands. It writes nothing else.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The file's path in the game, as assets/hunyuan-web/<job>/model.glb."
+          },
+          "source": {
+            "type": "string",
+            "description": "Who made it: the service, tool or library (Hunyuan 3D web studio, Kenney, ElevenLabs)."
+          },
+          "license": {
+            "type": "string",
+            "description": "Its license or terms: CC0, CC-BY 4.0 (author), the service's terms with the plan."
+          },
+          "plan": {
+            "type": "string",
+            "description": "The account plan it was made on, when a service made it (Free, Pro); else leave it out."
+          },
+          "prompt": { "type": "string", "description": "The prompt or a short description of what was asked for." },
+          "url": { "type": "string", "description": "The page or work it came from, when there is one." }
+        },
+        "required": ["file", "source", "license"]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "asset-sources",
+      "summary": "Which connected asset source to call first for each kind of asset (3D, 2D, sound, music, voice), what each license allows, and logging every outside file. Read before bringing in any asset.",
+      "file": "skills/asset-sources.md"
+    },
+    {
+      "name": "style-lock",
+      "summary": "Keeping every generated asset in one look: the art bible in docs/design/art-bible.md and how each prompt uses it. Read before the first generation in a game.",
+      "file": "skills/style-lock.md"
+    },
+    {
+      "name": "lessons",
+      "summary": "The game's Lessons section in its CLAUDE.md: what to write after a fix that took more than one try, and how to keep it short. Read when a bug needed a second attempt.",
+      "file": "skills/lessons.md"
+    },
+    {
+      "name": "audio-post",
+      "summary": "Loudness, trimming and seamless loops for a game's music and sounds with ffmpeg, and Godot's import settings for loops. Read before adding music or sound files.",
+      "file": "skills/audio-post.md"
+    },
+    {
+      "name": "godot-3d-import",
+      "summary": "Bringing a GLB or FBX into Godot well: scale, LODs, collision by name suffix, and retargeting humanoid animations with a BoneMap. Read before importing a 3D model or animation.",
+      "file": "skills/godot-3d-import.md",
+      "facts": ["godot-project"]
+    },
+    {
+      "name": "done-check",
+      "summary": "What to run before telling the person a Godot change or game is done: check, tests, a playthrough and the UI at four screen sizes.",
+      "file": "skills/done-check.md",
+      "facts": ["godot-project"]
+    }
+  ],
+  "workerTypes": [
+    {
+      "id": "tech_artist",
+      "description": "Imports, fixes and wires 3D models, materials and animations into the Godot project, with Blender when it is on",
+      "tools": ["godot__", "blender__", "log-asset"],
+      "isolation": "copy"
+    },
+    {
+      "id": "qa",
+      "description": "Plays the Godot game and reports what is broken: check, tests, runs and screenshots at each screen size; changes nothing",
+      "tools": ["godot__check", "godot__test", "godot__run-scene", "godot__screenshot"],
+      "isolation": "read"
+    }
+  ],
+  "panels": [],
+  "settings": [],
+  "actions": [],
+  "toolbar": []
+}
