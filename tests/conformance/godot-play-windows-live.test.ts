@@ -12,6 +12,7 @@ import path from "node:path";
 import { after, describe, it } from "node:test";
 import { launchGameBridge } from "../../src/main/core/game-bridge-target.ts";
 import { launcherText } from "../../src/plugins/godot/genex-addon.ts";
+import { CaptureSurface } from "../../src/shared/preview-contract.ts";
 import { ProcessSandbox } from "../../src/substrate/spawn.ts";
 import { ADDON } from "../helpers/godot-fake-engine.ts";
 import { tmpDir } from "../helpers/tmp.ts";
@@ -60,7 +61,7 @@ describe("a Godot game played in the Windows sandbox", { skip: SKIP, timeout: LI
     try {
       assert.equal(launched.target.hello?.protocol, 3);
       assert.match(launched.target.hello?.build?.id ?? "", /^godot-4\./);
-      const shot = await launched.target.screenshot({ quality: 70 });
+      const shot = await launched.target.screenshot({ quality: 70, surface: CaptureSurface.Auto });
       assert.deepEqual([...shot.jpeg.subarray(0, 2)], JPEG_START, "a JPEG came back");
       assert.ok(shot.jpeg.length > 1_000, "the frame has content");
     } finally {
