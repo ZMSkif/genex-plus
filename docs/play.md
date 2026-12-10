@@ -838,11 +838,20 @@ card shows a step line (Send · Check · Live), a bare ✓ On Play, or an orange
 or Send a report; a shared one offers Open on Play and Stop sharing. genex.games keeps one page per
 asset: a second share answers the page it has and puts back one taken off Play.
 
-The Assets tab's search answers from the game, My library and Community; Add copies a library asset
+The Assets tab's search answers from the game, My library, Community and free CC0 assets; Add copies a library asset
 into `assets/library/<id>/` and a shared one into `assets/community/<id>/` (a code-only asset into
 `src/assets/`). Which generation a saved or added file became is kept in the game's
 `.studio/library-links.json` (ignored by git, builds and Publish). The @ panel tags library assets the
 same way (copied into `assets/library/`). Signed out, Save and Share are hidden and nothing errs.
+
+Free assets (the toolbar's Free assets, or the search's Free · CC0 group) browse Poly Haven's CC0
+models, textures and skies by kind and words, most downloaded first (`main/core/free-assets.ts`,
+`studio:assets.free-search`/`free-add`, native: a fixture refuses them). Add brings the 1k
+version into `assets/free/polyhaven/<id>/` with a `LICENSE.txt` naming the authors: a model's
+glTF and the files it names, a texture's maps, a sky's HDR; the canvas groups them as Free assets. Files come only from
+`dl.polyhaven.org` under plain relative names, all read before any is written; an asset already
+there is not fetched again. To chat (on the tile, or the toast) leaves a line naming the file in the
+game's chat composer (`composeInChatWhenOpen`) for the person to send.
 
 Code: `main/play/asset-library.ts` (the calls), `main/core/library-sharing.ts` (a game's files, Save,
 Share, Add), `ipc/asset-library.ts` (`studio:assets.*`), `renderer/state/sharing.ts`,

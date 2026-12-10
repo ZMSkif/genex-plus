@@ -1,7 +1,7 @@
 /**
  * Search on the Assets canvas: the box pinned at its top left, and, while it has words, the matches
- * over the dot grid in up to three groups — this game's own cards, the person's library and the
- * community's shared assets. A library or community asset comes in with Add.
+ * over the dot grid in up to four groups — this game's own cards, the person's library, the
+ * community's shared assets and free CC0 ones. A library, community or free asset comes in with Add.
  */
 import type { JSX, ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
@@ -15,7 +15,9 @@ import { studio } from "../../state/studio.ts";
 import { type Notify, notifyProblem, ToastTone } from "../../state/toasts.ts";
 import { Icon } from "../../ui/icons.tsx";
 import { useMoreBelow } from "../../ui/scroll-fade.ts";
-import { ASSET_LIBRARY_WORDS as WORDS } from "../../words.ts";
+import { ASSET_LIBRARY_WORDS as WORDS, FREE_ASSETS_WORDS as FREE_WORDS } from "../../words.ts";
+import type { FreeAsset } from "../../../shared/free-assets.ts";
+import { FreeTile, useFreeAdd } from "./FreeAssets.tsx";
 import { track } from "../../analytics/client.ts";
 import { AnalyticsEvent } from "../../analytics/events.ts";
 import { FoundIn } from "../../analytics/events/builds.ts";
@@ -102,6 +104,7 @@ const readLibrary = (query: string): Promise<LibraryAsset[]> =>
   studio()
     .api.assetLibrary({ query })
     .then((page) => page.assets);
+const readFree = (query: string): Promise<FreeAsset[]> => studio().api.freeAssetSearch({ query });
 const readCommunity = (query: string): Promise<PlayGame[]> => studio().api.playSearch(query, PlayShelf.Assets);
 
 /** A group's heading: its name, and its count (or "no matches") quiet after it. */
@@ -241,6 +244,8 @@ export function AssetSearchResults({
   const found = useRemote(query, signedIn, readLibrary);
   const shared = useRemote(query, true, readCommunity);
   const add = useAdd(project, onNotice);
+  const free = useRemote(query, true, readFree);
+  const addFree = useFreeAdd(project, onNotice);
   const own = useMemo(() => gameMatches(assets, query), [assets, query]);
   const mine = useMemo(() => libraryMatches(found.items, generationsInGame(assets, library)), [found, assets, library]);
   const theirs = useMemo(() => communityMatches(shared.items, library), [shared, library]);
@@ -273,6 +278,11 @@ export function AssetSearchResults({
             picture={game.coverUrl}
             onAdd={() => add({ slug: game.slug })}
           />
+        ))}
+      </SearchGroup>
+      <SearchGroup id="free" name={FREE_WORDS.group} status={free.status} count={free.items.length}>
+        {free.items.map((asset) => (
+          <FreeTile key={asset.id} project={project} asset={asset} add={addFree} />
         ))}
       </SearchGroup>
     </div>

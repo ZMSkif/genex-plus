@@ -17,6 +17,7 @@
 import type { StudioApi } from "./studio-api.ts";
 import type { StudioErrorCode } from "./error-codes.ts";
 import type { AddSource, ShareItem } from "./asset-library.ts";
+import type { FreeAddRequest, FreeSearch } from "./free-assets.ts";
 import type { DesignMarks } from "./design-marks.ts";
 import type { ExportReview, GithubVersion } from "./plugins.ts";
 import type { ModelOverride } from "./local-server.ts";
@@ -254,6 +255,8 @@ export const STUDIO_INVOKE_CHANNELS = {
   "studio:assets.unshare": "assetUnshare",
   "studio:assets.add": "assetAdd",
   "studio:assets.file": "assetLibraryFile",
+  "studio:assets.free-search": "freeAssetSearch",
+  "studio:assets.free-add": "freeAssetAdd",
   "studio:play.manage": "playManage",
   "studio:play.cover": "playCover",
   "studio:store.items": "storeItems",
@@ -655,6 +658,8 @@ export interface StudioInvokePayloads {
   "studio:assets.unshare": { project: string; file: string };
   "studio:assets.add": { project: string; source: AddSource };
   "studio:assets.file": { url: string };
+  "studio:assets.free-search": FreeSearch;
+  "studio:assets.free-add": FreeAddRequest;
   "studio:game.asset.still": Arg<"readProjectAsset", 0>;
   "studio:run.feedback": Arg<"runFeedback", 0>;
   "studio:review.play": { snapshotId: string; project: string };

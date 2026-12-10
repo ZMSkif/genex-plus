@@ -22,6 +22,9 @@ const NATIVE_CHANNELS = [
   "studio:plugins.choose-file",
   // Publish from Studio's dialog uploads the game to Genex with the user's real account.
   "studio:plugins.genex-publish",
+  // Free assets ask Poly Haven over the network and download its files into the game.
+  "studio:assets.free-search",
+  "studio:assets.free-add",
   "studio:plugins.genex-publish-apps",
   "studio:plugins.genex-cloud-build",
   // A review card's Fix with agent and Request human review reach Genex with the user's real account

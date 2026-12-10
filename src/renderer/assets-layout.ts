@@ -18,7 +18,8 @@ import type { MakingJob } from "../shared/asset-making.ts";
 import { type AssetKind, type AssetSource, assetKind, type ProjectAsset } from "../shared/game-assets.ts";
 import { t } from "../shared/i18n.ts";
 import { AssetOrder } from "./assets-filter.ts";
-import { ASSET_LIBRARY_WORDS } from "./words.ts";
+import { FREE_ASSET_SOURCE } from "../shared/free-assets.ts";
+import { ASSET_LIBRARY_WORDS, FREE_ASSETS_WORDS } from "./words.ts";
 
 /** The sources the studio names itself (`AssetSource`); any other source is a plugin id. */
 export const Source = {
@@ -29,6 +30,8 @@ export const Source = {
   /** brought in from the account's library or the community by Add (`assets/library/`, `assets/community/`) */
   Library: "library",
   Community: "community",
+  /** free CC0 assets Add brought in (`assets/free/<library>/<id>/`) */
+  Free: FREE_ASSET_SOURCE,
 } as const satisfies Record<string, AssetSource>;
 
 export interface AssetRect {
@@ -83,7 +86,7 @@ const PAD = 32;
 
 const KNOWN_FIRST: readonly string[] = [Source.Genex, Source.Blender];
 /** After the plugins: what Add brought in, then the files dropped in by hand. */
-const KNOWN_LAST: readonly string[] = [Source.Library, Source.Community, Source.Imported];
+const KNOWN_LAST: readonly string[] = [Source.Library, Source.Community, Source.Free, Source.Imported];
 
 /** What each named source is called on screen. */
 const SOURCE_LABEL = new Map<string, string>([
@@ -91,6 +94,7 @@ const SOURCE_LABEL = new Map<string, string>([
   [Source.Blender, "Blender"],
   [Source.Library, ASSET_LIBRARY_WORDS.myLibrary],
   [Source.Community, ASSET_LIBRARY_WORDS.community],
+  [Source.Free, FREE_ASSETS_WORDS.heading],
   [Source.Imported, t("Your files")],
 ]);
 

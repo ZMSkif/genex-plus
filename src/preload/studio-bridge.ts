@@ -192,6 +192,8 @@ function gameCalls(bridge: BridgeCalls) {
     assetShare: (project, items) => invoke("studio:assets.share", { project, items }),
     assetUnshare: (project, file) => invoke("studio:assets.unshare", { project, file }),
     assetAdd: (project, source) => invoke("studio:assets.add", { project, source }),
+    freeAssetSearch: (search) => invoke("studio:assets.free-search", search),
+    freeAssetAdd: (request) => invoke("studio:assets.free-add", request),
     assetLibraryFile: (url) => invoke("studio:assets.file", { url }),
     readProjectAsset: (p) => invoke("studio:game.asset.still", p),
     installPackages: (project, options) =>

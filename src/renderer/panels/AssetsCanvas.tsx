@@ -35,6 +35,7 @@ import { MakingCard, usePluginSources } from "./MakingCard.tsx";
 import { MakingReviewsProvider } from "./MakingReviews.tsx";
 import { AssetSearchField, AssetSearchResults } from "./assets/AssetSearch.tsx";
 import { AssetSort, AssetTabs } from "./assets/AssetTabs.tsx";
+import { FreeAssetsBrowser, FreeFilter } from "./assets/FreeAssets.tsx";
 import { BuildingMark, CardTagMark, PickCircle, ShareLineMark } from "./assets/CardMarks.tsx";
 import { SelectionBar } from "./assets/SelectionBar.tsx";
 import { ShareDialog } from "./assets/ShareDialog.tsx";
@@ -45,6 +46,8 @@ import { assetPreviewMode } from "../../shared/asset-preview.ts";
 import { track } from "../analytics/client.ts";
 import { AnalyticsEvent } from "../analytics/events.ts";
 import { AssetOpenedFrom } from "../analytics/events/builds.ts";
+import { Icon } from "../ui/icons.tsx";
+import { FREE_ASSETS_WORDS as FREE_WORDS } from "../words.ts";
 
 /** How wide each waiting tile's name is: six tiles, as many as a first look usually shows. */
 const ASSET_TILE_NAMES = ["70%", "55%", "62%", "48%", "66%", "40%"] as const;
@@ -515,12 +518,48 @@ function usePicked(project: string, selected: string | null, setSelected: (file:
   return { picked, toggle, clear };
 }
 
-/** The search box's words, empty again for another game. */
+/** The search box's words and whether free assets are open, both reset for another game. */
 function useSearchQuery(project: string) {
   const [query, setQuery] = useState("");
+  const [free, setFree] = useState(false);
+  const [freeFilter, setFreeFilter] = useState<FreeFilter>(FreeFilter.All);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new game starts unsearched
-  useEffect(() => setQuery(""), [project]);
-  return { query, setQuery, searching: query.trim().length > 0 };
+  useEffect(() => {
+    setQuery("");
+    setFree(false);
+  }, [project]);
+  return { query, setQuery, searching: query.trim().length > 0, free, setFree, freeFilter, setFreeFilter };
+}
+
+/** The canvas's top row: the search box, then the tabs and sort, and Free assets (or the way back). */
+function CanvasToolbar({ model }: { model: CanvasModel }): JSX.Element {
+  const { query, setQuery, searching, free, setFree } = model;
+  const toggleFree = (): void => {
+    setQuery("");
+    setFree(!free);
+  };
+  return (
+    <div className="asset-toolbar">
+      <AssetSearchField query={query} onQuery={setQuery} />
+      {!free && !searching ? (
+        <>
+          <AssetTabs tab={model.tab} counts={model.counts} onTab={model.setTab} />
+          <AssetSort order={model.order} onOrder={model.setOrder} />
+        </>
+      ) : null}
+      <Button
+        variant="secondary"
+        data-assets-free={free ? "open" : "closed"}
+        aria-label={free ? FREE_WORDS.backLabel : FREE_WORDS.openTip}
+        title={free ? FREE_WORDS.backLabel : FREE_WORDS.openTip}
+        className="no-drag h-8 gap-1.5"
+        onClick={toggleFree}
+      >
+        <Icon name={free ? "chevron-left" : "globe"} size={14} />
+        {free ? FREE_WORDS.back : FREE_WORDS.open}
+      </Button>
+    </div>
+  );
 }
 
 /** Everything the canvas draws from: the inventory, the library's word on it, the picks, the layout and the camera. */
@@ -714,7 +753,7 @@ function OpenedAsset({
 export function AssetsCanvas({ project, onNotice, focusJob }: Props): JSX.Element {
   const model = useAssetsCanvas(project, focusJob);
   const { ledger, loadError, refresh, assets, waiting, previewAsset, setPreviewAsset, camera, layout } = model;
-  const { selected, setSelected, pick, query, setQuery, searching } = model;
+  const { selected, setSelected, pick, query, setQuery, searching, free, freeFilter } = model;
   const [sharing, setSharing] = useState<ProjectAsset[] | null>(null);
   const clearPicks = pick.picked.size > 0 ? pick.clear : () => setSelected(null);
   useEscapeClears(pick.picked.size > 0 || selected !== null, previewAsset !== null, clearPicks);
@@ -738,9 +777,9 @@ export function AssetsCanvas({ project, onNotice, focusJob }: Props): JSX.Elemen
 
   return (
     <div data-assets-canvas className="absolute inset-0 overflow-hidden bg-canvas select-none">
-      <CanvasStage model={model} project={project} hidden={searching} onOpen={openAsset} onNotice={onNotice} />
+      <CanvasStage model={model} project={project} hidden={searching || free} onOpen={openAsset} onNotice={onNotice} />
 
-      {!assets.length && !waiting.length && !searching ? (
+      {!assets.length && !waiting.length && !searching && !free ? (
         <div className="hatch absolute inset-0 grid place-items-center overflow-y-auto p-8 text-center">
           <EmptyAssets loadError={loadError} loaded={Boolean(ledger)} onRetry={refresh} />
         </div>
@@ -752,7 +791,16 @@ export function AssetsCanvas({ project, onNotice, focusJob }: Props): JSX.Elemen
         </div>
       ) : null}
 
-      {searching ? (
+      {free ? (
+        <FreeAssetsBrowser
+          project={project}
+          query={query}
+          filter={freeFilter}
+          onFilter={model.setFreeFilter}
+          onNotice={onNotice}
+        />
+      ) : null}
+      {searching && !free ? (
         <AssetSearchResults
           project={project}
           query={query}
@@ -769,7 +817,8 @@ export function AssetsCanvas({ project, onNotice, focusJob }: Props): JSX.Elemen
           )}
           onNotice={onNotice}
         />
-      ) : (
+      ) : null}
+      {searching || free ? null : (
         <>
           <AssetsZoom
             pct={Math.round(camera.view.k * 100)}
@@ -779,15 +828,7 @@ export function AssetsCanvas({ project, onNotice, focusJob }: Props): JSX.Elemen
           <PickedBar model={model} project={project} onShare={setSharing} onNotice={onNotice} />
         </>
       )}
-      <div className="asset-toolbar">
-        <AssetSearchField query={query} onQuery={setQuery} />
-        {searching ? null : (
-          <>
-            <AssetTabs tab={model.tab} counts={model.counts} onTab={model.setTab} />
-            <AssetSort order={model.order} onOrder={model.setOrder} />
-          </>
-        )}
-      </div>
+      <CanvasToolbar model={model} />
 
       {previewAsset ? (
         <OpenedAsset

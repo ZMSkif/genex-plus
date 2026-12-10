@@ -281,6 +281,8 @@ const METHODS = [
   "assetShare",
   "assetUnshare",
   "assetAdd",
+  "freeAssetSearch",
+  "freeAssetAdd",
   "assetLibraryFile",
   "readProjectAsset",
   "runFeedback",

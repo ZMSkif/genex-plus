@@ -47,6 +47,7 @@ import type { EventEnvelope } from "../substrate/types.ts";
 import { CustomEvent } from "../shared/custom-events.ts";
 import { EventKind } from "../shared/event-log.ts";
 import type { AssetDeliveryRecord } from "./asset-checkpoints.ts";
+import { FREE_ASSET_SOURCE, FREE_ASSETS_FOLDER, isFreeId, isFreeSource } from "../shared/free-assets.ts";
 import { CodedError, errorCodeIn, errorMessage } from "../shared/errors.ts";
 
 /** Blender scripts live in `assets/src`; they are inputs, not assets. */
@@ -615,6 +616,13 @@ function applyBlenderModel(asset: ProjectAsset, model: Record<string, unknown>):
 function inferredOrigin(file: string): { source: string; jobId: string } | null {
   const parts = file.replace(/^public\//, "").split("/");
   const [top, pluginId = "", jobId = ""] = parts;
+  // A free asset Add brought in: `assets/free/<library>/<id>/…`, one asset to a folder.
+  const [, , library = "", id = ""] = parts;
+  const free = top === FREE_ASSETS_FOLDER[0] && pluginId === FREE_ASSETS_FOLDER[1];
+  if (free)
+    return isFreeSource(library) && isFreeId(id) && parts.length > 4
+      ? { source: FREE_ASSET_SOURCE, jobId: `${library}/${id}` }
+      : null;
   if (top !== "assets" || parts.length <= 3) return null;
   if (!isPluginId(pluginId) || !UUID.test(jobId)) return null;
   return { source: pluginId, jobId };
