@@ -2149,9 +2149,9 @@ export const PLUGIN_SUGGESTION_WORDS = {
   manageLabel: (name: string) => t("Open {name} in Plugins", { name }),
   close: t("Put this suggestion away"),
   folders: (paths: string) => t("Turning it on lets its programs write in: {paths}", { paths }),
-  /** A plugin loaded from a folder on this Mac: its code isn't sandboxed, and its tools ask first. */
+  /** A plugin loaded from a folder on this computer: its code isn't sandboxed, and its tools ask first. */
   localAccess: t(
-    "Loaded from a folder on this Mac. It runs with your access, and each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.",
+    "Loaded from a folder on this computer. It runs with your access, and each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.",
   ),
 } as const;
 
@@ -4903,7 +4903,7 @@ export const PLUGINS_WORDS = {
     trusted: t("This plugin runs trusted code on your computer."),
     /** A plugin loaded from a folder, in place of `trusted`. */
     localAccess: t(
-      "Loaded from a folder on this Mac. It runs with your access: its code isn't sandboxed. Each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.",
+      "Loaded from a folder on this computer. It runs with your access: its code isn't sandboxed. Each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.",
     ),
   },
   /** What a plugin may do, in words, by `PluginCapability`; joined in this order on its page. */

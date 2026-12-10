@@ -2138,10 +2138,10 @@ export default {
   "Load local plugin…": "ローカルプラグインを読み込む…",
   "Load this build in the Live tab from a copy; your game folder stays as it is":
     "このビルドをコピーから「ライブ」タブで開きます。ゲームフォルダーはそのままです",
-  "Loaded from a folder on this Mac. It runs with your access, and each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.":
-    "このMacのフォルダーから読み込まれています。あなたの権限で動き、各ツールはエージェントが使う前にあなたに確認します。Genexの決まったタイミングで動く独自のステップは確認しません。",
-  "Loaded from a folder on this Mac. It runs with your access: its code isn't sandboxed. Each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.":
-    "このMac上のフォルダーから読み込まれました。あなたの権限で動き、コードはサンドボックス化されていません。各ツールはエージェントが実行する前にあなたに確認しますが、Genexの決まったタイミングで動く独自の処理は確認しません。",
+  "Loaded from a folder on this computer. It runs with your access, and each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.":
+    "このコンピューターのフォルダーから読み込まれています。あなたの権限で動き、各ツールはエージェントが使う前にあなたに確認します。Genexの決まったタイミングで動く独自のステップは確認しません。",
+  "Loaded from a folder on this computer. It runs with your access: its code isn't sandboxed. Each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.":
+    "このコンピューター上のフォルダーから読み込まれました。あなたの権限で動き、コードはサンドボックス化されていません。各ツールはエージェントが実行する前にあなたに確認しますが、Genexの決まったタイミングで動く独自の処理は確認しません。",
   "Loading Genex games and assets…": "Genexのゲームとアセットを読み込んでいます…",
   "Loading MCP servers…": "MCPサーバーを読み込み中…",
   "Loading activity…": "アクティビティを読み込み中…",
@@ -5649,10 +5649,10 @@ export default {
   "{players} players get the web version.": "{players}のプレイヤーはWeb版で遊べます。",
   "{plugin} asks for permission.": "{plugin}が許可を求めています。",
   "{plugin} asks to run {tool}": "{plugin}が{tool}の実行を求めています",
-  "{plugin} was loaded from a folder on this Mac and runs with your access. Let it run {tool}?":
-    "{plugin}はこのMacのフォルダーから読み込まれ、あなたの権限で動きます。{tool}を実行させますか？",
-  "{plugin} was loaded from a folder on this Mac and runs with your access. {question}":
-    "{plugin}はこのMacのフォルダーから読み込まれ、あなたの権限で動作します。{question}",
+  "{plugin} was loaded from a folder on this computer and runs with your access. Let it run {tool}?":
+    "{plugin}はこのコンピューターのフォルダーから読み込まれ、あなたの権限で動きます。{tool}を実行させますか？",
+  "{plugin} was loaded from a folder on this computer and runs with your access. {question}":
+    "{plugin}はこのコンピューターのフォルダーから読み込まれ、あなたの権限で動作します。{question}",
   "{position}th": "{position}回目",
   "{program}, given {env}": "{program}（{env}を渡す）",
   "{project} is open in Unreal. Quit Unreal to set it up; Unreal asks you to save first.":

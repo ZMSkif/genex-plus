@@ -1567,7 +1567,7 @@ describe("a Genex plugin for an engine Genex lacks: written, loaded by the perso
       if (!card) await pause(CARD_POLL_MS);
     }
     assert.ok(card, "the call asks first");
-    assert.match(card.prompt, /Toy Engine was loaded from a folder on this Mac and runs with your access/);
+    assert.match(card.prompt, /Toy Engine was loaded from a folder on this computer and runs with your access/);
     assert.equal(card.alwaysOffered, true, "its card offers Always allow for this tool");
     core.resolveConsent(card.consentId, false);
     assert.equal(((await build) as { consent?: string }).consent, "declined", "a no runs nothing");

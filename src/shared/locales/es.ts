@@ -2189,10 +2189,10 @@ export default {
   "Load local plugin…": "Cargar plugin local…",
   "Load this build in the Live tab from a copy; your game folder stays as it is":
     "Cargar este build en la pestaña Live desde una copia; la carpeta de tu juego no cambia",
-  "Loaded from a folder on this Mac. It runs with your access, and each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.":
-    "Cargado desde una carpeta de este Mac. Funciona con tus permisos, y cada una de sus herramientas te pregunta antes de que un agente la use; sus propios pasos en los momentos de Genex no preguntan.",
-  "Loaded from a folder on this Mac. It runs with your access: its code isn't sandboxed. Each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.":
-    "Cargado desde una carpeta de este Mac. Se ejecuta con tus permisos: su código no está aislado. Cada una de sus herramientas te pregunta antes de que un agente la use; sus propios pasos en los momentos de Genex no preguntan.",
+  "Loaded from a folder on this computer. It runs with your access, and each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.":
+    "Cargado desde una carpeta de este equipo. Funciona con tus permisos, y cada una de sus herramientas te pregunta antes de que un agente la use; sus propios pasos en los momentos de Genex no preguntan.",
+  "Loaded from a folder on this computer. It runs with your access: its code isn't sandboxed. Each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.":
+    "Cargado desde una carpeta de este equipo. Se ejecuta con tus permisos: su código no está aislado. Cada una de sus herramientas te pregunta antes de que un agente la use; sus propios pasos en los momentos de Genex no preguntan.",
   "Loading Genex games and assets…": "Cargando juegos y recursos de Genex…",
   "Loading MCP servers…": "Cargando servidores MCP…",
   "Loading activity…": "Cargando actividad…",
@@ -5729,10 +5729,10 @@ export default {
   "{players} players get the web version.": "Los jugadores de {players} reciben la versión web.",
   "{plugin} asks for permission.": "{plugin} pide permiso.",
   "{plugin} asks to run {tool}": "{plugin} pide ejecutar {tool}",
-  "{plugin} was loaded from a folder on this Mac and runs with your access. Let it run {tool}?":
-    "{plugin} se cargó desde una carpeta de este Mac y funciona con tus permisos. ¿Dejas que ejecute {tool}?",
-  "{plugin} was loaded from a folder on this Mac and runs with your access. {question}":
-    "{plugin} se cargó desde una carpeta de este Mac y se ejecuta con tus permisos. {question}",
+  "{plugin} was loaded from a folder on this computer and runs with your access. Let it run {tool}?":
+    "{plugin} se cargó desde una carpeta de este equipo y funciona con tus permisos. ¿Dejas que ejecute {tool}?",
+  "{plugin} was loaded from a folder on this computer and runs with your access. {question}":
+    "{plugin} se cargó desde una carpeta de este equipo y se ejecuta con tus permisos. {question}",
   "{position}th": "{position}.º",
   "{program}, given {env}": "{program}, con {env}",
   "{project} is open in Unreal. Quit Unreal to set it up; Unreal asks you to save first.":

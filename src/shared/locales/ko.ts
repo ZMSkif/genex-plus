@@ -2089,10 +2089,10 @@ export default {
   "Load local plugin…": "로컬 플러그인 불러오기…",
   "Load this build in the Live tab from a copy; your game folder stays as it is":
     "이 빌드를 복사본으로 ‘라이브’ 탭에서 열어요. 게임 폴더는 그대로예요",
-  "Loaded from a folder on this Mac. It runs with your access, and each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.":
-    "이 Mac의 폴더에서 불러왔어요. 내 권한으로 실행되고, 각 도구는 에이전트가 실행하기 전에 물어봐요. Genex의 정해진 시점에 실행되는 자체 단계는 묻지 않아요.",
-  "Loaded from a folder on this Mac. It runs with your access: its code isn't sandboxed. Each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.":
-    "이 Mac의 폴더에서 불러왔어요. 내 권한으로 실행되고, 코드가 샌드박스로 격리되지 않아요. 각 도구는 에이전트가 실행하기 전에 물어보지만, Genex의 정해진 시점에 실행되는 자체 단계는 묻지 않아요.",
+  "Loaded from a folder on this computer. It runs with your access, and each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.":
+    "이 컴퓨터의 폴더에서 불러왔어요. 내 권한으로 실행되고, 각 도구는 에이전트가 실행하기 전에 물어봐요. Genex의 정해진 시점에 실행되는 자체 단계는 묻지 않아요.",
+  "Loaded from a folder on this computer. It runs with your access: its code isn't sandboxed. Each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.":
+    "이 컴퓨터의 폴더에서 불러왔어요. 내 권한으로 실행되고, 코드가 샌드박스로 격리되지 않아요. 각 도구는 에이전트가 실행하기 전에 물어보지만, Genex의 정해진 시점에 실행되는 자체 단계는 묻지 않아요.",
   "Loading Genex games and assets…": "Genex 게임과 에셋을 불러오는 중…",
   "Loading MCP servers…": "MCP 서버를 불러오는 중…",
   "Loading activity…": "활동 불러오는 중…",
@@ -5518,10 +5518,10 @@ export default {
   "{players} players get the web version.": "{players} 플레이어는 웹 버전을 받아요.",
   "{plugin} asks for permission.": "{plugin}에서 권한을 요청해요.",
   "{plugin} asks to run {tool}": "{plugin}에서 {tool} 실행을 요청해요",
-  "{plugin} was loaded from a folder on this Mac and runs with your access. Let it run {tool}?":
-    "{plugin} 플러그인은 이 Mac의 폴더에서 불러왔고 내 권한으로 실행돼요. {tool} 실행을 허용할까요?",
-  "{plugin} was loaded from a folder on this Mac and runs with your access. {question}":
-    "{plugin} 플러그인은 이 Mac의 폴더에서 불러왔고 내 권한으로 실행돼요. {question}",
+  "{plugin} was loaded from a folder on this computer and runs with your access. Let it run {tool}?":
+    "{plugin} 플러그인은 이 컴퓨터의 폴더에서 불러왔고 내 권한으로 실행돼요. {tool} 실행을 허용할까요?",
+  "{plugin} was loaded from a folder on this computer and runs with your access. {question}":
+    "{plugin} 플러그인은 이 컴퓨터의 폴더에서 불러왔고 내 권한으로 실행돼요. {question}",
   "{position}th": "{position}번째",
   "{program}, given {env}": "{program}({env} 전달)",
   "{project} is open in Unreal. Quit Unreal to set it up; Unreal asks you to save first.":

@@ -1,5 +1,5 @@
 /**
- * A plugin loaded from a folder on this Mac runs with the person's access, so each of its agent
+ * A plugin loaded from a folder on this computer runs with the person's access, so each of its agent
  * tools asks before it runs, every call, until the person answers Always allow for that tool. The
  * grant goes when its code changes or it is turned off. Bypass, a run's own consent and an agent's
  * message never answer the card; the plugin's own steps at Genex's moments run without one; and no
@@ -211,7 +211,7 @@ describe("a local plugin's tools ask one by one", () => {
     const own = await answered(STAMP, true);
     assert.equal(
       own.card.prompt,
-      `${PLUGIN_NAME} was loaded from a folder on this Mac and runs with your access. Stamp the sheet?`,
+      `${PLUGIN_NAME} was loaded from a folder on this computer and runs with your access. Stamp the sheet?`,
       "a tool with its own question asks it after Genex's words on a local plugin",
     );
     assert.equal(own.card.alwaysOffered, undefined, "and never offers Always allow");

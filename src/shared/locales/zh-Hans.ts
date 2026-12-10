@@ -2013,10 +2013,10 @@ export default {
   "Load local plugin…": "加载本地插件…",
   "Load this build in the Live tab from a copy; your game folder stays as it is":
     "从副本将此构建加载到“实时”标签页；你的游戏文件夹保持不变",
-  "Loaded from a folder on this Mac. It runs with your access, and each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.":
-    "从这台 Mac 上的文件夹加载。它以你的权限运行，每个工具在智能体运行前都会先问你；它在 Genex 特定时刻执行的自有步骤不会询问。",
-  "Loaded from a folder on this Mac. It runs with your access: its code isn't sandboxed. Each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.":
-    "从这台 Mac 上的文件夹加载。它以你的权限运行：代码没有沙盒隔离。它的每个工具在智能体运行前都会询问你；它在 Genex 特定时刻执行的自有步骤则不会询问。",
+  "Loaded from a folder on this computer. It runs with your access, and each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.":
+    "从这台电脑上的文件夹加载。它以你的权限运行，每个工具在智能体运行前都会先问你；它在 Genex 特定时刻执行的自有步骤不会询问。",
+  "Loaded from a folder on this computer. It runs with your access: its code isn't sandboxed. Each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.":
+    "从这台电脑上的文件夹加载。它以你的权限运行：代码没有沙盒隔离。它的每个工具在智能体运行前都会询问你；它在 Genex 特定时刻执行的自有步骤则不会询问。",
   "Loading Genex games and assets…": "正在加载 Genex 游戏和素材…",
   "Loading MCP servers…": "正在加载 MCP 服务器…",
   "Loading activity…": "正在加载动态…",
@@ -5340,10 +5340,10 @@ export default {
   "{players} players get the web version.": "{players} 玩家将获得网页版。",
   "{plugin} asks for permission.": "{plugin} 请求权限。",
   "{plugin} asks to run {tool}": "{plugin} 请求运行 {tool}",
-  "{plugin} was loaded from a folder on this Mac and runs with your access. Let it run {tool}?":
-    "{plugin} 是从这台 Mac 上的文件夹加载的，会以你的权限运行。允许它运行 {tool} 吗？",
-  "{plugin} was loaded from a folder on this Mac and runs with your access. {question}":
-    "{plugin} 是从这台 Mac 上的文件夹加载的，会以你的权限运行。{question}",
+  "{plugin} was loaded from a folder on this computer and runs with your access. Let it run {tool}?":
+    "{plugin} 是从这台电脑上的文件夹加载的，会以你的权限运行。允许它运行 {tool} 吗？",
+  "{plugin} was loaded from a folder on this computer and runs with your access. {question}":
+    "{plugin} 是从这台电脑上的文件夹加载的，会以你的权限运行。{question}",
   "{position}th": "第{position}",
   "{program}, given {env}": "{program}，传入 {env}",
   "{project} is open in Unreal. Quit Unreal to set it up; Unreal asks you to save first.":

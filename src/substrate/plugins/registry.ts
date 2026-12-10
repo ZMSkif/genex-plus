@@ -286,9 +286,9 @@ const MESSAGE = {
   AskAgain: (plugin: string) =>
     `${plugin} was loaded again or turned off while you were asked, so the tool didn't run. Call it again to be asked about the plugin as it is now.`,
   LocalAccess: (plugin: string, question: string) =>
-    t("{plugin} was loaded from a folder on this Mac and runs with your access. {question}", { plugin, question }),
+    t("{plugin} was loaded from a folder on this computer and runs with your access. {question}", { plugin, question }),
   LocalTool: (plugin: string, tool: string) =>
-    t("{plugin} was loaded from a folder on this Mac and runs with your access. Let it run {tool}?", { plugin, tool }),
+    t("{plugin} was loaded from a folder on this computer and runs with your access. Let it run {tool}?", { plugin, tool }),
   RestartPaused: (ms: number) =>
     t(
       "This plugin stopped several times in a row, so it starts again in {seconds, plural, one {# second} other {# seconds}}. Try again then.",

@@ -2205,10 +2205,10 @@ export default {
   "Load local plugin…": "Lokales Plugin laden…",
   "Load this build in the Live tab from a copy; your game folder stays as it is":
     "Diesen Build aus einer Kopie im Tab „Live“ laden; dein Spielordner bleibt, wie er ist",
-  "Loaded from a folder on this Mac. It runs with your access, and each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.":
-    "Aus einem Ordner auf diesem Mac geladen. Es läuft mit deinen Rechten, und jedes seiner Tools fragt dich, bevor ein Agent es ausführt; nur seine eigenen Schritte, die an festen Stellen in Genex laufen, fragen nicht.",
-  "Loaded from a folder on this Mac. It runs with your access: its code isn't sandboxed. Each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.":
-    "Aus einem Ordner auf diesem Mac geladen. Es läuft mit deinen Rechten: Sein Code ist nicht in einer Sandbox. Jedes seiner Tools fragt dich, bevor ein Agent es ausführt; seine eigenen Schritte an festen Stellen in Genex fragen nicht.",
+  "Loaded from a folder on this computer. It runs with your access, and each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.":
+    "Aus einem Ordner auf diesem Computer geladen. Es läuft mit deinen Rechten, und jedes seiner Tools fragt dich, bevor ein Agent es ausführt; nur seine eigenen Schritte, die an festen Stellen in Genex laufen, fragen nicht.",
+  "Loaded from a folder on this computer. It runs with your access: its code isn't sandboxed. Each of its tools asks you before an agent runs it; its own steps at Genex's moments don't ask.":
+    "Aus einem Ordner auf diesem Computer geladen. Es läuft mit deinen Rechten: Sein Code ist nicht in einer Sandbox. Jedes seiner Tools fragt dich, bevor ein Agent es ausführt; seine eigenen Schritte an festen Stellen in Genex fragen nicht.",
   "Loading Genex games and assets…": "Genex-Spiele und -Assets werden geladen…",
   "Loading MCP servers…": "MCP-Server werden geladen…",
   "Loading activity…": "Aktivität wird geladen…",
@@ -5786,10 +5786,10 @@ export default {
   "{players} players get the web version.": "Spieler auf {players} bekommen die Webversion.",
   "{plugin} asks for permission.": "{plugin} bittet um Erlaubnis.",
   "{plugin} asks to run {tool}": "{plugin} möchte {tool} ausführen",
-  "{plugin} was loaded from a folder on this Mac and runs with your access. Let it run {tool}?":
-    "{plugin} wurde aus einem Ordner auf diesem Mac geladen und läuft mit deinen Rechten. Darf es {tool} ausführen?",
-  "{plugin} was loaded from a folder on this Mac and runs with your access. {question}":
-    "{plugin} wurde aus einem Ordner auf diesem Mac geladen und läuft mit deinen Rechten. {question}",
+  "{plugin} was loaded from a folder on this computer and runs with your access. Let it run {tool}?":
+    "{plugin} wurde aus einem Ordner auf diesem Computer geladen und läuft mit deinen Rechten. Darf es {tool} ausführen?",
+  "{plugin} was loaded from a folder on this computer and runs with your access. {question}":
+    "{plugin} wurde aus einem Ordner auf diesem Computer geladen und läuft mit deinen Rechten. {question}",
   "{position}th": "{position}.",
   "{program}, given {env}": "{program}, erhält {env}",
   "{project} is open in Unreal. Quit Unreal to set it up; Unreal asks you to save first.":

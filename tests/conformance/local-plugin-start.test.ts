@@ -1,5 +1,5 @@
 /**
- * How a plugin starts once it is installed. A plugin loaded from a folder on this Mac starts off:
+ * How a plugin starts once it is installed. A plugin loaded from a folder on this computer starts off:
  * only the person turns it on. An update or a watch reload keeps the person's choice; every other
  * source (a bundled seed, GitHub) starts on as before.
  */

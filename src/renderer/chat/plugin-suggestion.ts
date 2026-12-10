@@ -56,7 +56,7 @@ export function suggestionFolders(list: readonly ListedPlugin[], pluginId: strin
 }
 
 /**
- * The card's line for an installed plugin loaded from a folder on this Mac: it runs with your access
+ * The card's line for an installed plugin loaded from a folder on this computer: it runs with your access
  * and its tools ask first; empty for any other source or a plugin not installed.
  */
 export function suggestionLocalAccess(

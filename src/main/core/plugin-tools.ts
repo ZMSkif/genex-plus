@@ -130,7 +130,7 @@ const MESSAGE = {
   connectorConversation: "Connector calls require a game conversation for consent",
   connectorConfirmation: (name: string) => t("Let the agent use {name}?", { name }),
   localConnectorConfirmation: (plugin: string, tool: string) =>
-    t("{plugin} was loaded from a folder on this Mac and runs with your access. Let it run {tool}?", { plugin, tool }),
+    t("{plugin} was loaded from a folder on this computer and runs with your access. Let it run {tool}?", { plugin, tool }),
   unlockFirst: () => t("Unlock this plugin's account first."),
   setSettingFirst: (key: string) => t('Set "{setting}" in this plugin\'s settings first.', { setting: key }),
   bundledOnly: "Only the bundled plugin may start a program Studio ships",
@@ -1100,7 +1100,7 @@ export class PluginToolService {
   }
 
   /**
-   * Whether `id` is a plugin loaded from a folder on this Mac, or one of its connectors: its code runs
+   * Whether `id` is a plugin loaded from a folder on this computer, or one of its connectors: its code runs
    * with the person's access, so its cards stay theirs to answer, Bypass included.
    */
   #fromFolder(id: string): boolean {
@@ -1108,7 +1108,7 @@ export class PluginToolService {
     return local || this.#localOwner(id);
   }
 
-  /** Whether connector `id` is a server of a plugin loaded from a folder on this Mac. */
+  /** Whether connector `id` is a server of a plugin loaded from a folder on this computer. */
   #localOwner(id: string): boolean {
     const owner = this.#core.mcp.ownerOf(id);
     if (!owner) return false;
