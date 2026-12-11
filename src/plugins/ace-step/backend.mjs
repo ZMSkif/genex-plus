@@ -24,8 +24,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 const PACKAGE = {
   url: "https://files.acemusic.ai/acemusic/win/ACE-Step-1.5.7z",
   bytes: 2_403_883_448,
-  /** Not pinned yet: set it from the first verified install (`installed.sha256` in state.json). */
-  sha256: "",
+  /** Measured on 2026-12-11 from a full download of exactly `bytes` bytes. */
+  sha256: "25402adb2a852a8792d0b562af7e9c7c5f84f35503542e0586fb6c033193e486",
 };
 /** What the package unpacks to (measured from its file list) and the weights its first start fetches. */
 const UNPACKED_BYTES = 8_170_000_000;
@@ -580,7 +580,7 @@ async function download(plugin, archive, job) {
   }
 }
 
-/** The archive's size, 7z signature and (once pinned) digest; answers its sha256. */
+/** The archive's size, 7z signature and pinned digest; answers its sha256. */
 async function verifyArchive(archive) {
   if ((await sizeOf(archive)) !== PACKAGE.bytes) {
     await rm(archive, { force: true });

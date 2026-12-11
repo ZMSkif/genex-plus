@@ -1,7 +1,7 @@
 {
   "apiVersion": 3,
   "id": "ace-step",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "name": "ACE-Step Music",
   "publisher": "ZMSkif (local)",
   "description": "Music for the game made on this computer by ACE-Step 1.5 (MIT code and weights; its music may be used commercially). Needs Windows and an NVIDIA graphics card with at least 6 GB of memory. Install it once on this page: a 2.4 GB download, then about 10 GB of model weights. No account or credits.",
