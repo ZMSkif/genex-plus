@@ -847,9 +847,19 @@ export interface PluginReview {
   images?: Array<{ label: string; dataUrl: string }>;
 }
 
+/** An object argument of an API 3 tool: JSON the host checked only for its size; check its shape. */
+export type PluginObjectArgument = { readonly [key: string]: unknown };
+
 export interface PluginActivation {
-  /** Agent-invoked, named `<plugin>__<tool>` in engines. Parameters are scalars. */
-  tool?(name: string, args: Record<string, PluginScalar>, context: PluginContext): Promise<unknown>;
+  /**
+   * Agent-invoked, named `<plugin>__<tool>` in engines. Parameters are scalars, and under API 3 also
+   * objects (one declared `acceptJsonString` arrives parsed when the agent sent its JSON text).
+   */
+  tool?(
+    name: string,
+    args: Record<string, PluginScalar | PluginObjectArgument>,
+    context: PluginContext,
+  ): Promise<unknown>;
   /** User-invoked from a panel, the Plugins dialog or a toolbar button. Never an agent tool. */
   action?(name: string, args: Record<string, unknown>, context: PluginContext): Promise<unknown>;
   /** Host-rendered evidence for a confirmed action. */

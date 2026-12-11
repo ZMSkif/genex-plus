@@ -81,7 +81,11 @@ Upstream's Godot plugin has this build's additions too: `cut-background` makes a
 background clear (`scripts/genex_cutout.gd` in a headless Godot: the edge's commonest colour, cleared
 from the edge inward, or everywhere, the rim faded and untinted, written as a new PNG in the project),
 `run-scene`'s `watch` reads node properties each whole second of play and at its end
-(`GENEX_WATCH` lines of `genex_play.gd`), and the key timeline of `run-scene` and `screenshot`
+(`GENEX_WATCH` lines of `genex_play.gd`), `tiles` reads a scene's TileMapLayer or GridMap (its tile
+set sources or mesh library items and used cells) and paints, erases or clears cells, rectangles and
+boxes through Godot's own `set_cell` before saving the scene (`scripts/genex_tiles.gd`; every tile is
+checked against the tile set first and one unknown tile changes nothing; the operations wait in the
+project's `.godot/genex-tiles/` while the job runs), and the key timeline of `run-scene` and `screenshot`
 presses a gamepad's buttons, d-pad, sticks and triggers as device 0.
 All of them, and upstream's Godot plugin, start on from the first launch. A seed replaces a profile's copy only
 when its version is higher, so every change to a plugin here raises its version, and after merging

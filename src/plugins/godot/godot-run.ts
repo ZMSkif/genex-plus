@@ -45,6 +45,8 @@ export const GodotJob = {
   Data: "data",
   /** A picture's flat background made clear (`cutout.ts`). */
   Cutout: "cutout",
+  /** A TileMapLayer's or GridMap's cells read or painted (`tiles.ts`). */
+  Tiles: "tiles",
 } as const;
 export type GodotJob = (typeof GodotJob)[keyof typeof GodotJob];
 

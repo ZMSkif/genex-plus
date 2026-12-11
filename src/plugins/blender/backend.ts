@@ -458,7 +458,7 @@ export const activate: Activate = () => ({
     if (name === BlenderAction.CancelInstall) return ctx.host(HostService.RuntimeCancelInstall, BLENDER);
     throw new Error(MESSAGE.UnknownAction);
   },
-  async tool(name, args, ctx) {
+  async tool(name, args: ToolArgs, ctx) {
     if (name === BlenderTool.Status)
       return { ...(await runtimeStatus(ctx)), jobs: (await ctx.host(HostService.NativeJobs)).map(publicJob) };
     if (name === BlenderTool.Install) {

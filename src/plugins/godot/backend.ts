@@ -22,6 +22,7 @@ import { OBSERVE_CALL_MS } from "../../shared/observers.ts";
 import type { Activate, PluginActivation, PluginContext, PluginReview } from "../../plugin-sdk/index.d.ts";
 import { answerQuery, createReference } from "./class-reference.ts";
 import { cutoutAnswer, cutoutCall, cutoutRequest } from "./cutout.ts";
+import { stageTileOps, tilesAnswer, tilesCall, tilesRequest } from "./tiles.ts";
 import {
   addWebPreset,
   copyBridge,
@@ -195,6 +196,7 @@ export const GodotTool = {
   AppExport: "app-export",
   Test: "test",
   CutBackground: "cut-background",
+  Tiles: "tiles",
 } as const;
 type GodotTool = (typeof GodotTool)[keyof typeof GodotTool];
 const TOOL_NAMES: ReadonlySet<string> = new Set(Object.values(GodotTool));
@@ -252,6 +254,10 @@ const MESSAGE = {
   TestsTimedOut: "The tests ran past their time and wrote no report.",
   CutDone: (file: string, width: number, height: number) =>
     `Cut the background: ${file}, ${width}x${height}, its background clear. Use it as the sprite's texture and look at it on the game's own background with screenshot.`,
+  TilesPainted: (scene: string, node: string) =>
+    `Painted ${node} and saved ${scene}. Look at it with screenshot; call check if a script reads the level.`,
+  TilesRead:
+    "Paint with paint.set: a TileMapLayer's source and atlas tile (from sources), or a GridMap's item (from items).",
   TestsRan: (tests: number, passed: number, failed: number, skipped: number) =>
     tests === 0
       ? "The report holds no tests: put test scripts (test_*.gd) in the test folder."
@@ -619,6 +625,27 @@ async function cutBackground(deps: GodotBackendDeps, args: Record<string, unknow
   const ran = await deps.run(install.binary, cutoutCall(project, deps.scripts, request), jobOf(context, project));
   const cut = cutoutAnswer(ran.output, ran.timedOut);
   return { file: request.to, ...cut, summary: MESSAGE.CutDone(request.to, cut.width, cut.height) };
+}
+
+/**
+ * The agent's `tiles`: a TileMapLayer's or GridMap's tile set and used cells read, or cells painted
+ * and erased and the scene saved, in a headless Godot. The operations wait in the project's `.godot`
+ * cache folder while the job runs and are removed after it.
+ */
+async function paintTiles(deps: GodotBackendDeps, args: Record<string, unknown>, context: PluginContext) {
+  const project = await requireProject(context);
+  const request = await tilesRequest(project, args);
+  const install = await requireGodot(deps, context);
+  const staged = await stageTileOps(project, request.paint);
+  try {
+    const call = tilesCall(project, deps.scripts, request, staged.ops);
+    const ran = await deps.run(install.binary, call, jobOf(context, project));
+    const layer = tilesAnswer(ran.output, ran.timedOut);
+    const summary = request.paint ? MESSAGE.TilesPainted(request.scene, request.node) : MESSAGE.TilesRead;
+    return { scene: request.scene, node: request.node, ...layer, summary };
+  } finally {
+    await staged.remove();
+  }
 }
 
 /** One line on how a check went: cut off, stopped short, or how much it loaded. */
@@ -1528,6 +1555,7 @@ export function createGodotBackend(deps: GodotBackendDeps): PluginActivation {
     [GodotTool.RunScene]: (args, context) => runScene(deps, args, context),
     [GodotTool.Test]: (args, context) => runTests(deps, args, context),
     [GodotTool.CutBackground]: (args, context) => cutBackground(deps, args, context),
+    [GodotTool.Tiles]: (args, context) => paintTiles(deps, args, context),
     [GodotTool.Screenshot]: (args, context) => screenshot(deps, args, context),
     [GodotTool.ClassReference]: classReference(deps),
     [GodotTool.EngineStatus]: (_args, context) => engineStatus(deps, context),

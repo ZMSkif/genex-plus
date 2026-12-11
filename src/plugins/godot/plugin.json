@@ -1,7 +1,7 @@
 {
   "apiVersion": 3,
   "id": "godot",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "icon": "icon.svg",
   "name": "Godot",
   "publisher": "Genex",
@@ -176,6 +176,31 @@
       "facts": ["godot-project"]
     },
     {
+      "name": "tiles",
+      "timeoutMs": 180000,
+      "description": "Read or paint a level's TileMapLayer (2D) or GridMap (3D) in a scene of this project. Without paint it answers what the layer can hold (a TileMapLayer's tile set sources with their atlas tiles, a GridMap's mesh library items) and how many cells it uses where. With paint it clears, sets and erases cells through Godot itself and saves the scene; every tile is checked against the tile set or mesh library first, and one unknown tile changes nothing. Use it for level layout instead of writing tile_map_data in a .tscn by hand. A TileMap (Godot 4.2 and older) is refused: extract its layers in the editor first.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "scene": {
+            "type": "string",
+            "description": "The level, a .tscn in the Godot project, as res://levels/level_1.tscn."
+          },
+          "node": {
+            "type": "string",
+            "description": "The TileMapLayer's or GridMap's path in the scene, as Ground or World/GridMap; \".\" (the default) when it is the scene's root."
+          },
+          "paint": {
+            "type": "object",
+            "acceptJsonString": true,
+            "description": "Optional changes, applied in order: {\"clear\": true} empties the layer first; \"set\" is a list of {\"cells\": [[x, y], ...] or \"rect\": [x1, y1, x2, y2], \"source\": 0, \"atlas\": [x, y], \"alt\": 0} for a TileMapLayer, or {\"cells\": [[x, y, z], ...] or \"box\": [x1, y1, z1, x2, y2, z2], \"item\": 0, \"orientation\": 0} for a GridMap; \"erase\" is a list of {\"cells\"} or {\"rect\"/\"box\"}. Rectangles and boxes include both corners; at most 65536 cells a call. Read the layer first for its sources or items."
+          }
+        },
+        "required": ["scene"]
+      },
+      "facts": ["godot-project"]
+    },
+    {
       "name": "class-reference",
       "facts": ["godot-project"],
       "timeoutMs": 540000,
@@ -330,8 +355,17 @@
     {
       "name": "godot",
       "facts": ["godot-project"],
-      "tools": ["check", "run-scene", "screenshot", "class-reference", "cut-background", "web-export", "app-export"],
-      "summary": "How to build this Godot 4 game: scenes and typed GDScript in its project, godot__check after each change, run-scene and screenshot to see it play, class-reference for the API, the genex_shot camera, filling any window size, web-export and app-export.",
+      "tools": [
+        "check",
+        "run-scene",
+        "screenshot",
+        "class-reference",
+        "cut-background",
+        "tiles",
+        "web-export",
+        "app-export"
+      ],
+      "summary": "How to build this Godot 4 game: scenes and typed GDScript in its project, godot__check after each change, run-scene and screenshot to see it play, class-reference for the API, cut-background for sprites, tiles for TileMapLayer and GridMap levels, the genex_shot camera, filling any window size, web-export and app-export.",
       "file": "skills/godot.md"
     }
   ],

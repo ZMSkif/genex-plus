@@ -47,7 +47,7 @@ export type CutoutRequest = {
 };
 
 /** A project-relative path from the call, or null when it could lead out of the project or into a dot folder. */
-function relativeFile(input: string): string | null {
+export function relativeFile(input: string): string | null {
   const bare = input.startsWith(RES) ? input.slice(RES.length) : input;
   const slashed = bare.replaceAll("\\", "/");
   const absolute = slashed.startsWith("/") || /^[A-Za-z]:/.test(slashed) || path.isAbsolute(bare);
@@ -58,7 +58,7 @@ function relativeFile(input: string): string | null {
 }
 
 /** Whether `full`'s real path stays in the project's real folder. */
-async function realInside(project: string, full: string): Promise<boolean> {
+export async function realInside(project: string, full: string): Promise<boolean> {
   const [root, real] = await Promise.all([realpath(project), realpath(full)]);
   return isInside(root, real);
 }

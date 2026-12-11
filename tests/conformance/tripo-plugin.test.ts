@@ -648,7 +648,7 @@ describe("the Tripo plugin's answers to Tripo's refusals", () => {
     fakeStatus(400, { code: 1004, message: `bad header: Bearer ${KEY}`, suggestion: KEY });
     const { ctx } = await context(KEY);
     await assert.rejects(textToModel({ prompt: "a", name: "a.glb" }, ctx, fakeClock().timing), (e: Error) => {
-      return !JSON.stringify({ message: e.message, ...e }).includes(KEY) && !e.message.includes(KEY);
+      return !JSON.stringify({ ...e, message: e.message }).includes(KEY) && !e.message.includes(KEY);
     });
   });
 });
