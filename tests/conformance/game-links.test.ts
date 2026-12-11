@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  GAME_LINK_SCHEME,
   GameLinkKind,
   gameLinkIn,
   gameLinks,
@@ -17,45 +18,55 @@ import {
 
 describe("a link that opens a game in Genex", () => {
   it("names a game by its address", () => {
-    assert.equal(gameLinkSlug("genex://game/lost-cathedral"), "lost-cathedral");
-    assert.equal(gameLinkSlug("genex://game/lost-cathedral/"), "lost-cathedral", "a trailing slash is the same game");
-    assert.equal(gameLinkSlug("genex://game/a1"), "a1");
+    assert.equal(gameLinkSlug(`${GAME_LINK_SCHEME}://game/lost-cathedral`), "lost-cathedral");
+    assert.equal(
+      gameLinkSlug(`${GAME_LINK_SCHEME}://game/lost-cathedral/`),
+      "lost-cathedral",
+      "a trailing slash is the same game",
+    );
+    assert.equal(gameLinkSlug(`${GAME_LINK_SCHEME}://game/a1`), "a1");
   });
 
   it("ignores every other link", () => {
     const hostile: unknown[] = [
       "https://genex.games/game/lost-cathedral",
-      "genex://world/lost-cathedral",
-      "genex://game/",
-      "genex://game",
+      `${GAME_LINK_SCHEME}://world/lost-cathedral`,
+      `${GAME_LINK_SCHEME}://game/`,
+      `${GAME_LINK_SCHEME}://game`,
       "genex:game/lost-cathedral",
-      "genex://game/lost-cathedral/comments",
-      "genex://game/Lost-Cathedral",
-      "genex://game/lost-cathedral-",
-      "genex://game/-lost",
-      "genex://game/lost%2Fcathedral",
-      "genex://game/%2e%2e",
-      "genex://game/..%2Fsettings",
-      "genex://game/lost-cathedral?install=1",
-      "genex://game/lost-cathedral#play",
-      "genex://user:pass@game/lost-cathedral",
-      "genex://game:8080/lost-cathedral",
-      "genex://GAME/lost-cathedral",
-      `genex://game/${"a".repeat(101)}`,
-      `genex://game/lost-cathedral${" ".repeat(4096)}`,
+      `${GAME_LINK_SCHEME}://game/lost-cathedral/comments`,
+      `${GAME_LINK_SCHEME}://game/Lost-Cathedral`,
+      `${GAME_LINK_SCHEME}://game/lost-cathedral-`,
+      `${GAME_LINK_SCHEME}://game/-lost`,
+      `${GAME_LINK_SCHEME}://game/lost%2Fcathedral`,
+      `${GAME_LINK_SCHEME}://game/%2e%2e`,
+      `${GAME_LINK_SCHEME}://game/..%2Fsettings`,
+      `${GAME_LINK_SCHEME}://game/lost-cathedral?install=1`,
+      `${GAME_LINK_SCHEME}://game/lost-cathedral#play`,
+      `${GAME_LINK_SCHEME}://user:pass@game/lost-cathedral`,
+      `${GAME_LINK_SCHEME}://game:8080/lost-cathedral`,
+      `${GAME_LINK_SCHEME}://GAME/lost-cathedral`,
+      `${GAME_LINK_SCHEME}://game/${"a".repeat(101)}`,
+      `${GAME_LINK_SCHEME}://game/lost-cathedral${" ".repeat(4096)}`,
       "javascript:alert(1)",
       "",
       null,
       42,
-      { href: "genex://game/lost-cathedral" },
+      { href: `${GAME_LINK_SCHEME}://game/lost-cathedral` },
     ];
     for (const link of hostile) assert.equal(gameLinkSlug(link), null, JSON.stringify(link));
   });
 
   it("is found among the arguments Genex starts with, and only as a link of its own", () => {
-    assert.equal(gameLinkIn(["Genex.exe", "--flag", "genex://game/puck-rush"]), "genex://game/puck-rush");
-    assert.equal(gameLinkIn(["Genex.exe", "GENEX://game/puck-rush"]), "GENEX://game/puck-rush");
-    assert.equal(gameLinkIn(["Genex.exe", "--open=genex://game/puck-rush"]), null);
+    assert.equal(
+      gameLinkIn(["Genex.exe", "--flag", `${GAME_LINK_SCHEME}://game/puck-rush`]),
+      `${GAME_LINK_SCHEME}://game/puck-rush`,
+    );
+    assert.equal(
+      gameLinkIn(["Genex.exe", `${GAME_LINK_SCHEME.toUpperCase()}://game/puck-rush`]),
+      `${GAME_LINK_SCHEME.toUpperCase()}://game/puck-rush`,
+    );
+    assert.equal(gameLinkIn(["Genex.exe", `--open=${GAME_LINK_SCHEME}://game/puck-rush`]), null);
     assert.equal(gameLinkIn(["Genex.exe"]), null);
   });
 });
@@ -71,7 +82,7 @@ describe("links waiting for the studio page", () => {
 
   it("keeps a link that arrives before main listens, without a window to show or a page to tell", () => {
     const links = gameLinks();
-    assert.equal(links.arrive("genex://game/iron-tide"), true);
+    assert.equal(links.arrive(`${GAME_LINK_SCHEME}://game/iron-tide`), true);
     const calls: string[] = [];
     links.listen({ show: () => calls.push("show"), announce: () => calls.push("announce") });
     assert.deepEqual(calls, [], "the window opening at start takes it");
@@ -80,8 +91,8 @@ describe("links waiting for the studio page", () => {
 
   it("shows the window, tells the page, and keeps the newest link until the page takes it once", () => {
     const { links, calls } = queue();
-    assert.equal(links.arrive("genex://game/iron-tide"), true);
-    assert.equal(links.arrive("genex://game/puck-rush"), true);
+    assert.equal(links.arrive(`${GAME_LINK_SCHEME}://game/iron-tide`), true);
+    assert.equal(links.arrive(`${GAME_LINK_SCHEME}://game/puck-rush`), true);
     assert.deepEqual(calls, ["show", "announce", "show", "announce"]);
     assert.deepEqual(links.take(), { kind: GameLinkKind.Game, slug: "puck-rush" });
     assert.equal(links.take(), null, "taken once");
@@ -89,9 +100,10 @@ describe("links waiting for the studio page", () => {
 
   it("does nothing for a link it ignores, and keeps the one waiting", () => {
     const { links, calls } = queue();
-    links.arrive("genex://game/iron-tide");
+    links.arrive(`${GAME_LINK_SCHEME}://game/iron-tide`);
     calls.length = 0;
-    for (const link of ["genex://world/x", null, "https://genex.games/"]) assert.equal(links.arrive(link), false);
+    for (const link of [`${GAME_LINK_SCHEME}://world/x`, null, "https://genex.games/"])
+      assert.equal(links.arrive(link), false);
     assert.deepEqual(calls, [], "no window shown, no page told");
     assert.deepEqual(links.take(), { kind: GameLinkKind.Game, slug: "iron-tide" });
   });
@@ -99,15 +111,15 @@ describe("links waiting for the studio page", () => {
 
 describe("a link that opens the creator's own game in Genex Studio", () => {
   it("names the game by its link on Genex", () => {
-    assert.deepEqual(gameLinkTarget("genex://create/midnight-asphalt"), {
+    assert.deepEqual(gameLinkTarget(`${GAME_LINK_SCHEME}://create/midnight-asphalt`), {
       kind: GameLinkKind.Create,
       slug: "midnight-asphalt",
     });
-    assert.deepEqual(gameLinkTarget("genex://create/midnight-asphalt/"), {
+    assert.deepEqual(gameLinkTarget(`${GAME_LINK_SCHEME}://create/midnight-asphalt/`), {
       kind: GameLinkKind.Create,
       slug: "midnight-asphalt",
     });
-    assert.equal(gameLinkSlug("genex://create/midnight-asphalt"), null, "not a page in Play by itself");
+    assert.equal(gameLinkSlug(`${GAME_LINK_SCHEME}://create/midnight-asphalt`), null, "not a page in Play by itself");
   });
 
   it("ignores every other link, and nothing waits, shows or is told for one", () => {
@@ -115,40 +127,40 @@ describe("a link that opens the creator's own game in Genex Studio", () => {
       // a wrong scheme or host
       "https://genex.games/create/midnight-asphalt",
       "genex:create/midnight-asphalt",
-      "genex://creat/midnight-asphalt",
-      "genex://creates/midnight-asphalt",
-      "genex://draft/midnight-asphalt",
-      "genex:///create/midnight-asphalt",
+      `${GAME_LINK_SCHEME}://creat/midnight-asphalt`,
+      `${GAME_LINK_SCHEME}://creates/midnight-asphalt`,
+      `${GAME_LINK_SCHEME}://draft/midnight-asphalt`,
+      `${GAME_LINK_SCHEME}:///create/midnight-asphalt`,
       // extra parts
-      "genex://user@create/midnight-asphalt",
-      "genex://user:pass@create/midnight-asphalt",
-      "genex://create:443/midnight-asphalt",
-      "genex://create/midnight-asphalt?review=request",
-      "genex://create/midnight-asphalt#publish",
-      "genex://create/midnight-asphalt/publish",
+      `${GAME_LINK_SCHEME}://user@create/midnight-asphalt`,
+      `${GAME_LINK_SCHEME}://user:pass@create/midnight-asphalt`,
+      `${GAME_LINK_SCHEME}://create:443/midnight-asphalt`,
+      `${GAME_LINK_SCHEME}://create/midnight-asphalt?review=request`,
+      `${GAME_LINK_SCHEME}://create/midnight-asphalt#publish`,
+      `${GAME_LINK_SCHEME}://create/midnight-asphalt/publish`,
       // a bad slug
-      "genex://create/",
-      "genex://create",
-      "genex://create/-midnight",
-      "genex://create/midnight-",
-      "genex://create/midnight%2Fasphalt",
-      "genex://create/%2e%2e",
-      "genex://create/..%2F..%2Fsettings",
-      "genex://create/midnight asphalt",
-      "genex://create/midnight_asphalt",
+      `${GAME_LINK_SCHEME}://create/`,
+      `${GAME_LINK_SCHEME}://create`,
+      `${GAME_LINK_SCHEME}://create/-midnight`,
+      `${GAME_LINK_SCHEME}://create/midnight-`,
+      `${GAME_LINK_SCHEME}://create/midnight%2Fasphalt`,
+      `${GAME_LINK_SCHEME}://create/%2e%2e`,
+      `${GAME_LINK_SCHEME}://create/..%2F..%2Fsettings`,
+      `${GAME_LINK_SCHEME}://create/midnight asphalt`,
+      `${GAME_LINK_SCHEME}://create/midnight_asphalt`,
       // an over-long link
-      `genex://create/${"a".repeat(101)}`,
-      `genex://create/midnight-asphalt${" ".repeat(4096)}`,
-      `genex://create/${"a".repeat(300)}`,
+      `${GAME_LINK_SCHEME}://create/${"a".repeat(101)}`,
+      `${GAME_LINK_SCHEME}://create/midnight-asphalt${" ".repeat(4096)}`,
+      `${GAME_LINK_SCHEME}://create/${"a".repeat(300)}`,
       // mixed case
-      "genex://Create/midnight-asphalt",
-      "genex://CREATE/midnight-asphalt",
-      "genex://create/Midnight-Asphalt",
+      `${GAME_LINK_SCHEME}://Create/midnight-asphalt`,
+      `${GAME_LINK_SCHEME}://CREATE/midnight-asphalt`,
+      `${GAME_LINK_SCHEME}://create/Midnight-Asphalt`,
       // not a link at all
       null,
       undefined,
       7,
-      { href: "genex://create/midnight-asphalt" },
+      { href: `${GAME_LINK_SCHEME}://create/midnight-asphalt` },
     ];
     for (const link of hostile) {
       assert.equal(gameLinkTarget(link), null, JSON.stringify(link));
@@ -167,10 +179,12 @@ describe("a link that opens the creator's own game in Genex Studio", () => {
       asked.push(slug);
       return slug === "midnight-asphalt" ? "midnight" : null;
     };
-    const create = gameLinkTarget("genex://create/midnight-asphalt");
+    const create = gameLinkTarget(`${GAME_LINK_SCHEME}://create/midnight-asphalt`);
     assert.deepEqual(await linkOpening(create, here), { slug: "midnight-asphalt", project: "midnight" });
-    assert.deepEqual(await linkOpening(gameLinkTarget("genex://create/iron-tide"), here), { slug: "iron-tide" });
-    assert.deepEqual(await linkOpening(gameLinkTarget("genex://game/midnight-asphalt"), here), {
+    assert.deepEqual(await linkOpening(gameLinkTarget(`${GAME_LINK_SCHEME}://create/iron-tide`), here), {
+      slug: "iron-tide",
+    });
+    assert.deepEqual(await linkOpening(gameLinkTarget(`${GAME_LINK_SCHEME}://game/midnight-asphalt`), here), {
       slug: "midnight-asphalt",
     });
     assert.deepEqual(asked, ["midnight-asphalt", "iron-tide"], "a game link never looks for a game here");
@@ -182,7 +196,7 @@ describe("a link that opens the creator's own game in Genex Studio", () => {
 
 describe("a link from the Genex button in a game engine's editor", () => {
   const code = (folder: string) => Buffer.from(folder, "utf8").toString("base64url");
-  const link = (folder: string) => `genex://editor/${code(folder)}`;
+  const link = (folder: string) => `${GAME_LINK_SCHEME}://editor/${code(folder)}`;
 
   it("names the project's folder, on a Mac, Linux or Windows", () => {
     for (const folder of ["/Users/you/AI Games/forest/unreal", "C:\\Games\\forest\\unreal", "D:/Игры/лес/unreal"])
@@ -193,32 +207,32 @@ describe("a link from the Genex button in a game engine's editor", () => {
   it("ignores every other link, and nothing waits, shows or is told for one", () => {
     const good = code("/Users/you/forest");
     const hostile: unknown[] = [
-      "genex://editor/",
-      "genex://editor",
-      `genex://editors/${good}`,
-      `genex://EDITOR/${good}`,
+      `${GAME_LINK_SCHEME}://editor/`,
+      `${GAME_LINK_SCHEME}://editor`,
+      `${GAME_LINK_SCHEME}://editors/${good}`,
+      `${GAME_LINK_SCHEME}://EDITOR/${good}`,
       `https://genex.games/editor/${good}`,
       // extra parts
-      `genex://editor/${good}?open=1`,
-      `genex://editor/${good}#chat`,
-      `genex://user@editor/${good}`,
-      `genex://editor:80/${good}`,
-      `genex://editor/${good}/more`,
+      `${GAME_LINK_SCHEME}://editor/${good}?open=1`,
+      `${GAME_LINK_SCHEME}://editor/${good}#chat`,
+      `${GAME_LINK_SCHEME}://user@editor/${good}`,
+      `${GAME_LINK_SCHEME}://editor:80/${good}`,
+      `${GAME_LINK_SCHEME}://editor/${good}/more`,
       // not base64url, or padded
-      "genex://editor/%2FUsers%2Fyou",
-      "genex://editor//Users/you/forest",
-      `genex://editor/${good}==`,
-      `genex://editor/${Buffer.from("/Users/you/forest").toString("base64")}+/`,
+      `${GAME_LINK_SCHEME}://editor/%2FUsers%2Fyou`,
+      `${GAME_LINK_SCHEME}://editor//Users/you/forest`,
+      `${GAME_LINK_SCHEME}://editor/${good}==`,
+      `${GAME_LINK_SCHEME}://editor/${Buffer.from("/Users/you/forest").toString("base64")}+/`,
       // decodes to something that is not one whole path of plain text
-      `genex://editor/${code("forest/unreal")}`,
-      `genex://editor/${code("../../etc")}`,
-      `genex://editor/${code("~/forest")}`,
-      `genex://editor/${code("\\\\server\\share\\forest")}`,
-      `genex://editor/${code("/Users/you/forest\n--flag")}`,
-      `genex://editor/${code("/Users/you/forest\u0000")}`,
-      `genex://editor/${Buffer.from([0x2f, 0xff, 0xfe]).toString("base64url")}`,
+      `${GAME_LINK_SCHEME}://editor/${code("forest/unreal")}`,
+      `${GAME_LINK_SCHEME}://editor/${code("../../etc")}`,
+      `${GAME_LINK_SCHEME}://editor/${code("~/forest")}`,
+      `${GAME_LINK_SCHEME}://editor/${code("\\\\server\\share\\forest")}`,
+      `${GAME_LINK_SCHEME}://editor/${code("/Users/you/forest\n--flag")}`,
+      `${GAME_LINK_SCHEME}://editor/${code("/Users/you/forest\u0000")}`,
+      `${GAME_LINK_SCHEME}://editor/${Buffer.from([0x2f, 0xff, 0xfe]).toString("base64url")}`,
       // over-long
-      `genex://editor/${code(`/${"a".repeat(4096)}`)}`,
+      `${GAME_LINK_SCHEME}://editor/${code(`/${"a".repeat(4096)}`)}`,
     ];
     const calls: string[] = [];
     const links = gameLinks();

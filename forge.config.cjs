@@ -31,10 +31,16 @@ const { copyVcRuntime } = require("./scripts/package-vc-runtime.cjs");
 const { rpmSpecTemplate } = require("./scripts/package-rpm-spec.cjs");
 const { version } = require("./package.json");
 
-const PRODUCT_NAME = "Genex";
-const EXECUTABLE_NAME = "genex";
+/**
+ * This fork installs beside upstream Genex as its own app: its own name (so its own data folder,
+ * %APPDATA%\Genex Plus), program, install folder, link scheme and Setup. Upstream's updates skip a
+ * renamed app (`UpdateSkip.Identity`); the fork ships its own Setup instead.
+ */
+const PRODUCT_NAME = "Genex Plus";
+/** One word: Squirrel's package id and install folder, and the program's file name. */
+const EXECUTABLE_NAME = "genexplus";
 /** The URL scheme the app answers: `GAME_LINK_SCHEME` in src/main/play/game-links.ts (forge-config.test.ts holds them equal). */
-const GAME_LINK_SCHEME = "genex";
+const GAME_LINK_SCHEME = "genex-plus";
 const HOMEPAGE = "https://github.com/genex-games/genex-desktop";
 const SUMMARY = "Self-improving AI game studio";
 /** The Linux desktop entry's generic name, beside the product name. */
@@ -74,7 +80,7 @@ const RPM_SCRIPTS = {
 /** The public key of packages.genex.games, shipped in resources/ only by Linux builds. */
 const LINUX_REPOSITORY_KEY = path.join(__dirname, "build", "linux", "genex-archive-keyring.asc");
 /** The Windows installer's file name, the same for every version so a download link can stay put. */
-const WINDOWS_SETUP_EXE = "Genex-Setup.exe";
+const WINDOWS_SETUP_EXE = "Genex-Plus-Setup.exe";
 /** Only with a WINDOWS_SIGN_* certificate, parameters or hook; otherwise unsigned. */
 const windowsSign = windowsSigning(process.env);
 /** Only with MACOS_SIGN_IDENTITY (and the notarytool API key); otherwise ad-hoc once packaged. */
@@ -91,7 +97,7 @@ module.exports = {
     icon: ICON,
     // The website's Open in Genex links (`genex://game/<slug>`, main/play/game-links.ts): macOS
     // learns the scheme from the app's Info.plist; Windows and Linux from the app at its start.
-    protocols: [{ name: "Genex", schemes: [GAME_LINK_SCHEME] }],
+    protocols: [{ name: PRODUCT_NAME, schemes: [GAME_LINK_SCHEME] }],
     // Each platform is made on its own runner, so only a Linux build carries the repository key.
     ...(process.platform === "linux" ? { extraResource: [LINUX_REPOSITORY_KEY] } : {}),
     asar: {
@@ -191,8 +197,8 @@ module.exports = {
         ],
       },
     },
-    // Windows: a per-user install under %LOCALAPPDATA%\genex (Squirrel), which update.electronjs.org
-    // updates from the release's RELEASES and nupkg. Named `genex`, not the npm package name.
+    // Windows: a per-user install under %LOCALAPPDATA%\genexplus (Squirrel). Named by the executable,
+    // not the npm package name.
     {
       name: "@electron-forge/maker-squirrel",
       platforms: ["win32"],

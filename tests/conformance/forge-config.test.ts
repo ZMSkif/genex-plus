@@ -22,17 +22,17 @@ test("the deb and rpm makers point at the packaged executable, not the npm packa
   for (const maker of linuxMakers) assert.equal(maker.config.options.bin, executable, maker.name);
 });
 
-test("Windows packages as a per-user Squirrel installer named Genex-Setup.exe, with Genex's own metadata and icon", () => {
+test("Windows packages as a per-user Squirrel installer named Genex-Plus-Setup.exe, with Genex Plus's own metadata and icon", () => {
   const config = require("../../forge.config.cjs");
   const squirrel = config.makers.find((maker: { name: string }) => maker.name === "@electron-forge/maker-squirrel");
   assert.ok(squirrel, "a Squirrel maker is configured");
   assert.deepEqual(squirrel.platforms, ["win32"]);
-  assert.equal(squirrel.config.setupExe, "Genex-Setup.exe");
+  assert.equal(squirrel.config.setupExe, "Genex-Plus-Setup.exe");
   assert.equal(squirrel.config.name, config.packagerConfig.executableName, "the install folder and nupkg id");
   assert.match(squirrel.config.setupIcon, /icon\.ico$/);
   assert.equal(squirrel.config.noMsi, true);
   const { CompanyName, ProductName } = config.packagerConfig.win32metadata;
-  assert.deepEqual([CompanyName, ProductName], ["Genex", "Genex"]);
+  assert.deepEqual([CompanyName, ProductName], ["Genex Plus", "Genex Plus"]);
 });
 
 test("Squirrel's install window plays Genex's own animation, a looping 400 × 260 GIF", () => {
@@ -44,9 +44,9 @@ test("Squirrel's install window plays Genex's own animation, a looping 400 × 26
   assert.ok(gif.includes(Buffer.from("NETSCAPE2.0", "latin1")), "the animation loops");
 });
 
-test("the app declares the genex:// scheme it answers, on the Mac and in each Linux package", () => {
+test("the app declares the genex-plus:// scheme it answers, on the Mac and in each Linux package", () => {
   const config = require("../../forge.config.cjs");
-  assert.deepEqual(config.packagerConfig.protocols, [{ name: "Genex", schemes: [GAME_LINK_SCHEME] }]);
+  assert.deepEqual(config.packagerConfig.protocols, [{ name: "Genex Plus", schemes: [GAME_LINK_SCHEME] }]);
   const linuxMakers = config.makers.filter((maker: { name: string }) =>
     ["@electron-forge/maker-deb", "@electron-forge/maker-rpm"].includes(maker.name),
   );

@@ -18,7 +18,7 @@ import { type DriveFacts, DriveKind, isSharePath, keepsPermissions } from "../su
 import { readDataFolderRecord, writeDataFolderRecord } from "./data-folder.ts";
 
 /** The folder made inside a picked folder that already holds something, or a drive's root. */
-export const DATA_FOLDER_NAME = "Genex";
+export const DATA_FOLDER_NAME = "Genex Plus";
 
 /** What the data folder's choices need; the platform's own tools in the app, fakes in tests. */
 export interface DataFolderChoiceDeps {

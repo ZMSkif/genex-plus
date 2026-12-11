@@ -16,7 +16,7 @@
 import { type GameLinkOpen, isPlaySlug } from "../../shared/play.ts";
 
 /** The URL scheme Genex registers with the system. */
-export const GAME_LINK_SCHEME = "genex";
+export const GAME_LINK_SCHEME = "genex-plus";
 /** What a link opens, by its host: a game's page in Play, the creator's own game in Create, or the chat of the game an editor has open. */
 export const GameLinkKind = { Game: "game", Create: "create", Editor: "editor" } as const;
 export type GameLinkKind = (typeof GameLinkKind)[keyof typeof GameLinkKind];

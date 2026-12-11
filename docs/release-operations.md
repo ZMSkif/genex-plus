@@ -116,7 +116,12 @@ partial update recovery separately from a successful download.
 Automatic updates are on from the public launch; see
 [Automatic updates](#automatic-updates). Renamed forks fail the official-feed
 identity check; a fork must also choose its own bundle/application id, data directory, signing
-identity, catalog and service disclosures. Never publish the existing private history by changing
+identity, catalog and service disclosures. This Windows fork is **Genex Plus** (`forge.config.cjs`):
+`genexplus.exe`, installed per user by `Genex-Plus-Setup.exe` into `%LOCALAPPDATA%\genexplus`, its
+data in `%APPDATA%\Genex Plus` and its links on `genex-plus://`, so it installs beside upstream Genex
+and shares nothing with it but the sandbox user, whose entries every Genex keeps for the others
+([Windows sandbox](windows-sandbox.md)). It takes upstream through `npm run fork:updates` and a new
+Setup run over the installed one, never through the official feed. Never publish the existing private history by changing
 visibility: use the owner's approved, independently reviewed source/history route. Current-tree
 cleanup does not erase old refs, PR diffs, Actions logs or artifacts.
 
