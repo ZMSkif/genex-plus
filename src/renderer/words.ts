@@ -4469,34 +4469,6 @@ export const ASSET_WORDS = {
 } as const;
 
 /** Save, Share, select several and search on the Assets tab and in its viewer (`panels/assets/`). */
-/** Free assets on the Assets canvas: Poly Haven's CC0 models, textures and skies. */
-export const FREE_ASSETS_WORDS = {
-  open: t("Free assets"),
-  openTip: t("Browse free CC0 models, textures and skies"),
-  back: t("This game"),
-  backLabel: t("Back to this game's assets"),
-  heading: t("Free assets"),
-  credit: t("Poly Haven · CC0, free for any use"),
-  kindsLabel: t("Kind of free asset"),
-  kinds: {
-    all: t("All"),
-    model: t("Models"),
-    texture: t("Textures"),
-    hdri: t("Skies"),
-  },
-  add: t("Add"),
-  adding: t("Adding…"),
-  addLabel: (title: string) => t("Add {title} to this game", { title }),
-  added: (asset: string, game: string) => t("{asset} added to {game}", { asset, game }),
-  toAgent: t("To chat"),
-  toAgentLabel: (title: string) => t("Give {title} to the agent in chat", { title }),
-  tileTitle: (title: string, authors: string) =>
-    authors ? t("{title} by {authors} · CC0", { title, authors }) : t("{title} · CC0", { title }),
-  noMatches: t("No free assets match."),
-  failed: t("Couldn't reach Poly Haven. Check the connection and try again."),
-  group: t("Free · CC0"),
-} as const;
-
 export const ASSET_LIBRARY_WORDS = {
   /** The tags on a card. */
   saved: t("Saved"),
@@ -4873,13 +4845,6 @@ export const PLUGINS_WORDS = {
     category: t("Category"),
   },
   /** Community plugins while the catalog has none you don't have yet. */
-  /** Plugins this build is still making (ComingSoon.tsx). */
-  comingSoon: {
-    title: t("Coming to this build"),
-    meshy: t(
-      "3D models from Meshy's web studio, in your own signed-in browser. Free models may go into a game with credit to Meshy.",
-    ),
-  },
   marketplace: {
     title: t("Community plugins"),
     soon: t("Coming soon"),

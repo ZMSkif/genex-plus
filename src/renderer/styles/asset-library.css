@@ -314,25 +314,6 @@
 .asset-add:disabled {
   cursor: progress;
 }
-/* A free asset's name, in glass at the tile's top left; Add (then To chat) stays shown once added. */
-.asset-free-name {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  max-width: calc(100% - 16px);
-  overflow: hidden;
-  padding: 2px 8px;
-  border-radius: 8px;
-  font-size: 12px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  opacity: 0;
-  transition: opacity var(--duration-quick) ease-out;
-}
-.asset-search-tile:is(:hover, :focus-within) .asset-free-name,
-.asset-add[data-free-added] {
-  opacity: 1;
-}
 /* A tile on its way: its real size, swept by the soft light of current work. */
 .asset-skeleton {
   flex: none;

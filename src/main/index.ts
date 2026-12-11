@@ -183,7 +183,6 @@ import {
 } from "./play/asset-library.ts";
 import { type LibrarySharing, librarySharing } from "./core/library-sharing.ts";
 import { registerAssetLibraryIpc } from "./ipc/asset-library.ts";
-import { freeAssets } from "./core/free-assets.ts";
 import { readAssetPreview } from "./asset-preview.ts";
 import { fixtureDownload, fixtureFileResponse } from "./dev/fixture-asset-library.ts";
 import {
@@ -2515,28 +2514,6 @@ function threadsIpcDeps(studio: StudioCore, engines: EngineBoot): ThreadsIpcDeps
   };
 }
 
-/** What the Assets tab's channels answer from: the account's library, a game's sharing and free assets. */
-function assetLibraryIpcFor(studio: StudioCore) {
-  return {
-    library: playAccountFor(studio).library,
-    sharing: librarySharingFor(studio),
-    pictureFile: pictureFileFor(),
-    free: freeAssetsFor(studio),
-  };
-}
-
-/** Free CC0 assets for the Assets tab: Add writes only into a game this launch's project policy allows. */
-function freeAssetsFor(studio: StudioCore) {
-  return freeAssets({
-    fetch: globalThis.fetch,
-    gameDir: async (project) => {
-      const dir = studio.games.dirFor(project);
-      await studio.assertProjectAllowed(dir);
-      return dir;
-    },
-  });
-}
-
 function registerIpc(studio: StudioCore, engines: EngineBoot): void {
   const handle = createIpcHandle(ipcMain, {
     fixture: fixtureNativePolicy,
@@ -2620,7 +2597,8 @@ function registerIpc(studio: StudioCore, engines: EngineBoot): void {
   registerPlayIpc(handle, playIpcDeps(studio));
   registerAiBudgetIpc(handle, { budget: playAiBudgetFor(studio) });
   registerStoreIpc(handle, { ...storeFor(studio), coin: plateCoinFor(studio), local: studio.localItems });
-  registerAssetLibraryIpc(handle, assetLibraryIpcFor(studio));
+  const { library } = playAccountFor(studio);
+  registerAssetLibraryIpc(handle, { library, sharing: librarySharingFor(studio), pictureFile: pictureFileFor() });
   registerNotificationsIpc(handle, {
     notifications: { isSupported: () => Notification.isSupported(), create: (options) => new Notification(options) },
     window: () => window,

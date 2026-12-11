@@ -1,0 +1,93 @@
+{
+  "apiVersion": 3,
+  "id": "free-assets",
+  "version": "0.1.0",
+  "name": "Free assets (CC0)",
+  "publisher": "ZMSkif (local)",
+  "description": "Free CC0 models, textures and skies from Poly Haven: search them and bring them into the game with a LICENSE.txt naming the authors. No key, no account, nothing spent.",
+  "backend": "backend.mjs",
+  "capabilities": ["network", "project.read", "project.write", "jobs"],
+  "network": {
+    "hosts": ["api.polyhaven.com", "dl.polyhaven.org", "cdn.polyhaven.com", "polyhaven.com"]
+  },
+  "tools": [
+    {
+      "name": "search",
+      "description": "Search Poly Haven's free CC0 library (3D models, PBR textures, HDRI skies) by words, most downloaded first. Answers each asset's id, title, kind, authors and page; no files are fetched. Free and read-only: search before making or generating an asset a CC0 library may already have (props, furniture, rocks, plants, ground and wall materials, skies).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Words that must all match the asset's name, tags or categories, e.g. \"wooden crate\". Empty lists the most downloaded."
+          },
+          "kind": {
+            "type": "string",
+            "description": "Optional: model, texture or hdri. All kinds when left out."
+          },
+          "limit": {
+            "type": "number",
+            "description": "Optional: how many to answer, 1 to 60 (20 by default)."
+          }
+        },
+        "required": ["query"]
+      }
+    },
+    {
+      "name": "add",
+      "description": "Bring one Poly Haven asset into the game's assets with a LICENSE.txt: a model as .gltf with its buffers and textures, a texture as its JPEG maps, a sky as one .hdr. Answers the files' paths in the game and `main`, the file to use. Adding the same asset again answers the files already there. Free; downloads up to a few hundred MB at 4k.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The asset's id exactly as free-assets__search answered it, e.g. wooden_crate_01."
+          },
+          "resolution": {
+            "type": "string",
+            "description": "Optional: 1k (default, light enough for any game), 2k or 4k for a hero asset seen up close."
+          }
+        },
+        "required": ["id"]
+      },
+      "timeoutMs": 540000
+    }
+  ],
+  "skills": [
+    {
+      "name": "free-assets",
+      "summary": "When to take a free CC0 asset from Poly Haven instead of making one, how to bring it in at the right resolution, and how to use the files in Godot or a web game. Read before adding free assets.",
+      "file": "skills/free-assets/SKILL.md"
+    }
+  ],
+  "panels": [
+    {
+      "id": "browser",
+      "title": "Free assets",
+      "file": "panel.html",
+      "placement": "project"
+    }
+  ],
+  "settings": [],
+  "actions": [
+    {
+      "name": "browse",
+      "label": "Search free assets"
+    },
+    {
+      "name": "add",
+      "label": "Add to game",
+      "native": true
+    }
+  ],
+  "toolbar": [
+    {
+      "id": "free",
+      "label": "Free assets",
+      "ariaLabel": "Free CC0 assets",
+      "icon": "boxes",
+      "requiresProject": true,
+      "target": { "kind": "panel", "id": "browser" }
+    }
+  ]
+}

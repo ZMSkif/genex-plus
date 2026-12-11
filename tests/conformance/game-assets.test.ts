@@ -780,27 +780,6 @@ it("the join falls back to the file's own time when nothing recorded a delivery"
   assert.equal(await readFile(older, "utf8"), "mp3");
 });
 
-it("a free asset Add brought in is grouped as free, one asset to a folder", () => {
-  const entry = (file: string) => ({ file, bytes: 1, mtime: "2026-01-01T00:00:00.000Z" });
-  const joined = joinProjectAssets({
-    project: "farm",
-    entries: [
-      entry("assets/free/polyhaven/Camera_01/Camera_01_1k.gltf"),
-      entry("assets/free/polyhaven/Camera_01/textures/Camera_01_diff_1k.jpg"),
-      entry("assets/free/polyhaven/plywood/plywood_diff_1k.jpg"),
-      entry("assets/free/loose.png"),
-    ],
-    ledger: [],
-    jobs: [],
-  });
-  const by = (file: string) => joined.assets.find((a) => a.file === file);
-  assert.equal(by("assets/free/polyhaven/Camera_01/Camera_01_1k.gltf")?.source, "free");
-  assert.equal(by("assets/free/polyhaven/Camera_01/Camera_01_1k.gltf")?.jobId, "polyhaven/Camera_01");
-  assert.equal(by("assets/free/polyhaven/Camera_01/textures/Camera_01_diff_1k.jpg")?.jobId, "polyhaven/Camera_01");
-  assert.equal(by("assets/free/polyhaven/plywood/plywood_diff_1k.jpg")?.source, "free");
-  assert.equal(by("assets/free/loose.png")?.source, "imported");
-});
-
 it("main and the substrate read pictures and sounds from the one format table", () => {
   // The contained readers, the run stills and the user-paths listing take raster pictures only.
   for (const [file, image] of [

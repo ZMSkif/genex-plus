@@ -7307,22 +7307,4 @@ export default {
   "an AI judge": "ИИ-судью",
   "Full window": "Всё окно",
   "Back to the full Genex window, with the game beside the chat": "Вернуть всё окно Genex, где игра рядом с чатом",
-  "Coming to this build": "Скоро в этой сборке",
-  "3D models from Meshy's web studio, in your own signed-in browser. Free models may go into a game with credit to Meshy.":
-    "3D-модели из веб-студии Meshy в твоём браузере, где ты вошёл в аккаунт. Бесплатные модели можно класть в игру, указав Meshy в титрах.",
-  "Free assets": "Бесплатные ассеты",
-  "Browse free CC0 models, textures and skies": "Бесплатные CC0-модели, текстуры и небо",
-  "Back to this game's assets": "Назад к ассетам этой игры",
-  "Poly Haven · CC0, free for any use": "Poly Haven · CC0, можно использовать как угодно",
-  "Kind of free asset": "Тип бесплатного ассета",
-  Skies: "Небо",
-  "{asset} added to {game}": "«{asset}» добавлен в {game}",
-  "To chat": "В чат",
-  "Give {title} to the agent in chat": "Передать «{title}» агенту в чат",
-  "{title} by {authors} · CC0": "{title}, автор {authors} · CC0",
-  "{title} · CC0": "{title} · CC0",
-  "No free assets match.": "Ничего не нашлось среди бесплатных.",
-  "Couldn't reach Poly Haven. Check the connection and try again.":
-    "Не удалось связаться с Poly Haven. Проверь подключение и попробуй ещё раз.",
-  "Free · CC0": "Бесплатные · CC0",
 } satisfies LocaleCatalog;

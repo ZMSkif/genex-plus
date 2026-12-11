@@ -25,7 +25,6 @@ import {
   pluginAccount,
   shownName,
 } from "./labels.ts";
-import { ComingSoon } from "./ComingSoon.tsx";
 import { MarketplaceSoon } from "./MarketplaceSoon.tsx";
 import type { CatalogRow, PluginsPage } from "./page.ts";
 import { PluginIcon } from "../../ui/PluginIcon.tsx";
@@ -261,7 +260,6 @@ function CatalogPlugins({
   return (
     <>
       <OurPlugins index={index} entries={missing} releases={releases} page={page} removed={removed} />
-      <ComingSoon matches={page.matches} />
       <CommunityPlugins index={index} entries={community} installed={installed} page={page} searching={searching} />
     </>
   );

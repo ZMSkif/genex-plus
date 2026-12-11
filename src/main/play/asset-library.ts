@@ -433,7 +433,7 @@ export function networkPictureFile(
 }
 
 /** A body's bytes, refusing it the moment it passes `maxBytes`. */
-export async function readCapped(body: ReadableStream<Uint8Array>, maxBytes: number): Promise<Uint8Array> {
+async function readCapped(body: ReadableStream<Uint8Array>, maxBytes: number): Promise<Uint8Array> {
   const chunks: Uint8Array[] = [];
   let total = 0;
   const reader = body.getReader();

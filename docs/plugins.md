@@ -56,10 +56,17 @@ for a task that outlived its call; or Tripo Studio in the person's Chrome, `impo
 driver (`nvidia-smi`), else it says the computer is not supported; its panel installs the portable
 Windows package into plugin storage and its backend runs the local server on 127.0.0.1:8001 itself,
 outside ProcessSandbox like Godot's editor, stopping it after 20 idle minutes.
+`free-assets` searches Poly Haven's CC0 models, textures and HDRI skies (no key) and brings one in
+through `assets.deliver`, at 1k unless a tool call asks for 2k or 4k, with a `LICENSE.txt` naming
+the authors: files only from `dl.polyhaven.org` under plain relative names, all downloaded into
+plugin storage before any is delivered, into one folder per asset and resolution (a UUID made from
+both), so a second Add answers the files already there. Agents call `search` and `add`; the
+person uses its Free assets button and panel, whose pictures the backend fetches and hands over as
+data URLs (a panel loads nothing from the network).
 The web-studio plugins share one Browser section on their page (`browser-check.mjs`,
 `browser-panel.html` in `hunyuan-web`): remote debugging on, Chrome's Allow answered, signed in to
 the site (where a background tab lands), each a coloured line.
-The Plugins page lists what is still coming (`ComingSoon.tsx`, Meshy). All of them, and upstream's Godot plugin, start on from the first launch. A seed replaces a profile's copy only
+All of them, and upstream's Godot plugin, start on from the first launch. A seed replaces a profile's copy only
 when its version is higher, so every change to a plugin here raises its version, and after merging
 upstream ours stays above upstream's. `npm run fork:updates` fetches upstream (read only) and lists
 the commits waiting, the plugins upstream changed and the pinned package's latest version.

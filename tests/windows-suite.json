@@ -129,7 +129,7 @@
   "tests/conformance/finished-preview-cache.test.ts",
   "tests/conformance/fixture-env.test.ts",
   "tests/conformance/forge-config.test.ts",
-  "tests/conformance/free-assets.test.ts",
+  "tests/conformance/free-assets-plugin.test.ts",
   "tests/conformance/fsx.test.ts",
   "tests/conformance/game-assets.test.ts",
   "tests/conformance/game-build.test.ts",

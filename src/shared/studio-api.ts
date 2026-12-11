@@ -63,7 +63,6 @@ import type {
   ShareItem,
   ShareOutcome,
 } from "./asset-library.ts";
-import type { FreeAddOutcome, FreeAddRequest, FreeAsset, FreeSearch } from "./free-assets.ts";
 import type { HandleCheck, HandleSave } from "./handle.ts";
 import type { PlayStats, StatsPeriod } from "./play-stats.ts";
 import type {
@@ -891,10 +890,6 @@ export interface StudioApi {
   assetUnshare(project: string, file: string): Promise<GameLibraryStates>;
   /** Bring a library generation or a shared asset into a game; where it landed. */
   assetAdd(project: string, source: AddSource): Promise<AddOutcome>;
-  /** Free CC0 assets (Poly Haven) matching the words, most downloaded first. */
-  freeAssetSearch(search: FreeSearch): Promise<FreeAsset[]>;
-  /** Bring a free asset into a game with its licence; its files and the main one's absolute path. */
-  freeAssetAdd(request: FreeAddRequest): Promise<FreeAddOutcome>;
   /**
    * A library file's bytes for a tile's picture: only an https file on genex.games' asset hosts,
    * within a cap; otherwise why there are none (too large, refused, or unavailable for now).
