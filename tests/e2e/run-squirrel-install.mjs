@@ -1,7 +1,7 @@
 /**
  * Install the Windows Squirrel installer the way a person does, then uninstall it (Windows only).
  *
- * Setup.exe unpacks the app into %LOCALAPPDATA%\genex\app-<version>, starts it once with
+ * Setup.exe unpacks the app into %LOCALAPPDATA%\genexplus\app-<version>, starts it once with
  * `--squirrel-install` (main makes the Start menu and desktop shortcuts through Update.exe and
  * exits) and then opens it. The checks: the install lands, the shortcuts appear, no installed
  * path reaches MAX_PATH, the app's own Git runs with no other Git on PATH, the first start sets
@@ -25,8 +25,8 @@ import { promisify } from "node:util";
 const run = promisify(execFile);
 const root = fileURLToPath(new URL("../..", import.meta.url));
 /** forge.config.cjs's maker-squirrel `name` and `setupExe`. */
-const INSTALL_NAME = "genex";
-const SETUP_EXE = path.join(root, "out", "make", "squirrel.windows", "x64", "Genex-Setup.exe");
+const INSTALL_NAME = "genexplus";
+const SETUP_EXE = path.join(root, "out", "make", "squirrel.windows", "x64", "Genex-Plus-Setup.exe");
 /** Windows' MAX_PATH, which counts the terminating NUL. */
 const MAX_PATH = 260;
 const SETUP_TIMEOUT_MS = 5 * 60_000;
@@ -34,7 +34,7 @@ const SETTLE_TIMEOUT_MS = 2 * 60_000;
 const STUDIO_START_TIMEOUT_MS = 5 * 60_000;
 const GIT_RUN_TIMEOUT_MS = 60_000;
 /** The installed app's log (main's `userData/logs/studio.log`; userData is named for productName). */
-const STUDIO_LOG = path.join(process.env.APPDATA ?? "", "Genex", "logs", "studio.log");
+const STUDIO_LOG = path.join(process.env.APPDATA ?? "", "Genex Plus", "logs", "studio.log");
 /** What main logs when it opens the setup screen on an unprovisioned sandbox (main/index.ts). */
 const STUDIO_READY_LOG = /\[main\] studio ready/;
 const STARTUP_FAILED_LOG = /startup failed|sandbox setup failed/;
@@ -63,7 +63,8 @@ async function filesUnder(dir) {
 
 async function genexShortcuts() {
   const found = await Promise.all(shortcutRoots.map(filesUnder));
-  return found.flat().filter((file) => /^genex.*\.lnk$/i.test(path.basename(file)));
+  // Genex Plus's own: upstream Genex installed beside it keeps its Genex shortcuts.
+  return found.flat().filter((file) => /^genex plus.*\.lnk$/i.test(path.basename(file)));
 }
 
 /** Poll `probe` until it returns a truthy value or the settle time runs out. */
@@ -201,7 +202,11 @@ await run(SETUP_EXE, ["--silent"], { timeout: SETUP_TIMEOUT_MS }).catch((error) 
   console.log(`Setup.exe: ${error.message}`);
 });
 const exe = await settle(installedApp);
-check("Setup.exe installs the app under %LOCALAPPDATA%\\genex", Boolean(exe), exe ?? "no app-<version>\\genex.exe");
+check(
+  "Setup.exe installs the app under %LOCALAPPDATA%\\genexplus",
+  Boolean(exe),
+  exe ?? "no app-<version>\\genexplus.exe",
+);
 const shortcuts = await settle(async () => {
   const found = await genexShortcuts();
   return found.length ? found : null;

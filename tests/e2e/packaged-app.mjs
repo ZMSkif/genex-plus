@@ -1,13 +1,13 @@
 /**
  * Where `electron-forge package` puts the app for this machine, for the packaged runners
- * (run-packaged-smoke.mjs, run-terminal-packaged.mjs): out/Genex-<platform>-<arch>, holding
- * Genex.app on macOS, genex.exe on Windows and genex on Linux. STUDIO_PACKAGE_DIR overrides the
+ * (run-packaged-smoke.mjs, run-terminal-packaged.mjs): out/Genex Plus-<platform>-<arch>, holding
+ * Genex Plus.app on macOS, genexplus.exe on Windows and genexplus on Linux (forge.config.cjs). STUDIO_PACKAGE_DIR overrides the
  * folder.
  */
 import path from "node:path";
 
-const PRODUCT_NAME = "Genex";
-const EXECUTABLE_NAME = "genex";
+const PRODUCT_NAME = "Genex Plus";
+const EXECUTABLE_NAME = "genexplus";
 
 /** The package folder, its launcher, and the folder that holds app.asar. */
 export function packagedApp(root, { platform = process.platform, arch = process.arch, env = process.env } = {}) {
