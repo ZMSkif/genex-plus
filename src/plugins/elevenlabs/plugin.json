@@ -1,7 +1,7 @@
 {
   "apiVersion": 3,
   "id": "elevenlabs",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "name": "ElevenLabs",
   "publisher": "ZMSkif (local)",
   "description": "Voice lines and sound effects from ElevenLabs, two ways: with your API key (saved on this page), or in your own signed-in Chrome on elevenlabs.io with no key. Each file arrives in the game with a provenance record.",
@@ -13,15 +13,20 @@
   "tools": [
     {
       "name": "voices",
-      "description": "List the voices of the person's ElevenLabs account (needs the API key): voice id, name, category and labels. Read-only and free. Use a voice id from here with elevenlabs__speak.",
+      "description": "List the voices of the person's ElevenLabs account (needs the API key), up to 100: voice id, name, category and labels, and whether there are more. Read-only and free. Use a voice id from here with elevenlabs__speak.",
       "parameters": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Optional, at most 100 characters: words to look for in a voice's name, description, labels or category, e.g. \"old british narrator\"."
+          }
+        }
       }
     },
     {
       "name": "speak",
-      "description": "Make one voice line through ElevenLabs' API (needs the API key) and deliver it into the game's assets as an MP3 with provenance.json. Spends the account's credits (about one per character). One call per line the game needs; never batches of takes.",
+      "description": "Make one voice line through ElevenLabs' API (needs the API key) and deliver it into the game's assets as an MP3 with provenance.json. Spends the account's credits, by the character. One call per line the game needs; never batches of takes.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -39,12 +44,12 @@
           },
           "model": {
             "type": "string",
-            "description": "Optional: eleven_multilingual_v2 (default), eleven_v3, eleven_v4, eleven_flash_v2_5 or eleven_turbo_v2_5."
+            "description": "Optional: eleven_multilingual_v2 (default), eleven_v4 (ElevenLabs' newest, most expressive), eleven_v3 or eleven_flash_v2_5 (fast, half the price per character). Any other model is refused."
           }
         },
         "required": ["text", "voice", "name"]
       },
-      "confirmation": "Makes a voice line with your ElevenLabs API key: spends your ElevenLabs credits (about one per character).",
+      "confirmation": "Makes a voice line with your ElevenLabs API key: spends your ElevenLabs credits.",
       "onAccount": true,
       "asset": {
         "kind": "voice",
@@ -54,7 +59,7 @@
     },
     {
       "name": "sound-effect",
-      "description": "Make one sound effect through ElevenLabs' API (needs the API key) and deliver it into the game's assets as an MP3 with provenance.json. Spends the account's credits. Describe the sound plainly (\"short metallic sword clash, dry\").",
+      "description": "Make one sound effect through ElevenLabs' API (needs the API key) and deliver it into the game's assets as an MP3 with provenance.json. Spends the account's credits. Describe the sound plainly (\"short metallic sword clash, dry\"). Uses ElevenLabs' current sound model; a loop uses its older model, the only one that loops.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -68,7 +73,7 @@
           },
           "seconds": {
             "type": "number",
-            "description": "Optional length, 0.5 to 30 seconds; ElevenLabs guesses when absent."
+            "description": "Optional length, a number from 0.5 to 30 seconds; ElevenLabs picks one when absent."
           },
           "loop": {
             "type": "boolean",
@@ -76,7 +81,7 @@
           },
           "influence": {
             "type": "number",
-            "description": "Optional 0 to 1: how closely to follow the text (default 0.3)."
+            "description": "Optional number from 0 to 1: how closely to follow the text (ElevenLabs' default 0.3)."
           }
         },
         "required": ["text", "name"]
@@ -109,15 +114,15 @@
           },
           "name": {
             "type": "string",
-            "description": "The name in the game without extension, e.g. boss_laugh."
+            "description": "The name in the game without extension, e.g. boss_laugh (letters, digits, _ and -)."
           },
           "kind": {
             "type": "string",
-            "description": "voice, sound-effect or music."
+            "description": "Required: voice, sound-effect or music."
           },
           "prompt": {
             "type": "string",
-            "description": "The text or description it was made from."
+            "description": "Optional, at most 2000 characters: the text or description it was made from."
           }
         },
         "required": ["file", "name", "kind"]

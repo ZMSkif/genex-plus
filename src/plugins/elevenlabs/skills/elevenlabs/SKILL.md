@@ -6,15 +6,24 @@ the person saved an API key.
 
 ## With the API key
 
-- `elevenlabs__voices` lists the account's voices (free, read-only). Pick one that fits the
-  character; say which one you chose and why.
-- `elevenlabs__speak` makes one line: `text`, `voice` (a voice id), `name` (`guard_halt.mp3`).
+- `elevenlabs__voices` lists up to 100 of the account's voices (free, read-only); `search` narrows
+  them ("old british narrator"). Pick one that fits the character; say which one you chose and why.
+- `elevenlabs__speak` makes one line: `text` (at most 5000 characters), `voice` (a voice id),
+  `name` (`guard_halt.mp3`), optional `model`: `eleven_multilingual_v2` (default),
+  `eleven_v4` (most expressive), `eleven_v3` or `eleven_flash_v2_5` (half the price per character).
+  A retired model (`eleven_turbo_v2_5`) is refused with `bad-model` naming its successor.
 - `elevenlabs__sound-effect` makes one sound: `text` (plain description: what, material, distance,
-  dry or reverberant), `name`, optional `seconds` (0.5–30), `loop` for ambience, `influence`.
+  dry or reverberant), `name`, optional `seconds` (a number, 0.5–30), `loop: true` for ambience,
+  `influence` (0–1). A loop is made with ElevenLabs' older sound model, the only one that loops.
 - Each call spends the person's credits and asks them first. One call per sound the game needs;
   never batches "to have options". If they decline, don't ask again for the same thing.
 - A `no-key` refusal means no key is unlocked: use the browser way below, or ask the person to
   save or unlock the key on the ElevenLabs plugin's page.
+- Other refusals carry a code: `no-credits` (tell the person; don't retry), `no-permission` (the
+  key lacks that endpoint; the person widens it in ElevenLabs), `voice-not-found` (list voices
+  again), `rate-limited` (the plugin already waited and tried again; wait a minute), `timeout`,
+  `api-unavailable` or `network`. After a `timeout` or `api-unavailable` on a paid call the
+  sound may still have been made and charged: ask before trying again.
 
 ## Without a key: the person's own Chrome
 
@@ -27,8 +36,9 @@ The plugin's browser tools (`elevenlabs-chrome__navigate_page`, `__take_snapshot
    with the page's own controls, and press its Generate button. Wait for the result to appear.
 3. Press the result's own Download button. Chrome saves the file to Downloads.
 4. `elevenlabs__downloads` lists the fresh audio files there; `elevenlabs__import-download` brings
-   the one you just saved into the game (`file` as listed, `name` without extension, `kind`,
-   `prompt`).
+   the one you just saved into the game (`file` as listed, `name` without extension, `kind`:
+   `voice`, `sound-effect` or `music`, and `prompt`). A file whose bytes are not the audio its
+   extension says is refused (`not-audio`).
 
 ## Hard rules
 
