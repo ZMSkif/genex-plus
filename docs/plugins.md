@@ -59,10 +59,14 @@ bone names through `spec`, each polled to the end within one 500-second deadline
 checked GLB with provenance; a create is never sent twice unless Tripo refused it with a 429, and
 `fetch-task` brings in a task that outlived its call; or Tripo Studio in the person's Chrome,
 `import-download`).
-`ace-step` makes music locally with ACE-Step 1.5 (MIT): it needs an NVIDIA GPU with 6 GB and a CUDA 12.8
-driver (`nvidia-smi`), else it says the computer is not supported; its panel installs the portable
-Windows package into plugin storage and its backend runs the local server on 127.0.0.1:8001 itself,
-outside ProcessSandbox like Godot's editor, stopping it after 20 idle minutes.
+`ace-step` makes music locally with ACE-Step 1.5 (MIT): it needs an NVIDIA GPU with 4 GB and a CUDA 12.8
+driver (570.65 or newer, `nvidia-smi`), else it says the computer is not supported. Its panel installs
+the pinned portable Windows package into plugin storage (its size, `Content-Range` and sha256 checked,
+resumed with `If-Range`, unpacked by Windows' own `tar.exe`, which must have liblzma). Its backend runs
+the local server on 127.0.0.1:8001 itself, outside ProcessSandbox (a long-lived server that writes its
+weights into plugin storage), with a fresh API key each start and an allowlisted environment; the
+server fetches about 11.5 GB of weights from Hugging Face (ModelScope if that fails) on its first
+start, and stops after 20 idle minutes.
 `free-assets` searches Poly Haven's CC0 models, textures and HDRI skies (no key) and brings one in
 through `assets.deliver`, at 1k unless a tool call asks for 2k or 4k, with a `LICENSE.txt` naming
 the authors: files only from `dl.polyhaven.org` under plain relative names, all downloaded into

@@ -1,165 +1,244 @@
 <!doctype html>
+<html lang="en">
+<head>
 <meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<!-- STUDIO_PANEL_FONTS -->
+<!-- STUDIO_PANEL_LOOK -->
 <style>
-  body { font: 14px system-ui; background: #17191c; color: #eee; padding: 18px; margin: 0; }
-  h3 { margin: 18px 0 6px; }
-  p { color: #b8bcc2; line-height: 1.45; margin: 0 0 10px; }
-  button { font: inherit; padding: 8px 10px; border-radius: 6px; border: 1px solid #4a4f55; background: #24272b; color: #eee; cursor: pointer; margin: 0 8px 8px 0; }
-  button.primary { background: #2f5bd3; border-color: #2f5bd3; }
-  button:disabled { opacity: 0.6; cursor: default; }
-  .value { color: #eee; overflow-wrap: anywhere; }
-  .warn { color: #f0b35a; }
-  progress { width: 100%; margin-bottom: 10px; }
-  pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; background: #101214; border-radius: 6px; padding: 8px; color: #b8bcc2; font-size: 12px; }
-  #error { color: #ff8a80; }
+  /* The look's buttons and blocks set their own display, which would show a hidden one. */
+  main [hidden]{display:none}
+  progress{width:100%;height:6px;accent-color:var(--accent)}
+  .log{margin:0;max-height:180px;overflow:auto;padding:8px 10px;font:12px/18px var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--quiet);background:var(--field);border-radius:10px}
 </style>
-<h2 data-panel-head>ACE-Step Music</h2>
-<p>Agents make music for the game on this computer with ACE-Step 1.5. Free and local, no account. Its code and weights are MIT licensed, so the music may be used commercially.</p>
+</head>
+<body>
+<main>
+  <div class="intro" data-panel-head>
+    <h2 data-t>ACE-Step Music</h2>
+    <p class="quiet" data-t>Agents make music for the game on this computer with ACE-Step 1.5. It is free and local, with no account. Its code and weights are MIT licensed, so the music may be used commercially.</p>
+  </div>
+  <section class="group" aria-labelledby="gpu-title">
+    <h3 id="gpu-title" class="label" data-t>Graphics card</h3>
+    <div class="block">
+      <div class="pad">
+        <div class="state" id="gpu" role="status"><span class="dot"></span><span class="said" data-t>Checking the graphics card…</span></div>
+      </div>
+    </div>
+  </section>
+  <section class="group" aria-labelledby="install-title">
+    <h3 id="install-title" class="label" data-t>ACE-Step</h3>
+    <div class="block">
+      <div class="pad">
+        <div class="state" id="install-state" role="status"><span class="dot"></span><span class="said" data-t>Checking the install…</span></div>
+        <progress id="progress" hidden></progress>
+        <p class="quiet small" id="install-note"></p>
+      </div>
+      <div class="foot" id="install-foot">
+        <button type="button" id="install" class="primary" hidden data-t>Install ACE-Step</button>
+        <button type="button" id="cancel" hidden data-t>Cancel install</button>
+        <button type="button" id="remove" class="quiet" hidden data-t>Remove ACE-Step</button>
+      </div>
+    </div>
+  </section>
+  <section class="group" aria-labelledby="server-title">
+    <h3 id="server-title" class="label" data-t>Local server</h3>
+    <div class="block">
+      <div class="pad">
+        <div class="state" id="server" role="status"><span class="dot"></span><span class="said" data-t>Checking the server…</span></div>
+        <pre class="log" id="log" hidden></pre>
+      </div>
+      <div class="foot">
+        <button type="button" id="start" hidden data-t>Start ACE-Step</button>
+        <button type="button" id="stop" hidden data-t>Stop ACE-Step</button>
+        <button type="button" id="recheck" class="quiet" data-t>Check again</button>
+      </div>
+    </div>
+  </section>
+  <p class="error small" id="error" role="alert"></p>
+  <!-- STUDIO_PANEL_SDK -->
+  <script type="module">
+    await studioPlugin.ready;
+    const { t } = studioPlugin;
+    studioLook.apply(await studioPlugin.call("context").catch(() => null));
+    const REFRESH_MS = 3000;
+    const CANCEL_TIMEOUT_MS = 120000;
+    const REMOVE_TIMEOUT_MS = 600000;
+    const BUTTONS = ["install", "cancel", "remove", "start", "stop"];
+    const $ = (id) => document.getElementById(id);
+    const number = new Intl.NumberFormat(studioPlugin.locale, { maximumFractionDigits: 1 });
+    const gb = (bytes) => number.format(bytes / 1e9);
+    const gpuGb = (mb) => number.format(Math.round((mb / 1024) * 10) / 10);
+    let busy = false;
+    let refreshing = false;
+    let closed = false;
 
-<h3>Graphics card</h3>
-<p id="gpu" class="value" role="status">Checking…</p>
+    const say = (id, tone, words) => {
+      const state = $(id);
+      state.dataset.tone = tone;
+      state.querySelector(".said").textContent = words;
+    };
 
-<h3>ACE-Step</h3>
-<p id="install-state" class="value" role="status">Checking…</p>
-<p id="install-path" class="value"></p>
-<progress id="progress" hidden></progress>
-<button type="button" id="install" class="primary" hidden>Install ACE-Step</button>
-<button type="button" id="cancel" hidden>Cancel install</button>
-<button type="button" id="remove" hidden>Remove ACE-Step</button>
-
-<h3>Local server</h3>
-<p id="server" class="value" role="status">Checking…</p>
-<button type="button" id="start" hidden>Start ACE-Step</button>
-<button type="button" id="stop" hidden>Stop ACE-Step</button>
-<pre id="log" hidden></pre>
-
-<p id="error" role="alert"></p>
-<button type="button" id="recheck">Check again</button>
-<!-- STUDIO_PANEL_SDK -->
-<script>
-  const $ = (id) => document.getElementById(id);
-  const GB = 1e9;
-  const gb = (bytes) => `${(bytes / GB).toFixed(1)} GB`;
-  const PHASE = {
-    downloading: "Downloading",
-    verifying: "Checking the download",
-    extracting: "Unpacking (about 8 GB; this takes several minutes)",
-    ready: "Installed",
-    failed: "The install failed",
-    cancelled: "The install was cancelled; Install resumes the download",
-    interrupted: "The install was interrupted; Install resumes the download",
-  };
-  const SERVER = {
-    ready: "Running on {address}.",
-    starting: "Starting. Its first start downloads about 10 GB of model weights; later starts take a minute or two.",
-    stopped: "Stopped. It starts by itself when an agent makes music.",
-    failed: "It stopped while starting; the end of its log is below.",
-  };
-  let busy = false;
-  let refreshing = false;
-  let closed = false;
-
-  function showGpu(gpu) {
-    $("gpu").textContent = gpu.state === "ready" ? `Supported: ${gpu.detail}` : `Not supported on this computer. ${gpu.detail}`;
-    $("gpu").className = gpu.state === "ready" ? "value" : "value warn";
-  }
-
-  /** Where the install stands, in words. */
-  function jobWords(job) {
-    const progress = job.phase === "downloading" ? ` · ${gb(job.completed)} of ${gb(job.total)}` : "";
-    const error = job.error ? ` · ${job.error}` : "";
-    return `${PHASE[job.phase] ?? job.phase}${progress}${error}`;
-  }
-
-  /** What Install would download and the room it needs, beside the drive's free space. */
-  function offerWords(s) {
-    const free = s.disk.free === null ? "" : ` This drive has ${gb(s.disk.free)} free.`;
-    return ` Install downloads ${gb(s.download.bytes)} and then about ${gb(s.download.weightsBytes)} of model weights, about ${gb(s.disk.needed)} in all.${free}`;
-  }
-
-  function installWords(s, active, supported) {
-    const job = s.installation;
-    if (s.installed && !active) {
-      const size = s.installed.bytes ? `${gb(s.installed.bytes)} unpacked, plus its model weights.` : "";
-      return `Installed. ${size}`;
+    /** What the graphics card means for ACE-Step, in the panel's language. */
+    function gpuWords(gpu, requirement) {
+      const minGb = gpuGb(requirement.minVramMb);
+      if (gpu.state === "ready") return t("Supported: {name}, {gb} GB.", { name: gpu.name, gb: gpuGb(gpu.vramMb) });
+      if (gpu.state === "none")
+        return t("Not supported: this computer has no NVIDIA graphics card, and ACE-Step needs one with at least {min} GB of memory.", { min: minGb });
+      if (gpu.state === "too-small")
+        return t("Not supported: {name} has {gb} GB of memory, and ACE-Step needs at least {min} GB.", { name: gpu.name, gb: gpuGb(gpu.vramMb), min: minGb });
+      if (gpu.state === "old-driver")
+        return t("Update the NVIDIA driver: ACE-Step needs {min} or newer (CUDA 12.8), and this computer has {driver}.", { min: requirement.minDriver, driver: gpu.driver });
+      if (gpu.state === "other-system") return t("Not supported: the ACE-Step package this plugin installs is for Windows.");
+      return t("NVIDIA's nvidia-smi didn't answer, so Genex can't tell whether this card runs ACE-Step. Check again; if it keeps failing, reinstall the NVIDIA driver.");
     }
-    const words = job ? jobWords(job) : "Not installed.";
-    return !s.installed && !active && supported ? words + offerWords(s) : words;
-  }
 
-  function showInstall(s) {
-    const job = s.installation;
-    const active = Boolean(job?.active);
-    const supported = s.gpu.state === "ready";
-    $("install-state").textContent = installWords(s, active, supported);
-    $("install-path").textContent = s.installed ? `In ${s.installed.path}` : "";
-    $("progress").hidden = !(active && job.phase === "downloading");
-    if (active) {
-      $("progress").max = job.total;
-      $("progress").value = job.completed;
+    /** Why an install failed, by its code; the backend's own words only for a failure without one. */
+    function failureWords(job) {
+      if (job.errorCode === "download-failed") return t("The download failed. Install again to resume it.");
+      if (job.errorCode === "package-changed")
+        return t("The ACE-Step package online is no longer the one this plugin pins, so nothing was installed. The plugin needs an update.");
+      if (job.errorCode === "bad-package") return t("The download was damaged and has been deleted. Install again to download it anew.");
+      if (job.error) return t("The install failed: {reason}", { reason: job.error });
+      return t("The install failed.");
     }
-    $("install").hidden = Boolean(s.installed) || active || !supported;
-    $("cancel").hidden = !active;
-    $("remove").hidden = !(s.installed || (job && !active));
-  }
 
-  function showServer(s) {
-    const server = s.server;
-    let words = (SERVER[server.state] ?? server.state).replace("{address}", server.address);
-    if (server.foreign) words = `Another program answers on ${server.address}; ACE-Step can't use it until it stops.`;
-    $("server").textContent = words;
-    const usable = Boolean(s.installed) && s.gpu.state === "ready" && !s.installation?.active;
-    $("start").hidden = !usable || server.state === "ready" || server.state === "starting";
-    $("stop").hidden = !server.ours;
-    $("log").hidden = !server.log;
-    $("log").textContent = server.log;
-  }
+    /** Where an install stands, in words and a tone. */
+    function jobWords(job) {
+      if (job.phase === "downloading")
+        return ["warn", t("Downloading: {done} GB of {total} GB.", { done: gb(job.completed), total: gb(job.total) })];
+      if (job.phase === "verifying") return ["warn", t("Checking the download…")];
+      if (job.phase === "extracting") return ["warn", t("Unpacking about 8 GB. This takes several minutes.")];
+      if (job.phase === "ready") return ["ok", t("Installed.")];
+      if (job.phase === "cancelled") return ["warn", t("The install was cancelled. Install resumes the download.")];
+      if (job.phase === "interrupted") return ["warn", t("The install was interrupted. Install resumes the download.")];
+      return ["bad", failureWords(job)];
+    }
 
-  async function refresh(fresh) {
-    if (refreshing || closed) return;
-    refreshing = true;
-    try {
-      const s = await studioPlugin.call("action", "status", { fresh: Boolean(fresh) });
-      if (closed) return;
-      showGpu(s.gpu);
+    /** What Install downloads and the room it needs, beside the drive's free space. */
+    function offerWords(s) {
+      const sizes = { download: gb(s.download.bytes), weights: gb(s.download.weightsBytes), need: gb(s.disk.needed) };
+      if (s.disk.free === null)
+        return t("Install downloads {download} GB, then about {weights} GB of model weights, and needs about {need} GB free.", sizes);
+      return t("Install downloads {download} GB, then about {weights} GB of model weights, and needs about {need} GB free. This drive has {free} GB free.", { ...sizes, free: gb(s.disk.free) });
+    }
+
+    /** Why Install didn't start: the drive's room, or a tar.exe that can't unpack 7z. */
+    function refusalWords(refusal) {
+      if (refusal.code === "low-disk")
+        return t("ACE-Step needs about {need} GB free on this drive, and it has {free} GB. Free some space, then install again.", { need: gb(refusal.needBytes), free: gb(refusal.freeBytes) });
+      if (refusal.code === "no-unpacker")
+        return t("Windows' tar.exe on this computer can't unpack 7z archives, so ACE-Step can't be installed. Update Windows, then install again.");
+      return refusal.message ?? "";
+    }
+
+    function installWords(s, active) {
+      if (s.installed && !active) {
+        const size = s.installed.bytes ? t("Installed: {size} GB unpacked, plus its model weights.", { size: gb(s.installed.bytes) }) : t("Installed.");
+        return ["ok", size];
+      }
+      if (s.installation) return jobWords(s.installation);
+      return ["", t("Not installed.")];
+    }
+
+    function installNote(s, active, supported) {
+      if (s.installed) return t("In {path}", { path: s.installed.path });
+      if (active || !supported) return "";
+      return offerWords(s);
+    }
+
+    function showInstall(s) {
+      const job = s.installation;
+      const active = Boolean(job?.active);
+      const supported = s.gpu.state === "ready";
+      const [tone, words] = installWords(s, active);
+      say("install-state", tone, words);
+      $("install-note").textContent = installNote(s, active, supported);
+      $("progress").hidden = !(active && job.phase === "downloading");
+      if (active) {
+        $("progress").max = job.total;
+        $("progress").value = job.completed;
+      }
+      $("install").hidden = Boolean(s.installed) || active || !supported;
+      $("cancel").hidden = !active;
+      $("remove").hidden = !(s.installed || (job && !active));
+      $("install-foot").hidden = $("install").hidden && $("cancel").hidden && $("remove").hidden;
+    }
+
+    function serverWords(s) {
+      const server = s.server;
+      if (server.foreign) return ["bad", t("Another program answers on {address}. ACE-Step can't start until it stops.", { address: server.address })];
+      if (server.state === "ready") return ["ok", t("Running on {address}.", { address: server.address })];
+      if (server.state === "starting")
+        return ["warn", t("Starting. Its first start downloads about {weights} GB of model weights; later starts take a minute or two.", { weights: gb(s.download.weightsBytes) })];
+      if (server.state === "failed") return ["bad", t("It stopped while starting. The end of its log is below.")];
+      return ["", t("Stopped. It starts by itself when an agent makes music.")];
+    }
+
+    function showServer(s) {
+      const server = s.server;
+      const [tone, words] = serverWords(s);
+      say("server", tone, words);
+      const usable = Boolean(s.installed) && s.gpu.state === "ready" && !s.installation?.active;
+      $("start").hidden = !usable || server.foreign || server.state === "ready" || server.state === "starting";
+      $("stop").hidden = !server.ours;
+      $("log").hidden = !server.log;
+      $("log").textContent = server.log;
+    }
+
+    function show(s) {
+      say("gpu", s.gpu.state === "ready" ? "ok" : "warn", gpuWords(s.gpu, s.requirement));
       showInstall(s);
       showServer(s);
-    } catch (error) {
-      if (!closed) $("error").textContent = String(error.message || error);
-    } finally {
-      refreshing = false;
+      if (s.refusal) $("error").textContent = refusalWords(s.refusal);
     }
-  }
 
-  async function run(name, timeoutMs) {
-    if (busy) return;
-    busy = true;
-    $("error").textContent = "";
-    for (const id of ["install", "cancel", "remove", "start", "stop"]) $(id).disabled = true;
-    try {
-      await studioPlugin.call("action", name, {}, timeoutMs ? { timeoutMs } : undefined);
-    } catch (error) {
-      if (!closed) $("error").textContent = error.code === "cancelled" ? "Nothing changed." : String(error.message || error);
-    } finally {
-      busy = false;
-      for (const id of ["install", "cancel", "remove", "start", "stop"]) $(id).disabled = false;
-      void refresh();
+    async function refresh(fresh) {
+      if (refreshing || closed) return;
+      refreshing = true;
+      try {
+        const s = await studioPlugin.call("action", "status", { fresh: Boolean(fresh) });
+        if (!closed) show(s);
+      } catch (error) {
+        if (!closed) $("error").textContent = String(error.message || error);
+      } finally {
+        refreshing = false;
+      }
     }
-  }
 
-  $("install").onclick = () => run("install");
-  $("cancel").onclick = () => run("cancel-install", 120000);
-  $("remove").onclick = () => run("remove", 600000);
-  $("start").onclick = () => run("start-server");
-  $("stop").onclick = () => run("stop-server");
-  $("recheck").onclick = () => {
-    $("error").textContent = "";
+    async function run(name, timeoutMs) {
+      if (busy) return;
+      busy = true;
+      $("error").textContent = "";
+      for (const id of BUTTONS) $(id).disabled = true;
+      try {
+        const answer = await studioPlugin.call("action", name, {}, timeoutMs ? { timeoutMs } : undefined);
+        if (!closed && answer?.gpu) show(answer);
+      } catch (error) {
+        if (!closed && error.code !== "cancelled") $("error").textContent = String(error.message || error);
+      } finally {
+        busy = false;
+        for (const id of BUTTONS) $(id).disabled = false;
+        void refresh();
+      }
+    }
+
+    $("install").onclick = () => run("install");
+    $("cancel").onclick = () => run("cancel-install", CANCEL_TIMEOUT_MS);
+    $("remove").onclick = () => run("remove", REMOVE_TIMEOUT_MS);
+    $("start").onclick = () => run("start-server");
+    $("stop").onclick = () => run("stop-server");
+    $("recheck").onclick = () => {
+      $("error").textContent = "";
+      void refresh(true);
+    };
     void refresh(true);
-  };
-  void refresh(true);
-  const timer = setInterval(() => void refresh(false), 3000);
-  window.addEventListener("pagehide", () => {
-    closed = true;
-    clearInterval(timer);
-  });
-</script>
+    const timer = setInterval(() => void refresh(false), REFRESH_MS);
+    window.addEventListener("pagehide", () => {
+      closed = true;
+      clearInterval(timer);
+    });
+  </script>
+</main>
+</body>
+</html>

@@ -7,10 +7,10 @@ a commercial game. Each track arrives in the game as an MP3 with a `provenance.j
 ## Before the first track
 
 - `ace-step__status` says whether this computer can run it. When `supported` is false, tell the
-  person its `next` words as they are (no NVIDIA card with 6 GB, or an old driver) and use another
+  person its `next` words as they are (no NVIDIA card with 4 GB, or an old driver) and use another
   way to get music. Don't retry.
 - When it isn't installed, ask the person to press Install on the ACE-Step Music plugin's page
-  (Settings › Plugins). It downloads 2.4 GB, then about 10 GB of model weights on the first start.
+  (Settings › Plugins). It downloads 2.4 GB, then about 11.5 GB of model weights on the first start.
   You can't install it yourself.
 
 ## Making a track
@@ -34,8 +34,13 @@ a commercial game. Each track arrives in the game as an MP3 with a `provenance.j
 - `server-failed`: ACE-Step stopped while starting; its log's end is in the message. Tell the
   person, who can look at the plugin's page.
 - `not-ace-step`: another program uses port 8001. Ask the person to stop it.
+- `bad-audio`: ACE-Step sent something that isn't an MP3, or a file too large; nothing was
+  delivered. Try once more; then tell the person.
 - `generation-failed` or `generation-timeout`: try once more with a shorter track; then tell the
-  person.
+  person. A timed-out track may still finish on the server, but it is not delivered: don't wait
+  for it.
+- `server-error`: ACE-Step's server answered with an error or not at all. Check `ace-step__status`
+  and try once more; then tell the person.
 - `bad-args` or `bad-name`: fix the arguments the message names.
 
 After a track arrives, load it in the game and check that it plays where it should.

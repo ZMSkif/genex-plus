@@ -1,10 +1,10 @@
 {
   "apiVersion": 3,
   "id": "ace-step",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "name": "ACE-Step Music",
   "publisher": "ZMSkif (local)",
-  "description": "Music for the game made on this computer by ACE-Step 1.5 (MIT code and weights; its music may be used commercially). Needs Windows and an NVIDIA graphics card with at least 6 GB of memory. Install it once on this page: a 2.4 GB download, then about 10 GB of model weights. No account or credits.",
+  "description": "Music for the game made on this computer by ACE-Step 1.5 (MIT code and weights; its music may be used commercially). Needs Windows and an NVIDIA graphics card with at least 4 GB of memory. Install it once on this page: a 2.4 GB download, then about 11.5 GB of model weights. No account or credits.",
   "backend": "backend.mjs",
   "capabilities": ["network", "project.write"],
   "network": {
@@ -13,7 +13,7 @@
   "tools": [
     {
       "name": "make-music",
-      "description": "Make one music track with ACE-Step on this computer and deliver it into the game as an MP3 with a provenance.json beside it (prompt, seconds, model, sha256, MIT license). Free and local. Describe the style, mood, instruments and tempo in prompt; leave lyrics out for instrumental music, which most game music is. It starts ACE-Step's local server when it is stopped; a refusal coded server-starting means it is still loading (its first start downloads about 10 GB of weights), so try again in a few minutes. Refused with unsupported when this computer has no NVIDIA GPU with 6 GB, and with not-installed until the person installs ACE-Step on the plugin's page. Returns the game-relative paths.",
+      "description": "Make one music track with ACE-Step on this computer and deliver it into the game as an MP3 with a provenance.json beside it (prompt, seconds, model, seed, sha256, MIT license). Free and local. Describe the style, mood, instruments and tempo in prompt; leave lyrics out for instrumental music, which most game music is. It starts ACE-Step's local server when it is stopped; a refusal coded server-starting means it is still loading (its first start downloads about 11.5 GB of weights), so try again in a few minutes. Refused with unsupported when this computer has no NVIDIA GPU with 4 GB, and with not-installed until the person installs ACE-Step on the plugin's page. Returns the game-relative paths.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -76,7 +76,7 @@
     {
       "name": "install",
       "label": "Install ACE-Step",
-      "confirmation": "Download ACE-Step 1.5 for Windows (2.4 GB) into this plugin's storage, unpack it (about 8.2 GB) and start it once, so it downloads its model weights from Hugging Face (about 10 GB). It needs about 21 GB free on that drive. ACE-Step runs as a program on this computer, outside Genex's sandbox, and listens only on 127.0.0.1:8001.",
+      "confirmation": "Download ACE-Step 1.5 for Windows (2.4 GB) into this plugin's storage, unpack it (about 8.2 GB) and start it once, so it downloads its model weights (about 11.5 GB) from Hugging Face, or from ModelScope if that fails. It needs about 22 GB free on that drive. ACE-Step runs as a program on this computer, outside Genex's sandbox, and listens only on 127.0.0.1:8001.",
       "native": true
     },
     {
@@ -96,7 +96,7 @@
     {
       "name": "remove",
       "label": "Remove ACE-Step",
-      "confirmation": "Stop ACE-Step and delete it, its model weights and any partial download from this plugin's storage (about 18 GB). Music already delivered to games stays.",
+      "confirmation": "Stop ACE-Step and delete it, its model weights and any partial download from this plugin's storage (about 20 GB). Music already delivered to games stays.",
       "native": true
     }
   ]
