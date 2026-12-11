@@ -367,7 +367,8 @@ type Staged = { folder: string; staged: string };
 
 /** Whether a Windows job may name `folder` as one it writes: a folder inside the game, in none of its hidden folders. */
 function writableInGame(game: string, folder: string): boolean {
-  if (!isBelow(game, folder)) return false;
+  // The game's own root counts: a person's Godot game keeps project.godot there.
+  if (!isInside(game, folder)) return false;
   return !path
     .relative(game, folder)
     .split(path.sep)

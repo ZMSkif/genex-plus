@@ -38,6 +38,7 @@ import {
 } from "../../src/plugins/godot/godot-run.ts";
 import { unzipCall } from "../../src/plugins/godot/multiplayer.ts";
 import { InstallPhase, type RuntimeInstallPhase } from "../../src/shared/model-install.ts";
+import { isInside } from "../../src/substrate/paths.ts";
 import type { PluginSandboxRunArgs } from "../../src/shared/plugins.ts";
 import {
   capturing,
@@ -554,6 +555,21 @@ describe("Godot on Windows: jobs in Genex's sandbox", () => {
     const hook = { on: HookEvent.CheckpointAfter, runId: "run-1" };
     assert.deepEqual(await tool(fixture, GodotTool.HeroShots, {}, { hook }), {});
     assert.deepEqual(fixture.requests, []);
+  });
+
+  it("runs a project whose project.godot sits at the game's own root, the way a person's Godot game is laid out", async () => {
+    const options: { installed: boolean; linked?: string } = { installed: true };
+    const fixture = await godotWindowsFixture(options);
+    await writeFile(
+      path.join(fixture.gameDir, "project.godot"),
+      'config_version=5\n[application]\nconfig/name="Valley"\n',
+    );
+    options.linked = path.join(fixture.gameDir, "project.godot");
+    await tool(fixture, GodotTool.Check);
+    assert.ok(fixture.requests.length > 0, "Godot ran");
+    for (const request of fixture.requests)
+      for (const folder of request.writes)
+        assert.ok(isInside(await realpath(fixture.gameDir), folder), `${folder} is the game's own`);
   });
 
   it("offers and links only projects inside the game on Windows", async () => {

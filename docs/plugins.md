@@ -4484,7 +4484,7 @@ only the project (Godot's `.godot/` cache) and the job's own folder, gets a priv
 `user://` and Godot's caches) and a deadline, and a still is drawn in a window off every screen
 (`gpu`). On Windows each job is a host sandbox job instead (`sandbox.run`, `windowsRunner`):
 ProcessSandbox as the sandbox user, reading Godot's folder, writing the project
-(one inside the game: a project linked from elsewhere is refused there, and the panel offers and
+(one inside the game, its own root included: a project linked from elsewhere is refused there, and the panel offers and
 links only projects inside the game); at most two at once, the host's limit, the others waiting
 their turn;
 a folder it writes outside the game (a capture's stills, the class reference) waits in the
