@@ -71,7 +71,7 @@ test("Genex ships as games.genex.desktop, which a Developer ID build signs", () 
   assert.equal(signing.APP_BUNDLE_ID, "games.genex.desktop");
   assert.ok(signing.macSigning({ MACOS_SIGN_IDENTITY: IDENTITY }, signing.APP_BUNDLE_ID).osxSign);
   const { packagerConfig } = forgeConfig;
-  assert.deepEqual([packagerConfig.name, packagerConfig.executableName], ["Genex", "genex"]);
+  assert.deepEqual([packagerConfig.name, packagerConfig.executableName], ["Genex Plus", "genexplus"]);
 });
 
 test("the packaged binary keeps run-as-node and file:// privileges but refuses NODE_OPTIONS, --inspect and a loose app", () => {
