@@ -31,7 +31,7 @@ test("every Genex plugin payload file fits MAX_PATH in a Squirrel install under 
   const resources = path.join(await tmpDir("studio-payload-"), "resources");
   await buildPlugins(process.cwd(), resources);
   const { version } = JSON.parse(await readFile(path.join(process.cwd(), "package.json"), "utf8"));
-  const installedResources = `C:\\Users\\${LONGEST_USER_NAME}\\AppData\\Local\\genex\\app-${version}\\resources\\app.asar.unpacked\\dist\\resources\\`;
+  const installedResources = `C:\\Users\\${LONGEST_USER_NAME}\\AppData\\Local\\genexplus\\app-${version}\\resources\\app.asar.unpacked\\dist\\resources\\`;
   const tooLong = (await relativeFiles(resources))
     .map((file) => installedResources + file.split(path.sep).join("\\"))
     .filter((installed) => installed.length >= MAX_PATH);

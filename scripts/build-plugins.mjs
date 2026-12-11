@@ -200,7 +200,9 @@ async function buildBrowserLink(root, resources, id) {
   const target = path.join(resources, "plugins", id);
   for (const file of ["chrome-link.mjs", "browser-check.mjs"])
     await cp(path.join(root, "src/plugins/hunyuan-web", file), path.join(target, file));
-  await cp(path.join(root, "node_modules/chrome-devtools-mcp"), path.join(target, "chrome-devtools-mcp"), {
+  // A short folder name (`cdm`, which chrome-link.mjs starts it from): the package's own paths reach 219
+  // characters, and a Windows install refuses files of 260 or more (plugin-payload-paths.test.ts).
+  await cp(path.join(root, "node_modules/chrome-devtools-mcp"), path.join(target, "cdm"), {
     recursive: true,
     filter: (source) => !UNLOADED_FILES.test(source),
   });

@@ -9,8 +9,11 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromeUserData } from "./browser-check.mjs";
 
-/** Where the build puts chrome-devtools-mcp beside this script. */
-const SERVER = ["chrome-devtools-mcp", "out", "Default", "gen", "src", "bin", "chrome-devtools-mcp.js"];
+/**
+ * Where the build puts chrome-devtools-mcp beside this script: in `cdm`, a short name, so its deepest
+ * file stays under Windows' 260-character paths in an install under the longest user name.
+ */
+const SERVER = ["cdm", "out", "Default", "gen", "src", "bin", "chrome-devtools-mcp.js"];
 
 process.env.CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS = "1";
 process.env.CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS = "1";
