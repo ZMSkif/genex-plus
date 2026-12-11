@@ -65,7 +65,17 @@ person uses its Free assets button and panel, whose pictures the backend fetches
 data URLs (a panel loads nothing from the network).
 The web-studio plugins share one Browser section on their page (`browser-check.mjs`,
 `browser-panel.html` in `hunyuan-web`): remote debugging on, Chrome's Allow answered, signed in to
-the site (where a background tab lands), each a coloured line.
+the site (where a background tab lands), each a line with its state's dot. These plugins' panels mark
+`<!-- STUDIO_PANEL_LOOK -->` for Genex's look (`panel-look.html`: the engine panels' colours, type and
+blocks, light or dark from the host's theme through `studioLook.apply(context)`), which the build
+pastes in with the Browser section (`withSharedPanelParts`), and speak through the SDK's words from
+their own `locales/`: Russian is translated, the other languages show English until they are.
+Upstream's Godot plugin has this build's additions too: `cut-background` makes a picture's flat
+background clear (`scripts/genex_cutout.gd` in a headless Godot: the edge's commonest colour, cleared
+from the edge inward, or everywhere, the rim faded and untinted, written as a new PNG in the project),
+`run-scene`'s `watch` reads node properties each whole second of play and at its end
+(`GENEX_WATCH` lines of `genex_play.gd`), and the key timeline of `run-scene` and `screenshot`
+presses a gamepad's buttons, d-pad, sticks and triggers as device 0.
 All of them, and upstream's Godot plugin, start on from the first launch. A seed replaces a profile's copy only
 when its version is higher, so every change to a plugin here raises its version, and after merging
 upstream ours stays above upstream's. `npm run fork:updates` fetches upstream (read only) and lists

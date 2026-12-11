@@ -43,6 +43,8 @@ export const GodotJob = {
   Test: "test",
   /** Windows: a file Genex staged put into Godot's own data folder (an export template). */
   Data: "data",
+  /** A picture's flat background made clear (`cutout.ts`). */
+  Cutout: "cutout",
 } as const;
 export type GodotJob = (typeof GodotJob)[keyof typeof GodotJob];
 
@@ -232,6 +234,8 @@ export type PlayRequest = {
   size?: string;
   /** Asks the play script to name UI past the screen's edge or overlapping at the stills' moment. */
   ui?: boolean;
+  /** Node properties to read each whole second and at the end, as `watchArg` writes them. */
+  watch?: string;
 };
 
 /** The play script's arguments for a request, each one `key=value`. */
@@ -245,6 +249,7 @@ function playArgs(request: PlayRequest): string[] {
     `most=${request.most}`,
     ...(request.hero ? ["hero=1"] : []),
     ...(request.ui ? ["ui=1"] : []),
+    ...(request.watch ? [`watch=${request.watch}`] : []),
   ];
 }
 

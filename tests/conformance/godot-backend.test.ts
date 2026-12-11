@@ -240,6 +240,50 @@ describe("the agent's Godot tools", () => {
     assert.equal(played.gpu, false);
   });
 
+  it("run-scene watches node properties as the scene plays, each whole second and at the end", async () => {
+    const said = [
+      "GENEX_WATCH 60 Player@velocity Vector2(120, 0)",
+      'GENEX_WATCH 60 HUD/Score@text "3"',
+      "GENEX_WATCH 90 Player@velocity Vector2(0, 0)",
+      "GENEX_WATCH 90 Ghost@x (no such node)",
+      "GENEX_PLAYED 90",
+    ].join("\n");
+    const fixture = await withProject({ answers: { [GodotJob.Play]: said } });
+    const answer = await tool(fixture, GodotTool.RunScene, {
+      seconds: 2,
+      watch: "Player:velocity; HUD/Score:text; Ghost:x",
+    });
+    const played = fixture.jobs.find((j) => j.call.job === GodotJob.Play)?.call;
+    assert.ok(played, "a watched run plays through Genex's play script");
+    assert.equal(playArg(played, "watch"), "Player@velocity;HUD/Score@text;Ghost@x");
+    assert.deepEqual(answer.watched, [
+      "1.0s Player:velocity = Vector2(120, 0)",
+      '1.0s HUD/Score:text = "3"',
+      "1.5s Player:velocity = Vector2(0, 0)",
+      "1.5s Ghost:x = (no such node)",
+    ]);
+    assert.ok(
+      !(answer.output as string[]).some((line) => line.startsWith("GENEX_")),
+      "Genex's own lines stay out of output",
+    );
+  });
+
+  it("run-scene refuses watches it can't read before Godot runs", async () => {
+    const fixture = await withProject();
+    const refused = [
+      "Player",
+      ":velocity",
+      "Player:",
+      "Player:velocity;rm -rf /",
+      "Player:1velocity",
+      "Player:velocity@x",
+      "Pl\u0000ayer:x",
+      Array.from({ length: 9 }, (_, i) => `N${i}:x`).join("; "),
+    ];
+    for (const watch of refused) await assert.rejects(tool(fixture, GodotTool.RunScene, { watch }), /watch/, watch);
+    assert.deepEqual(fixture.jobs, []);
+  });
+
   it("refuses keys and moments it can't play before Godot runs", async () => {
     const fixture = await withProject();
     await assert.rejects(tool(fixture, GodotTool.Screenshot, { keys: "jump" }), /isn't a key/);

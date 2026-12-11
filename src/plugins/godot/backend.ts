@@ -21,6 +21,7 @@ import { type HookAnswer, HookEvent, HOOK_RECORDING_MAX } from "../../shared/plu
 import { OBSERVE_CALL_MS } from "../../shared/observers.ts";
 import type { Activate, PluginActivation, PluginContext, PluginReview } from "../../plugin-sdk/index.d.ts";
 import { answerQuery, createReference } from "./class-reference.ts";
+import { cutoutAnswer, cutoutCall, cutoutRequest } from "./cutout.ts";
 import {
   addWebPreset,
   copyBridge,
@@ -122,7 +123,19 @@ import {
   usesMultiplayer,
 } from "./multiplayer.ts";
 import { matchmakingArg, slugArg, writeMatchmaking } from "../../substrate/genex-game-settings.ts";
-import { frameAt, type KeyPress, keysEnd, MAX_PLAY_SECONDS, PLAY_FPS, readKeys, recordingShots } from "./play-input.ts";
+import {
+  frameAt,
+  type KeyPress,
+  keysEnd,
+  MAX_PLAY_SECONDS,
+  PLAY_FPS,
+  readKeys,
+  readWatch,
+  recordingShots,
+  type Watch,
+  watchArg,
+  watchedLines,
+} from "./play-input.ts";
 import { MAX_STILLS, stillsAnswer, stillsForAgent, takeStills } from "./stills.ts";
 
 /** The host services this backend calls, by their public SDK names. */
@@ -181,6 +194,7 @@ export const GodotTool = {
   ExportTemplates: "export-templates",
   AppExport: "app-export",
   Test: "test",
+  CutBackground: "cut-background",
 } as const;
 type GodotTool = (typeof GodotTool)[keyof typeof GodotTool];
 const TOOL_NAMES: ReadonlySet<string> = new Set(Object.values(GodotTool));
@@ -236,6 +250,8 @@ const MESSAGE = {
   NoTestReport:
     "The tests wrote no report: the run stopped before its end. Its output is below; call check for parse errors.",
   TestsTimedOut: "The tests ran past their time and wrote no report.",
+  CutDone: (file: string, width: number, height: number) =>
+    `Cut the background: ${file}, ${width}x${height}, its background clear. Use it as the sprite's texture and look at it on the game's own background with screenshot.`,
   TestsRan: (tests: number, passed: number, failed: number, skipped: number) =>
     tests === 0
       ? "The report holds no tests: put test scripts (test_*.gd) in the test folder."
@@ -592,6 +608,19 @@ async function runTests(deps: GodotBackendDeps, args: Record<string, unknown>, c
   };
 }
 
+/**
+ * The agent's `cut-background`: a picture's flat background made clear in a headless Godot, the cut
+ * written as a PNG in the project (beside the picture unless the call names where).
+ */
+async function cutBackground(deps: GodotBackendDeps, args: Record<string, unknown>, context: PluginContext) {
+  const project = await requireProject(context);
+  const request = await cutoutRequest(project, args);
+  const install = await requireGodot(deps, context);
+  const ran = await deps.run(install.binary, cutoutCall(project, deps.scripts, request), jobOf(context, project));
+  const cut = cutoutAnswer(ran.output, ran.timedOut);
+  return { file: request.to, ...cut, summary: MESSAGE.CutDone(request.to, cut.width, cut.height) };
+}
+
 /** One line on how a check went: cut off, stopped short, or how much it loaded. */
 function checkSummary(result: { checked: number | null; timedOut: boolean }): string {
   if (result.timedOut) return MESSAGE.TimedOut;
@@ -899,28 +928,42 @@ async function runScene(deps: GodotBackendDeps, args: Record<string, unknown>, c
   const project = await requireProject(context);
   const seconds = runSeconds(args);
   const keys = readKeys(textArg(args, "keys"));
+  const watch = readWatch(textArg(args, "watch"));
   const scene = await projectScene(project, textArg(args, "scene"));
   const install = await requireGodot(deps, context);
   const job = jobOf(context, project);
   await deps.run(install.binary, importCall(project), job);
-  const call = keys.length ? keysPlay(project, deps.scripts, scene, seconds, keys) : runCall(project, scene, seconds);
+  const plays = keys.length > 0 || watch.length > 0;
+  const call = plays
+    ? keysPlay(project, deps.scripts, { scene, seconds, keys, watch })
+    : runCall(project, scene, seconds);
   const ran = await deps.run(install.binary, call, job);
   const errors = readProblems(ran.output).filter(isError);
   return {
     scene: scene || "main scene",
     seconds,
     ...(keys.length ? { keys: textArg(args, "keys") } : {}),
+    ...(watch.length ? { watched: watchedLines(ran.output) } : {}),
     errors: problemLines(errors.slice(0, MAX_PROBLEMS)),
-    output: ownOutput(ran.output),
+    output: ownOutput(ran.output).filter((line) => !line.startsWith(GENEX_LINE)),
     ...(ran.timedOut ? { summary: MESSAGE.TimedOut } : {}),
   };
 }
 
-/** A headless play with keys: as long as the run asks, or until the last key lets go. */
-function keysPlay(project: string, scripts: string, scene: string, seconds: number, keys: KeyPress[]) {
-  const frames = Math.max(seconds * PLAY_FPS, keysEnd(keys));
-  return playCall(project, scripts, { scene, frames, keys, shots: [], out: null, most: 1, hero: false });
+/** A headless play through Genex's play script, with keys or watches: as long as the run asks, or until the last key lets go. */
+function keysPlay(
+  project: string,
+  scripts: string,
+  asked: { scene: string; seconds: number; keys: KeyPress[]; watch: Watch[] },
+) {
+  const frames = Math.max(asked.seconds * PLAY_FPS, keysEnd(asked.keys));
+  const watch = asked.watch.length ? { watch: watchArg(asked.watch) } : {};
+  const request = { scene: asked.scene, frames, keys: asked.keys, shots: [], out: null, most: 1, hero: false };
+  return playCall(project, scripts, { ...request, ...watch });
 }
+
+/** The lines Genex's play script prints for Genex, never the game's own output. */
+const GENEX_LINE = "GENEX_";
 
 /** The most stills an agent asks for: a whole number from 1 to {@link MAX_STILLS}, else all of them. */
 const stillCount = (args: Record<string, unknown>) => {
@@ -1484,6 +1527,7 @@ export function createGodotBackend(deps: GodotBackendDeps): PluginActivation {
     [GodotTool.Check]: (_args, context) => check(deps, context),
     [GodotTool.RunScene]: (args, context) => runScene(deps, args, context),
     [GodotTool.Test]: (args, context) => runTests(deps, args, context),
+    [GodotTool.CutBackground]: (args, context) => cutBackground(deps, args, context),
     [GodotTool.Screenshot]: (args, context) => screenshot(deps, args, context),
     [GodotTool.ClassReference]: classReference(deps),
     [GodotTool.EngineStatus]: (_args, context) => engineStatus(deps, context),

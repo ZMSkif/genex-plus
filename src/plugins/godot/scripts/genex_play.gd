@@ -3,7 +3,9 @@
 # first one (a recording's frames). Run as
 #   godot [--headless] --path <project> --fixed-fps 60 -s genex_play.gd -- key=value ...
 # with scene=<res:// path or empty for the main scene>, frames=<frames to play>,
-# keys=<key@start:length;...> (frames), shots=<frame:all|first;...>, out=<file prefix>, most=<cameras>.
+# keys=<key@start:length;...> (frames), shots=<frame:all|first;...>, out=<file prefix>, most=<cameras>,
+# watch=<node path>@<property>,<property>;... (printed as GENEX_WATCH <frame> <node>@<property> <value>
+# each whole second and at the end).
 # A game may move its hero shot with project settings genex/shot_seconds and genex/shot_keys
 # (`hero=1` asks for them). It writes only the PNGs named by the prefix, and prints one
 # `GENEX_SHOT <camera> <frame> <file>` line per still and `GENEX_PLAYED <frames>` at the end.
@@ -16,6 +18,9 @@ const SHOT_GROUP := "genex_shot"
 const FPS := 60
 const SHOT_LINE := "GENEX_SHOT %s %d %s"
 const PLAYED_LINE := "GENEX_PLAYED %d"
+const WATCH_LINE := "GENEX_WATCH %d %s@%s %s"
+## The most of one watched value a line carries.
+const WATCH_VALUE_CHARS := 200
 const NO_SCENE := "GENEX_NO_SCENE %s"
 const SHOT_SECONDS_SETTING := "genex/shot_seconds"
 const SHOT_KEYS_SETTING := "genex/shot_keys"
@@ -29,8 +34,25 @@ const KEYS := {
 	"enter": KEY_ENTER, "escape": KEY_ESCAPE, "tab": KEY_TAB, "shift": KEY_SHIFT, "ctrl": KEY_CTRL,
 	"alt": KEY_ALT, "backspace": KEY_BACKSPACE,
 }
+# A gamepad's buttons and sticks, pressed as device 0: a button as a press, a stick or trigger held
+# all the way while it is down.
+const PAD_BUTTONS := {
+	"pad_a": JOY_BUTTON_A, "pad_b": JOY_BUTTON_B, "pad_x": JOY_BUTTON_X, "pad_y": JOY_BUTTON_Y,
+	"pad_start": JOY_BUTTON_START, "pad_back": JOY_BUTTON_BACK, "pad_lb": JOY_BUTTON_LEFT_SHOULDER,
+	"pad_rb": JOY_BUTTON_RIGHT_SHOULDER, "pad_up": JOY_BUTTON_DPAD_UP, "pad_down": JOY_BUTTON_DPAD_DOWN,
+	"pad_left": JOY_BUTTON_DPAD_LEFT, "pad_right": JOY_BUTTON_DPAD_RIGHT,
+}
+const PAD_AXES := {
+	"stick_left": [JOY_AXIS_LEFT_X, -1.0], "stick_right": [JOY_AXIS_LEFT_X, 1.0],
+	"stick_up": [JOY_AXIS_LEFT_Y, -1.0], "stick_down": [JOY_AXIS_LEFT_Y, 1.0],
+	"rstick_left": [JOY_AXIS_RIGHT_X, -1.0], "rstick_right": [JOY_AXIS_RIGHT_X, 1.0],
+	"rstick_up": [JOY_AXIS_RIGHT_Y, -1.0], "rstick_down": [JOY_AXIS_RIGHT_Y, 1.0],
+	"pad_lt": [JOY_AXIS_TRIGGER_LEFT, 1.0], "pad_rt": [JOY_AXIS_TRIGGER_RIGHT, 1.0],
+}
 
 var args := {}
+## Node properties read as the scene plays (`watch=<node>@<prop>,<prop>;...`): each whole second and at the end.
+var watches: Array[Dictionary] = []
 var presses: Array[Dictionary] = []
 var shots: Array[Dictionary] = []
 
@@ -59,6 +81,7 @@ func _read_args() -> void:
 			args[arg.substr(0, at)] = arg.substr(at + 1)
 	presses = _parse_keys(String(args.get("keys", "")), 0)
 	shots = _parse_shots(String(args.get("shots", "")))
+	watches = _parse_watches(String(args.get("watch", "")))
 	if args.get("hero", "") == "1":
 		_apply_hero_settings()
 
@@ -87,6 +110,8 @@ func _play(frames: int) -> void:
 				await _shoot(shot.mode == "all", frame)
 				if shot.mode == "all" and args.get("ui", "") == "1":
 					_report_ui()
+		if (frame + 1) % FPS == 0 or frame == maxi(frames, 1) - 1:
+			_report_watches(frame + 1)
 	print(PLAYED_LINE % frames)
 
 
@@ -98,12 +123,33 @@ func _press_keys(frame: int) -> void:
 			_send_key(press.key, false)
 
 
-func _send_key(keycode: Key, pressed: bool) -> void:
+func _send_key(key: Variant, pressed: bool) -> void:
+	if key is String:
+		_send_pad(key, pressed)
+		return
+	var keycode: Key = key
 	var event := InputEventKey.new()
 	event.keycode = keycode
 	event.physical_keycode = keycode
 	event.pressed = pressed
 	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _send_pad(name: String, pressed: bool) -> void:
+	if PAD_BUTTONS.has(name):
+		var button := InputEventJoypadButton.new()
+		button.device = 0
+		button.button_index = PAD_BUTTONS[name]
+		button.pressed = pressed
+		button.pressure = 1.0 if pressed else 0.0
+		Input.parse_input_event(button)
+	else:
+		var motion := InputEventJoypadMotion.new()
+		motion.device = 0
+		motion.axis = PAD_AXES[name][0]
+		motion.axis_value = PAD_AXES[name][1] if pressed else 0.0
+		Input.parse_input_event(motion)
 	Input.flush_buffered_events()
 
 
@@ -194,7 +240,7 @@ func _parse_keys(text: String, _offset: int) -> Array[Dictionary]:
 		if at < 0 or colon < at:
 			continue
 		var name := part.substr(0, at)
-		if KEYS.has(name) or name.length() == 1:
+		if _is_key(name):
 			found.append({"key": _keycode(name), "start": int(part.substr(at + 1, colon - at - 1)), "length": maxi(1, int(part.substr(colon + 1)))})
 	return found
 
@@ -209,16 +255,45 @@ func _parse_named_keys(text: String) -> Array[Dictionary]:
 			continue
 		var name := words[0].to_lower()
 		var seconds := float(words[1]) if words.size() > 1 else 0.1
-		if name != "wait" and (KEYS.has(name) or name.length() == 1):
+		if name != "wait" and _is_key(name):
 			found.append({"key": _keycode(name), "start": int(at * FPS), "length": maxi(1, int(seconds * FPS))})
 		at += seconds
 	return found
 
 
-func _keycode(name: String) -> Key:
+func _is_key(name: String) -> bool:
+	return KEYS.has(name) or PAD_BUTTONS.has(name) or PAD_AXES.has(name) or name.length() == 1
+
+
+## A keyboard key's code, or a gamepad input's name as it is (`_send_pad` presses it).
+func _keycode(name: String) -> Variant:
+	if PAD_BUTTONS.has(name) or PAD_AXES.has(name):
+		return name
 	if KEYS.has(name):
 		return KEYS[name]
 	return OS.find_keycode_from_string(name.to_upper())
+
+
+# watch=<node path>@<property>,<property>;... as Genex sends them, already checked.
+func _parse_watches(text: String) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for part in text.split(";", false):
+		var at := part.find("@")
+		if at <= 0:
+			continue
+		for property in part.substr(at + 1).split(",", false):
+			found.append({"node": part.substr(0, at), "property": property})
+	return found
+
+
+## Each watched property's value now, one `GENEX_WATCH <frame> <node>@<property> <value>` line each.
+func _report_watches(frame: int) -> void:
+	for watch in watches:
+		var node := current_scene.get_node_or_null(NodePath(watch.node)) if current_scene else null
+		var said := "(no such node)"
+		if node != null:
+			said = var_to_str(node.get_indexed(NodePath(watch.property))).replace("\n", " ").left(WATCH_VALUE_CHARS)
+		print(WATCH_LINE % [frame, watch.node, watch.property, said])
 
 
 func _parse_shots(text: String) -> Array[Dictionary]:

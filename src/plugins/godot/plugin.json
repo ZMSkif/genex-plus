@@ -1,7 +1,7 @@
 {
   "apiVersion": 3,
   "id": "godot",
-  "version": "0.12.6",
+  "version": "0.13.0",
   "icon": "icon.svg",
   "name": "Godot",
   "publisher": "Genex",
@@ -69,7 +69,7 @@
     {
       "name": "run-scene",
       "timeoutMs": 540000,
-      "description": "Play a scene of this game's Godot project headless for a few seconds of game time at a fixed 60 frames a second, pressing keys when you give them, and answer what it printed (print()) and the errors it raised, by file and line. Use it to see that game logic and controls run; it shows nothing.",
+      "description": "Play a scene of this game's Godot project headless for a few seconds of game time at a fixed 60 frames a second, pressing keys when you give them, and answer what it printed (print()) and the errors it raised, by file and line. With watch it also reads node properties as the game plays, each whole second and at the end (a player's velocity, a score's text, an enemy's health). Use it to see that game logic and controls run; it shows nothing.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -83,7 +83,11 @@
           },
           "keys": {
             "type": "string",
-            "description": "Keys to press, in order: a key and its seconds held (\"right 1.5\"), a key alone for a tap (\"space\"), or \"wait 1\"; comma-separated, at most 60 seconds. Keys: left, right, up, down, space, enter, escape, tab, shift, ctrl, alt, backspace, or one letter or digit."
+            "description": "Keys to press, in order: a key and its seconds held (\"right 1.5\"), a key alone for a tap (\"space\"), or \"wait 1\"; comma-separated, at most 60 seconds. Keys: left, right, up, down, space, enter, escape, tab, shift, ctrl, alt, backspace, or one letter or digit; a gamepad: pad_a, pad_b, pad_x, pad_y, pad_start, pad_back, pad_lb, pad_rb, pad_lt, pad_rt, pad_up, pad_down, pad_left, pad_right, stick_left, stick_right, stick_up, stick_down, rstick_left, rstick_right, rstick_up, rstick_down."
+          },
+          "watch": {
+            "type": "string",
+            "description": "Node properties to read as the scene plays: a node's path in the scene, a colon and its properties, nodes separated by ;, at most 8 properties, as \"Player:velocity,position; HUD/Score:text; Player:position:x\". Answered as watched, one line per value and second."
           }
         }
       },
@@ -125,7 +129,7 @@
           },
           "keys": {
             "type": "string",
-            "description": "Keys to press, in order: a key and its seconds held (\"right 1.5\"), a key alone for a tap (\"space\"), or \"wait 1\"; comma-separated, at most 60 seconds. Keys: left, right, up, down, space, enter, escape, tab, shift, ctrl, alt, backspace, or one letter or digit."
+            "description": "Keys to press, in order: a key and its seconds held (\"right 1.5\"), a key alone for a tap (\"space\"), or \"wait 1\"; comma-separated, at most 60 seconds. Keys: left, right, up, down, space, enter, escape, tab, shift, ctrl, alt, backspace, or one letter or digit; a gamepad: pad_a, pad_b, pad_x, pad_y, pad_start, pad_back, pad_lb, pad_rb, pad_lt, pad_rt, pad_up, pad_down, pad_left, pad_right, stick_left, stick_right, stick_up, stick_down, rstick_left, rstick_right, rstick_up, rstick_down."
           },
           "frames": {
             "type": "number",
@@ -136,6 +140,38 @@
             "description": "The window's width and height in pixels, as 1280x720 (when left out), 2560x1080 (ultrawide), 720x1280 or 1080x2400 (phones held upright): each 160 to 3840. Look at each size the game should fit."
           }
         }
+      },
+      "facts": ["godot-project"]
+    },
+    {
+      "name": "cut-background",
+      "timeoutMs": 180000,
+      "description": "Make a picture's flat background transparent, for a sprite or icon an image model drew on white or on any one colour: Godot reads the PNG, JPEG or WebP in this project and writes a PNG whose background is clear and whose edge keeps no pale fringe. The background is the colour most of the picture's edge has; from the edge inward every pixel near it goes (with everywhere, holes inside the subject too). Writes only the new PNG (by default <name>-cut.png beside the picture); never replaces the picture. A photo or a busy background has no one colour: it refuses those.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "image": {
+            "type": "string",
+            "description": "The picture, as res://art/hero.png or art/hero.png: a PNG, JPEG or WebP in the Godot project."
+          },
+          "out": {
+            "type": "string",
+            "description": "Where the cut goes, a .png in the project, as res://art/hero_clear.png. Leave it out for <name>-cut.png beside the picture."
+          },
+          "tolerance": {
+            "type": "number",
+            "description": "How near the background a pixel must be to go, 1 to 60 percent; 10 when left out. Raise it for a noisy or shaded background, lower it when the subject loses its pale parts."
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Crop the cut to what is left of the subject."
+          },
+          "everywhere": {
+            "type": "boolean",
+            "description": "Also clear background-coloured holes inside the subject (between an arm and the body), not only the background reached from the edge."
+          }
+        },
+        "required": ["image"]
       },
       "facts": ["godot-project"]
     },
@@ -294,7 +330,7 @@
     {
       "name": "godot",
       "facts": ["godot-project"],
-      "tools": ["check", "run-scene", "screenshot", "class-reference", "web-export", "app-export"],
+      "tools": ["check", "run-scene", "screenshot", "class-reference", "cut-background", "web-export", "app-export"],
       "summary": "How to build this Godot 4 game: scenes and typed GDScript in its project, godot__check after each change, run-scene and screenshot to see it play, class-reference for the API, the genex_shot camera, filling any window size, web-export and app-export.",
       "file": "skills/godot.md"
     }

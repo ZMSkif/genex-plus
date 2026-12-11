@@ -29,6 +29,17 @@ describe("a Godot play's keys", () => {
     assert.deepEqual(readKeys("  "), []);
   });
 
+  it("presses a gamepad's buttons, stick and triggers on the same timeline as keys", () => {
+    const presses = readKeys("pad_a, stick_right 1, pad_rt 0.5, rstick_up, pad_start");
+    assert.deepEqual(
+      presses.map((p) => p.key),
+      ["pad_a", "stick_right", "pad_rt", "rstick_up", "pad_start"],
+    );
+    assert.equal(keysArg(presses.slice(0, 2)), "pad_a@0:6;stick_right@6:60");
+    for (const refused of ["pad_z", "stick_sideways", "pad_", "joy_a"])
+      assert.throws(() => readKeys(refused), PlayInputError, refused);
+  });
+
   it("refuses keys, numbers and lengths it can't press, before Godot runs", () => {
     const refused = [
       "jump 1",
