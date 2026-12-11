@@ -172,7 +172,13 @@ export function sevenZip(
   if (process.platform !== "win32") return "7z";
   const installed = path.win32.join(env.ProgramFiles ?? "C:\Program Files", "7-Zip", "7z.exe");
   if (exists(installed)) return installed;
-  const bundled = path.join(root, "node_modules", "electron-winstaller", "vendor", process.arch === "arm64" ? "7z-arm64.exe" : "7z-x64.exe");
+  const bundled = path.join(
+    root,
+    "node_modules",
+    "electron-winstaller",
+    "vendor",
+    process.arch === "arm64" ? "7z-arm64.exe" : "7z-x64.exe",
+  );
   return exists(bundled) ? bundled : "7z";
 }
 

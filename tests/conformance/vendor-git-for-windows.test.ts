@@ -240,7 +240,9 @@ describe("vendoring Git for Windows into a Windows build", () => {
     );
   });
 
-  it("falls back to the 7-Zip that electron-winstaller ships when none is installed", { skip: process.platform !== "win32" }, () => {
+  it("falls back to the 7-Zip that electron-winstaller ships when none is installed", {
+    skip: process.platform !== "win32",
+  }, () => {
     const found = sevenZip({}, (file) => file.includes("electron-winstaller"), "C:\repo");
     assert.match(found, /electron-winstaller[\\/]vendor[\\/]7z-(x64|arm64)\.exe$/);
   });

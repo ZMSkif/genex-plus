@@ -130,7 +130,10 @@ const MESSAGE = {
   connectorConversation: "Connector calls require a game conversation for consent",
   connectorConfirmation: (name: string) => t("Let the agent use {name}?", { name }),
   localConnectorConfirmation: (plugin: string, tool: string) =>
-    t("{plugin} was loaded from a folder on this computer and runs with your access. Let it run {tool}?", { plugin, tool }),
+    t("{plugin} was loaded from a folder on this computer and runs with your access. Let it run {tool}?", {
+      plugin,
+      tool,
+    }),
   unlockFirst: () => t("Unlock this plugin's account first."),
   setSettingFirst: (key: string) => t('Set "{setting}" in this plugin\'s settings first.', { setting: key }),
   bundledOnly: "Only the bundled plugin may start a program Studio ships",

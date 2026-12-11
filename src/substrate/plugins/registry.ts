@@ -288,7 +288,10 @@ const MESSAGE = {
   LocalAccess: (plugin: string, question: string) =>
     t("{plugin} was loaded from a folder on this computer and runs with your access. {question}", { plugin, question }),
   LocalTool: (plugin: string, tool: string) =>
-    t("{plugin} was loaded from a folder on this computer and runs with your access. Let it run {tool}?", { plugin, tool }),
+    t("{plugin} was loaded from a folder on this computer and runs with your access. Let it run {tool}?", {
+      plugin,
+      tool,
+    }),
   RestartPaused: (ms: number) =>
     t(
       "This plugin stopped several times in a row, so it starts again in {seconds, plural, one {# second} other {# seconds}}. Try again then.",
