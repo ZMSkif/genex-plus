@@ -365,7 +365,7 @@
         "web-export",
         "app-export"
       ],
-      "summary": "How to build this Godot 4 game: scenes and typed GDScript in its project, godot__check after each change, run-scene and screenshot to see it play, class-reference for the API, cut-background for sprites, tiles for TileMapLayer and GridMap levels, the genex_shot camera, filling any window size, web-export and app-export.",
+      "summary": "How to build this Godot 4 game: scenes and typed GDScript, godot__check after each change, run-scene and screenshot to see it play, class-reference for the API, cut-background for sprites, tiles for levels, the genex_shot camera, any window size, web-export and app-export.",
       "file": "skills/godot.md"
     }
   ],

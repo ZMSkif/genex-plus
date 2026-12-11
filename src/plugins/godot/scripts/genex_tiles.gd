@@ -47,9 +47,13 @@ func _initialize() -> void:
 		root.free()
 		return
 	if not ops.is_empty():
+		var uid := _scene_uid(scene_path)
 		var saving := PackedScene.new()
 		var packed_error := saving.pack(root)
 		var error := ResourceSaver.save(saving, scene_path) if packed_error == OK else packed_error
+		if error == OK and uid != ResourceUID.INVALID_ID:
+			# A new PackedScene has no uid of its own; the scene keeps the one other files name it by.
+			error = ResourceSaver.set_uid(scene_path, uid)
 		if error != OK:
 			_fail("not saved: %s" % error_string(error))
 			root.free()
@@ -65,11 +69,34 @@ func _refused_node(node: Node, wanted: String, scene_path: String, kind: String)
 		return "%s is a TileMap, which Godot 4.3 replaced: select it in the editor and use Extract TileMap layers, then name a TileMapLayer" % wanted
 	if node == null or not (node is TileMapLayer or node is GridMap):
 		return "%s is not a TileMapLayer or GridMap in %s" % [wanted, scene_path]
+	if node != node.owner and node.owner != _root_of(node) and node.get_parent() != null:
+		return "%s belongs to the scene %s instanced in this one: paint it there" % [wanted, node.owner.scene_file_path]
 	if kind == FLAT and node is GridMap:
 		return "%s is a GridMap: its cells are [x, y, z] with item, not [x, y] with source and atlas" % wanted
 	if kind == GRID and node is TileMapLayer:
 		return "%s is a TileMapLayer: its cells are [x, y] with source and atlas, not [x, y, z] with item" % wanted
 	return ""
+
+
+## The uid in the scene file's header, as other scenes and scripts refer to it; INVALID_ID when it has none.
+func _scene_uid(scene_path: String) -> int:
+	var file := FileAccess.open(scene_path, FileAccess.READ)
+	if file == null:
+		return ResourceUID.INVALID_ID
+	var header := file.get_line()
+	var at := header.find('uid="')
+	if at < 0:
+		return ResourceUID.INVALID_ID
+	var text := header.substr(at + 5, header.find('"', at + 5) - at - 5)
+	return ResourceUID.text_to_id(text)
+
+
+## The scene's root: the topmost node above `node`.
+func _root_of(node: Node) -> Node:
+	var top := node
+	while top.get_parent() != null:
+		top = top.get_parent()
+	return top
 
 
 func _arguments() -> Dictionary:

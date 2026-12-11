@@ -92,15 +92,15 @@ describe("tiles", () => {
     assert.deepEqual(await leftOps(level), []);
   });
 
-  it("takes a GridMap's cubes and its paint as JSON text", async () => {
+  it("takes a GridMap's cubes, boxes and items", async () => {
     const level = await withLevel();
-    const paint = JSON.stringify({
+    const paint = {
       set: [
         { box: [0, 0, 0, 2, 0, 1], item: 3 },
         { cells: [[0, 1, 0]], item: 0 },
       ],
-    });
-    await tiles(level, { scene: "levels/level.tscn", node: "Grid", paint: JSON.parse(paint) });
+    };
+    await tiles(level, { scene: "levels/level.tscn", node: "Grid", paint });
     const call = level.jobs[0]?.call;
     assert.ok(call);
     assert.equal(playArg(call, "kind"), "3d");
