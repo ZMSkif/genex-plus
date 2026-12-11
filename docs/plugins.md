@@ -1887,6 +1887,10 @@ harness, a delegated builder, the lead's own session and the `plugins.invoke` RP
   `lock-refused`, `credit-cap`, `cut-off`, `out-of-time`, `not-run-in-time`, `restart-paused`,
   `not-sent`), else `other`. Usage analytics sends both on `plugin_tool_finished`, the code only
   for a catalog plugin (`pluginCallFailure` in `core/plugin-tools.ts`).
+  An `invalid-arguments` refusal also lists what the tool takes (each parameter's type, whether
+  it is required, and its description cut to 160 characters; `parametersHint` in
+  `substrate/plugins/manifest.ts`). An engine that defers tools can call one before loading its
+  schema, and the refusal tells it how to call the tool again.
 
 Neither payload can carry image bytes, data URLs or credential-shaped keys: the digests drop them
 before the event is written. The chat folds the pair by `callId` into one row of its work group,

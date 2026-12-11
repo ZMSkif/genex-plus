@@ -87,6 +87,18 @@ test("tools reject undeclared fields, invalid types and unsupported operations",
     await f.close();
   }
 });
+test("a refused call names the tool's parameters, so an agent that called it unloaded can correct it", async () => {
+  const f = await fixture();
+  try {
+    for (const args of [{}, { name: 3 }, { name: "Ada", extra: true }])
+      await assert.rejects(f.registry.tool("example__greet", args, f.binding), (error: Error) => {
+        assert.match(error.message, /example__greet takes: name \(string, required\)/);
+        return true;
+      });
+  } finally {
+    await f.close();
+  }
+});
 test("local package validation rejects links, incompatibility and duplicate declarations", async () => {
   const f = await fixture();
   try {

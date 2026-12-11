@@ -76,6 +76,7 @@ import {
   inspectPackage,
   readPluginIcon,
   readSkillFile,
+  parametersHint,
   validateArguments,
   validateManifest,
 } from "./manifest.ts";
@@ -2245,7 +2246,8 @@ export class PluginRegistry {
     try {
       validateArguments(declaration, args);
     } catch (error) {
-      throw new PluginCallRefused(PluginCallFailure.InvalidArguments, errorMessage(error));
+      const hint = parametersHint(declaration, `${id}__${tool}`);
+      throw new PluginCallRefused(PluginCallFailure.InvalidArguments, `${errorMessage(error)}. ${hint}`);
     }
     const host = declaration.host;
     if (host) this.#assertHostTool(p);

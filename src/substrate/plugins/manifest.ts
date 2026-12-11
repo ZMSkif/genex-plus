@@ -1142,6 +1142,25 @@ function parsedArgument(spec: ParameterSpec | undefined, key: string, value: unk
   }
 }
 
+/** How much of a parameter's description a refused call repeats, and of all of them together. */
+const HINT_DESCRIPTION_CHARS = 160;
+const HINT_CHARS = 1200;
+
+/**
+ * A tool's parameters in one line, for a refused call: an engine that defers tools may call one
+ * before it has loaded the schema, and the refusal then says what the tool takes.
+ */
+export function parametersHint(tool: PluginTool, fullName: string): string {
+  const required = new Set(tool.parameters.required ?? []);
+  const each = Object.entries(tool.parameters.properties).map(([key, spec]) => {
+    const kind = required.has(key) ? `${spec.type}, required` : spec.type;
+    const about = spec.description ? `: ${spec.description.slice(0, HINT_DESCRIPTION_CHARS)}` : "";
+    return `${key} (${kind})${about}`;
+  });
+  const listed = each.length ? each.join("; ") : "no arguments";
+  return `${fullName} takes: ${listed}`.slice(0, HINT_CHARS);
+}
+
 export function validateArguments(tool: PluginTool, args: Record<string, unknown>) {
   if (!args || typeof args !== "object" || Array.isArray(args)) throw new Error(MESSAGE.InputNotObject);
   for (const k of tool.parameters.required ?? []) if (!Object.hasOwn(args, k)) throw new Error(MESSAGE.MissingInput(k));
