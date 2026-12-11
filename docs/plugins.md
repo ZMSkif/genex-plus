@@ -2115,7 +2115,12 @@ Available services are capability checked and scoped to the calling plugin:
 - `game.engine.link` / `game.engine.read` / `game.engine.steps` (capability `game-engine`): link
   the bound game to a project file of the engine the plugin declares (an Unreal `.uproject`, a
   Godot project's `project.godot`, a Roblox place), read its link, or show the plugin's steps card
-  in the calling chat (see "A game's engine" below).
+  in the calling chat (see "A game's engine" below). Read from a writer's copy of the game (a
+  binding whose `directory` is not the game's folder), the link of an engine that
+  `writesProjectFiles` (Godot) names the same project file inside that copy when the copy holds it
+  and the project lies inside the game's folder, so the copy's work stays in the copy and a Windows
+  job never meets a project outside the game; any other engine, and a project outside the game,
+  read the link as recorded (`inWritersCopy` in `substrate/plugins/engine-links.ts`).
 - `game.snapshot {reason}` (capability `game-engine`): an ordinary game snapshot of the bound game,
   listed in Rewind under `reason`, taken before the plugin changes files there (the Unreal plugin,
   before it updates the editor helper in the game's project). Refused without a bound game; a

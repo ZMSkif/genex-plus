@@ -945,3 +945,40 @@ test("a game opened from its folder in another Genex brings its link: the host's
     await lite.close();
   }
 });
+
+test("a writer's copy of the game reads a Godot project in the game's folder as the copy's own", async () => {
+  const w = await world();
+  const game = await w.makeGame("arena");
+  const project = path.join(game, "project.godot");
+  await writeFile(project, "config_version=5\n");
+  await w.links.link(GameEngine.Godot, w.binding("arena"), { project });
+  const copy = path.join(w.root, "scratch", "worker-w7");
+  await mkdir(copy, { recursive: true });
+  await writeFile(path.join(copy, "project.godot"), "config_version=5\n");
+  const inCopy = { project: "arena", directory: copy };
+  assert.equal((await w.links.read(GameEngine.Godot, inCopy))?.project, path.join(copy, "project.godot"));
+  assert.equal(
+    (await w.links.read(GameEngine.Godot, w.binding("arena")))?.project,
+    project,
+    "the game itself keeps its own",
+  );
+  const bare = path.join(w.root, "scratch", "worker-w8");
+  await mkdir(bare, { recursive: true });
+  const noCopy = { project: "arena", directory: bare };
+  assert.equal(
+    (await w.links.read(GameEngine.Godot, noCopy))?.project,
+    project,
+    "a copy without the project reads the game's",
+  );
+});
+
+test("a writer's copy keeps the game's project for an engine whose agents don't write project files", async () => {
+  const w = await world();
+  const game = await w.makeGame("seyda");
+  const project = await projectInGame(game, "SeydaNeen");
+  await w.links.link(PLUGIN, w.binding("seyda"), { project });
+  const copy = path.join(w.root, "scratch", "worker-w2");
+  await mkdir(path.join(copy, path.relative(game, path.dirname(project))), { recursive: true });
+  await writeFile(path.join(copy, path.relative(game, project)), '{"FileVersion":3}\n');
+  assert.equal((await w.links.read(PLUGIN, { project: "seyda", directory: copy }))?.project, project);
+});

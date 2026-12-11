@@ -217,6 +217,29 @@ async function gameTitle(dir: string): Promise<string | undefined> {
   return typeof meta?.title === "string" && meta.title.trim() ? meta.title.trim() : undefined;
 }
 
+/**
+ * The link as a writer's copy of the game reads it. For an engine whose agents write the project as
+ * files (`writesProjectFiles`), a project inside the game's own folder is the copy's project, where
+ * that writer's work goes and is merged from, when the copy holds it as a plain file; the game itself,
+ * a project outside it and any other engine read the link as it is.
+ */
+async function inWritersCopy(
+  link: EngineBinding,
+  engine: EngineDeclaration,
+  directory: string | undefined,
+  gameDir: string,
+): Promise<EngineBinding> {
+  if (!engine.writesProjectFiles || !directory) return link;
+  const game = await realpath(gameDir).catch(() => null);
+  const copy = await realpath(directory).catch(() => null);
+  const elsewhere = !game || !copy || game === copy || !isBelow(game, link.project);
+  if (elsewhere) return link;
+  const mirrored = path.join(copy, path.relative(game, link.project));
+  const file = await lstat(mirrored).catch(() => null);
+  const real = file?.isFile() ? await realpath(mirrored).catch(() => null) : null;
+  return real && isBelow(copy, real) ? { ...link, project: real } : link;
+}
+
 const asLink = (binding: EngineBinding, engine: EngineDeclaration, name?: string): EngineLink => ({
   ...binding,
   name: name ?? projectName(binding.project, engine.projectFiles),
@@ -460,7 +483,9 @@ export function createEngineLinks(deps: EngineLinkDeps) {
     if (!engine) return null;
     const stored = (await record(pluginId, game, engine))?.link ?? (await adoptFor(deps, pluginId, game, engine));
     const current = await holding(stored, engine);
-    return current ? asLink(current, engine) : null;
+    return current
+      ? asLink(await inWritersCopy(current, engine, binding?.directory, deps.gameDir(game)), engine)
+      : null;
   }
 
   /**
