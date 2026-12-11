@@ -48,10 +48,17 @@ capabilities, escaping paths, symlinks and incompatible API versions are rejecte
 `hunyuan-web` (Tencent HY 3D's web studio; its `chrome` server is the pinned chrome-devtools-mcp
 started by `chrome-link.mjs` against the person's own Chrome, with usage statistics, CrUX and update
 checks off), `godot-studio` (studio-habit skills, the `log-asset` tool and the Tech Artist and QA
-workers) and `elevenlabs` (voice and sound effects by API key, kept through its panel's `connect`,
-or in the person's Chrome with its own `chrome` server and `import-download` from Downloads)
-and `tripo` (3D models by Tripo API key, polled to the end and delivered as GLB, with `fetch-task`
-for a task that outlived its call; or Tripo Studio in the person's Chrome, `import-download`).
+workers) and `elevenlabs` (voice lines and sound effects by API key, kept through its panel's
+`connect`: speech with `eleven_multilingual_v2` by default or `eleven_v4`, `eleven_v3`,
+`eleven_flash_v2_5`; sound effects with `eleven_text_to_sound_v3`, loops with v2, the only model
+that loops; reads retried on 429 and 5xx, a paid call only on a 429, all within one 160-second
+deadline; or in the person's Chrome with its own `chrome` server and `import-download` from
+Downloads, the file's bytes checked against its extension) and `tripo` (3D models by Tripo API key:
+`text-to-model` with optional `faceLimit`, `negativePrompt` and `autoSize`, `rig` with an engine's
+bone names through `spec`, each polled to the end within one 500-second deadline and delivered as a
+checked GLB with provenance; a create is never sent twice unless Tripo refused it with a 429, and
+`fetch-task` brings in a task that outlived its call; or Tripo Studio in the person's Chrome,
+`import-download`).
 `ace-step` makes music locally with ACE-Step 1.5 (MIT): it needs an NVIDIA GPU with 6 GB and a CUDA 12.8
 driver (`nvidia-smi`), else it says the computer is not supported; its panel installs the portable
 Windows package into plugin storage and its backend runs the local server on 127.0.0.1:8001 itself,

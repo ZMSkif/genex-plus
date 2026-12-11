@@ -9,17 +9,33 @@ key.
 - `tripo__balance` shows the account's balance (free, read-only). Check it before a run of models.
 - `tripo__text-to-model` makes one model: `prompt` (what it is, its material and style, at most
   1024 characters), `name` (`treasure_chest.glb`), optional `texture: false` for a plain mesh
-  (cheaper). It waits for Tripo (a few minutes) and delivers the GLB into the game's assets.
+  (cheaper), `faceLimit` (a whole number of faces, 1000 to 1500000: about 50000-100000 for a
+  game-ready prop, 10000-50000 for a web or mobile game), `negativePrompt` (what to avoid, at most
+  255 characters) and `autoSize: true` (real-world size in meters). It waits for Tripo (a few
+  minutes) and delivers the GLB into the game's assets. Its answer's `filesExpireAt` says until when
+  Tripo keeps the task's files for `tripo__rig` and `tripo__fetch-task`.
 - `tripo__rig` adds a skeleton to a model Tripo made in the last seven days: `task` (the task id
   from text-to-model's answer), `name`, optional `rigType` (`biped` by default; `quadruped`,
-  `avian`, `serpentine` and the like for creatures). It suits a character standing in a plain pose.
+  `avian`, `serpentine` and the like for creatures) and, for a biped, `spec` (the bone names:
+  `mixamo`, `unity`, `unreal`, `vrm` or `actorcore` to match the engine's humanoid animations). It
+  suits a character standing in a plain pose.
 - Each call spends the person's Tripo API credits and asks them first. One call per model the game
   needs; never batches "to have options". If they decline, don't ask again for the same thing.
 - A `still-running` refusal means Tripo is still working: the task is paid for. Call
   `tripo__fetch-task` with its task id a few minutes later; it brings the model in and spends
   nothing new. Never start the same prompt again instead.
+- A `create-unknown` refusal means Tripo did not say whether it started the task: it may be running
+  and paid for. Check `tripo__balance` (frozen credits) and wait a few minutes; never send the same
+  prompt again at once.
 - A `no-key` refusal means no key is unlocked: use the browser way below, or ask the person to save
-  or unlock the key on the Tripo 3D plugin's page. `no-balance` means the account needs a top-up.
+  or unlock the key on the Tripo 3D plugin's page. `key-refused` means the saved key no longer
+  works; `no-balance` means the account needs a top-up.
+- Any refusal that names a Tripo task id came after the task was paid for: bring it in with
+  `tripo__fetch-task` and that id, never by making the model again.
+- Before a task exists, `rate-limited` and `tripo-unavailable` mean Tripo is busy or failing: try
+  once more a minute or two later, not in a loop. `content-rejected` means Tripo's content policy refused the prompt.
+  `expired` means Tripo deleted the task's files (after seven days): make the model again only if
+  the person agrees.
 
 ## Without a key: the person's own Chrome
 
@@ -64,6 +80,6 @@ left.
 ## In the game
 
 A GLB loads as it is: three.js `GLTFLoader` in a web game, or Godot's own import (a scene with its
-meshes, materials and, when rigged, its `Skeleton3D`). Tripo's models come in real-world-ish size
-only by chance: scale them to the game's units after loading, and keep one model per file, named
-for what it is.
+meshes, materials and, when rigged, its `Skeleton3D`). Without `autoSize` Tripo's models come in
+real-world-ish size only by chance: scale them to the game's units after loading. Keep one model
+per file, named for what it is.

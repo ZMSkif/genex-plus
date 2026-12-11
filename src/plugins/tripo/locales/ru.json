@@ -16,7 +16,7 @@
   "Key state": "Состояние ключа",
   "Last checked {when}": "Последняя проверка: {when}",
   "Last checked {when} · landed on {page}": "Последняя проверка: {when} · открылась страница {page}",
-  "Make a key on platform.tripo3d.ai under API keys. Genex keeps it in protected storage on this computer.": "Создайте ключ на platform.tripo3d.ai в разделе API keys. Genex хранит его в защищённом хранилище на этом компьютере.",
+  "Make a key on developers.tripo3d.ai under API keys. Genex keeps it in protected storage on this computer.": "Создайте ключ на developers.tripo3d.ai в разделе API keys. Genex хранит его в защищённом хранилище на этом компьютере.",
   "Makes a 3D model with your Tripo API key: spends your Tripo API credits.": "Создаёт 3D-модель по вашему API-ключу Tripo: тратит ваши кредиты Tripo API.",
   "New key": "Новый ключ",
   "No key is unlocked: agents use the browser.": "Ключ не разблокирован: агенты работают через браузер.",

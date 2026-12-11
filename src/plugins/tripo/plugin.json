@@ -1,7 +1,7 @@
 {
   "apiVersion": 3,
   "id": "tripo",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "name": "Tripo 3D",
   "publisher": "ZMSkif (local)",
   "description": "3D models from Tripo, two ways: with your Tripo API key (saved on this page), or in your own signed-in Chrome on Tripo Studio with no key. Each GLB arrives in the game with a provenance record.",
@@ -36,6 +36,18 @@
           "texture": {
             "type": "boolean",
             "description": "Optional: false for an untextured mesh (cheaper). Textured with PBR maps by default."
+          },
+          "faceLimit": {
+            "type": "number",
+            "description": "Optional: the most faces the mesh may have, a whole number from 1000 to 1500000; Tripo picks an adaptive count without it. About 50000-100000 suits a game-ready prop, 10000-50000 a web or mobile game; Tripo advises not below 20000."
+          },
+          "negativePrompt": {
+            "type": "string",
+            "description": "Optional: what the model must not look like, at most 255 characters, e.g. \"blurry, broken mesh\"."
+          },
+          "autoSize": {
+            "type": "boolean",
+            "description": "Optional: true to scale the model to its real-world size in meters, ready for a game engine's scene. Off by default."
           }
         },
         "required": ["prompt", "name"]
@@ -66,6 +78,10 @@
           "rigType": {
             "type": "string",
             "description": "Optional: biped (default), quadruped, hexapod, octopod, avian, serpentine, aquatic or others."
+          },
+          "spec": {
+            "type": "string",
+            "description": "Optional, biped only: the bone names, tripo (default), mixamo, unity, unreal, vrm or actorcore. Pick the game engine's own for its humanoid animations."
           }
         },
         "required": ["task", "name"]
