@@ -1,44 +1,72 @@
 <!doctype html>
+<html lang="en">
+<head>
 <meta charset="utf-8" />
-<style>
-  body { font: 14px system-ui; background: #17191c; color: #eee; padding: 18px; margin: 0; }
-  p { color: #b8bcc2; line-height: 1.45; margin: 0 0 12px; }
-  input, button { font: inherit; padding: 8px 10px; border-radius: 6px; border: 1px solid #4a4f55; background: #24272b; color: #eee; }
-  input { width: 100%; box-sizing: border-box; margin-bottom: 10px; }
-  button { cursor: pointer; margin-right: 8px; }
-  button.primary { background: #2f5bd3; border-color: #2f5bd3; }
-  #state { margin-top: 12px; color: #b8bcc2; }
-  button:disabled { opacity: 0.6; cursor: default; }
-</style>
-<h2 data-panel-head>Tripo 3D</h2>
-<h3>API key</h3>
-<p>With a key, agents make 3D models through Tripo's API and spend its credits (each call asks you first). Without one they use Tripo Studio in your own signed-in Chrome.</p>
-<p>Make a key on Tripo's developer platform (platform.tripo3d.ai) under API keys. It is kept in Genex's protected storage on this computer.</p>
-<input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="API key" aria-label="Tripo API key" />
-<button type="button" id="save" class="primary">Save key</button>
-<button type="button" id="unlock">Use saved key</button>
-<button type="button" id="remove">Remove key</button>
-<div id="state" role="status"></div>
-<!-- STUDIO_PANEL_SDK -->
-<script>
-  const state = document.querySelector("#state");
-  const show = (answer) => {
-    state.textContent = answer?.connected ? "A key is unlocked: agents can use the API." : "No key is unlocked: agents use the browser.";
-  };
-  const run = async (name, args) => {
-    try {
-      show(await studioPlugin.call("action", name, args ?? {}));
-    } catch (error) {
-      state.textContent = error.code === "cancelled" ? "Nothing changed." : String(error.message || error);
-    }
-  };
-  document.querySelector("#save").onclick = async () => {
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<!-- STUDIO_PANEL_FONTS -->
+<!-- STUDIO_PANEL_LOOK -->
+</head>
+<body>
+<main>
+  <div class="intro" data-panel-head>
+    <h2 data-t>Tripo 3D</h2>
+    <p class="quiet" data-t>With an API key, agents make 3D models through Tripo's API and spend its credits, each call after you allow it. Without one they use Tripo Studio in your own signed-in Chrome.</p>
+  </div>
+  <section class="group" aria-labelledby="key-title">
+    <h3 id="key-title" class="label" data-t>API key</h3>
+    <div class="block">
+      <div class="pad">
+        <div class="state" id="key-state" role="status"><span class="dot"></span><span class="said" data-t>Checking the key…</span></div>
+        <div class="field">
+          <label for="key" data-t>New key</label>
+          <input id="key" type="password" autocomplete="off" spellcheck="false" />
+        </div>
+        <p class="quiet small" data-t>Make a key on platform.tripo3d.ai under API keys. Genex keeps it in protected storage on this computer.</p>
+      </div>
+      <div class="foot">
+        <button type="button" id="save" class="primary" data-t>Save key</button>
+        <button type="button" id="unlock" data-t>Use saved key</button>
+        <button type="button" id="remove" class="quiet" data-t>Remove key</button>
+      </div>
+    </div>
+  </section>
+  <!-- STUDIO_PANEL_SDK -->
+  <script type="module">
+    await studioPlugin.ready;
+    const { t } = studioPlugin;
+    studioLook.apply(await studioPlugin.call("context").catch(() => null));
+    const state = document.querySelector("#key-state");
     const field = document.querySelector("#key");
-    await run("connect", { key: field.value });
-    field.value = "";
-  };
-  document.querySelector("#unlock").onclick = () => run("unlock");
-  document.querySelector("#remove").onclick = () => run("disconnect");
-  run("key-state");
-</script>
-<!-- STUDIO_BROWSER_PANEL -->
+    const say = (tone, words) => {
+      state.dataset.tone = tone;
+      state.querySelector(".said").textContent = words;
+    };
+    const show = (answer) =>
+      answer?.connected
+        ? say("ok", t("A key is unlocked: agents use the API."))
+        : say("warn", t("No key is unlocked: agents use the browser."));
+    const run = async (name, args) => {
+      try {
+        show(await studioPlugin.call("action", name, args ?? {}));
+      } catch (error) {
+        if (error.code !== "cancelled") say("bad", String(error.message || error));
+      }
+    };
+    document.querySelector("#save").onclick = async () => {
+      if (!field.value.trim()) {
+        field.setAttribute("aria-invalid", "true");
+        field.focus();
+        return;
+      }
+      field.removeAttribute("aria-invalid");
+      await run("connect", { key: field.value.trim() });
+      field.value = "";
+    };
+    document.querySelector("#unlock").onclick = () => run("unlock");
+    document.querySelector("#remove").onclick = () => run("disconnect");
+    run("key-state");
+  </script>
+  <!-- STUDIO_BROWSER_PANEL -->
+</main>
+</body>
+</html>

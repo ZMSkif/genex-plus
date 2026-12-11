@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
@@ -164,9 +165,29 @@ async function buildGenexRecommendations(root, resources) {
 }
 
 /**
+ * The parts this build's own panels share, each with one source in hunyuan-web: Genex's look
+ * (colours, type, blocks and the host's theme) and a web-studio plugin's Browser section.
+ */
+export const SHARED_PANEL_PARTS = {
+  "<!-- STUDIO_PANEL_LOOK -->": "src/plugins/hunyuan-web/panel-look.html",
+  "<!-- STUDIO_BROWSER_PANEL -->": "src/plugins/hunyuan-web/browser-panel.html",
+};
+
+/** A panel of this build's own plugins with the shared parts it marks pasted in. */
+export async function withSharedPanelParts(root, panel) {
+  let pasted = panel;
+  for (const [marker, file] of Object.entries(SHARED_PANEL_PARTS)) {
+    if (!pasted.includes(marker)) continue;
+    const part = await readFile(path.join(root, file), "utf8");
+    pasted = pasted.replace(marker, () => part);
+  }
+  return pasted;
+}
+
+/**
  * A plugin this build ships whose backend is plain JavaScript and needs no bundling: its manifest,
- * backend and skills, and its icon when it has one, copied as they are; its panel, when it has
- * one, with the panel SDK inlined.
+ * backend, skills and translations, and its icon when it has one, copied as they are; its panel,
+ * when it has one, with the panel SDK, the translations and Genex's own type inlined.
  */
 async function buildPlainPlugin(root, resources, id, sdk) {
   const source = path.join(root, "src/plugins", id);
@@ -178,15 +199,19 @@ async function buildPlainPlugin(root, resources, id, sdk) {
       if (err.code !== "ENOENT") throw err;
     });
   await cp(path.join(source, "skills"), path.join(target, "skills"), { recursive: true });
+  const locales = path.join(source, "locales");
+  const speaks = existsSync(locales);
+  if (speaks) await copyLocales(source, target);
   const panel = await readFile(path.join(source, "panel.html"), "utf8").catch((err) => {
     if (err.code !== "ENOENT") throw err;
     return null;
   });
   if (panel === null) return;
-  // A web-studio plugin's Browser section has one source, inlined where its panel marks it.
-  const browser = await readFile(path.join(root, "src/plugins/hunyuan-web/browser-panel.html"), "utf8");
-  const withBrowser = panel.replace("<!-- STUDIO_BROWSER_PANEL -->", () => browser);
-  await writeFile(path.join(target, "panel.html"), await inlinePanelSdk(withBrowser, sdk));
+  const inlined = await inlinePanelSdk(await withSharedPanelParts(root, panel), sdk, speaks ? locales : undefined);
+  await writeFile(
+    path.join(target, "panel.html"),
+    await inlinePanelFonts(inlined, path.join(root, "src/renderer/fonts")),
+  );
 }
 
 /**

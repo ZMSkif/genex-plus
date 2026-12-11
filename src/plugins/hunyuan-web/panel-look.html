@@ -1,0 +1,133 @@
+<!-- Genex's look for the panels of this build's own plugins (Tripo, ElevenLabs, ACE-Step, Hunyuan 3D,
+     Free assets), inlined at STUDIO_PANEL_LOOK in <head> by scripts/build-plugins.mjs: the same
+     colours, type and blocks as Genex's engine panels, and `studioLook.apply(context)`, which takes
+     the host's theme from the panel's context. -->
+<style>
+:root{--bg:#0e0d0f;--fg:#dee0e2;--accent:#3c44c4;--accent-fill:var(--accent);--accent-text:#fff;--accent-hover:color-mix(in srgb,var(--accent) 88%,#fff);--ok:#7cd194;--warn:#efbe72;--err:#f08287;--outline:rgb(255 255 255/.1);color-scheme:dark;
+  --quiet:color-mix(in srgb,var(--fg) 64%,var(--bg));--line:color-mix(in srgb,var(--fg) 9%,var(--bg));--hover:color-mix(in srgb,var(--fg) 10%,var(--bg));--field:color-mix(in srgb,var(--fg) 7%,var(--bg));--menu:color-mix(in srgb,var(--fg) 6%,var(--bg));--shadow:0 0 0 1px var(--line),0 16px 48px rgb(0 0 0/.26);
+  /* Genex's engine panels group what belongs together in outlined blocks: an edge, a fill one step above the page, a foot a half step, and the tiles and row hovers inside them. */
+    --tint-share:16%;--tint-edge-share:55%;--edge:color-mix(in srgb,var(--fg) 12%,var(--bg));--block:color-mix(in srgb,var(--fg) 3%,var(--bg));--foot:color-mix(in srgb,var(--fg) 1.5%,var(--bg));--tile:color-mix(in srgb,var(--fg) 8%,var(--bg));--row-hover:color-mix(in srgb,var(--fg) 7%,var(--bg));
+  /* Genex's type: every word in Zalando Sans SemiExpanded; Geist Mono only on buttons (inlinePanelFonts). */
+  --sans:"Zalando Sans SemiExpanded","TikTok Sans Genex",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  /* A mark drawn in the current colour: the arrow of a button that opens another app or page, a warning's sign, and a tick. */
+  --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 17L17 7M9 7h8v8'/%3E%3C/svg%3E");
+  --warning:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 4.8 3.4 17a2 2 0 0 0 1.7 3h13.8a2 2 0 0 0 1.7-3L13.7 4.8a2 2 0 0 0-3.4 0z'/%3E%3Cpath d='M12 10v3.5M12 16.6v.1'/%3E%3C/svg%3E");
+  --tick:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}
+/* Chosen for at least 4.5:1 on every light theme's background. */
+:root[data-scheme="light"]{--tint-share:10%;--tint-edge-share:35%;--ok:#1d7f46;--warn:#95570b;--err:#b3303d;--outline:rgb(0 0 0/.1);--menu:color-mix(in srgb,#fff 70%,var(--bg));--shadow:0 0 0 1px var(--line),0 16px 48px rgb(0 0 0/.12);color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;padding:20px;font:14px/20px var(--sans);color:var(--fg);background:var(--bg);-webkit-font-smoothing:antialiased}
+:root[data-surface="card"] body{padding:4px}
+@media (max-width:480px){body{padding:16px}}
+main,main > section{display:grid;gap:20px;min-width:0}
+h2,h3{margin:0;font-size:15px;line-height:22px;font-weight:500;overflow-wrap:anywhere}
+p{margin:0;text-wrap:pretty}
+p:empty{display:none}
+a{color:inherit}
+.intro{display:grid;gap:6px}
+.quiet{color:var(--quiet)}
+.small{font-size:13px;line-height:18px}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+/* Genex's buttons: 32px, a rounded fill and no border, the label in Geist Mono. */
+button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:0 14px;font-family:var(--mono);font-size:14px;font-weight:400;letter-spacing:-.02em;white-space:nowrap;color:inherit;background:var(--field);border:0;border-radius:10px;cursor:pointer;transition:background-color .15s,scale .1s}
+button:hover{background:var(--hover)}
+button:active:not(:disabled){scale:.96}
+button.primary{background:var(--accent-fill);color:var(--accent-text)}
+button.primary:hover{background:var(--accent-hover)}
+button.quiet{background:transparent;color:var(--quiet);padding:0 10px}
+button.quiet:hover{background:var(--hover);color:var(--fg)}
+button:disabled{opacity:.5;cursor:not-allowed;scale:none}
+button:disabled:hover{background:var(--field)}
+button.primary:disabled:hover{background:var(--accent-fill)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* A block: one subject in an outlined box, its label above it, a rule between its parts, its actions in its foot. */
+.group{display:grid;gap:8px;min-width:0}
+.label{margin:0;padding-inline-start:2px;font-size:13px;line-height:18px;font-weight:400;color:var(--quiet)}
+.block{min-width:0;background:var(--block);border:1px solid var(--edge);border-radius:14px}
+.block > :not([hidden]) ~ :not([hidden]){border-top:1px solid var(--line)}
+.pad{display:grid;gap:10px;padding:14px 16px}
+.foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 12px 12px 16px;background:var(--foot);border-radius:0 0 13px 13px}
+/* A field: its label above, Genex's rounded well. */
+.field{display:grid;gap:6px}
+.field label{font-size:13px;line-height:18px;color:var(--quiet)}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),select,textarea{width:100%;min-height:36px;padding:0 12px;font:14px/22px var(--sans);color:inherit;background:var(--field);border:0;border-radius:10px}
+textarea{padding:8px 12px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:0}
+input[aria-invalid="true"]{box-shadow:inset 0 0 0 1px var(--err)}
+/* A state line: a dot in the state's tone and its words. */
+.state{display:flex;align-items:center;gap:8px;min-width:0;font-size:13px;line-height:18px;color:var(--quiet)}
+.dot{width:7px;height:7px;flex:none;border-radius:50%;box-shadow:inset 0 0 0 1.5px currentColor}
+[data-tone="ok"] > .dot{background:var(--ok);box-shadow:none}
+[data-tone="warn"] > .dot{background:var(--warn);box-shadow:none}
+[data-tone="bad"] > .dot{background:var(--err);box-shadow:none}
+/* A list of name and value: the values start on one line, whatever the names' length. */
+.rows{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr);margin:0;padding:0;list-style:none}
+.rows > li{grid-column:1 / -1;display:grid;grid-template-columns:subgrid;align-items:baseline;column-gap:16px;padding:8px 16px;min-width:0}
+.rows > li + li{border-top:1px solid var(--line)}
+.rows .said{min-width:0;color:var(--quiet);overflow-wrap:anywhere}
+.error{color:var(--err);white-space:pre-wrap;overflow-wrap:anywhere}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){button{transition:none}button:active:not(:disabled){scale:none}}
+</style>
+<script>
+  /** The host's theme on the page: its colours, a quiet text that still reads at 4.5:1, and the scheme. */
+  window.studioLook = (() => {
+    const QUIET_SHARE_MIN = 64;
+    const TEXT_CONTRAST_MIN = 4.5;
+    const HOVER_SHARE = 88;
+    const WHITE = "#ffffff";
+    const BLACK = "#000000";
+    const channels = (colour) => {
+      const probe = document.createElement("canvas").getContext("2d");
+      probe.fillStyle = colour;
+      const hex = /^#(..)(..)(..)$/.exec(probe.fillStyle);
+      return hex ? hex.slice(1).map((x) => Number.parseInt(x, 16)) : [0, 0, 0];
+    };
+    const luminance = (rgb) => {
+      const [r, g, b] = rgb.map((c) => {
+        const v = c / 255;
+        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a, b) => {
+      const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    const hexOf = (rgb) => `#${rgb.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+    const mix = (fg, bg, share) => fg.map((c, i) => Math.round((c * share) / 100 + (bg[i] * (100 - share)) / 100));
+    const quietColour = (fg, bg) => {
+      for (let share = QUIET_SHARE_MIN; share < 100; share++) {
+        const quiet = mix(fg, bg, share);
+        if (contrast(quiet, bg) >= TEXT_CONTRAST_MIN) return hexOf(quiet);
+      }
+      return hexOf(fg);
+    };
+    const accentButton = (theme) => {
+      if (theme.accentFill && theme.accentForeground && theme.accentHover)
+        return { fill: theme.accentFill, text: theme.accentForeground, hover: theme.accentHover };
+      const accent = channels(theme.accent);
+      const white = contrast(accent, channels(WHITE)) >= contrast(accent, channels(BLACK));
+      const away = channels(white ? BLACK : WHITE);
+      return { fill: theme.accent, text: white ? WHITE : BLACK, hover: hexOf(mix(accent, away, HOVER_SHARE)) };
+    };
+    return {
+      apply(context) {
+        const theme = context?.theme;
+        if (!theme?.background || !theme.foreground || !theme.accent) return;
+        const root = document.documentElement;
+        root.style.setProperty("--bg", theme.background);
+        root.style.setProperty("--fg", theme.foreground);
+        root.style.setProperty("--accent", theme.accent);
+        const button = accentButton(theme);
+        root.style.setProperty("--accent-fill", button.fill);
+        root.style.setProperty("--accent-text", button.text);
+        root.style.setProperty("--accent-hover", button.hover);
+        const bg = channels(theme.background);
+        root.style.setProperty("--quiet", quietColour(channels(theme.foreground), bg));
+        const [r, g, b] = bg.map((x) => x / 255);
+        root.dataset.scheme = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.5 ? "light" : "dark";
+      },
+    };
+  })();
+</script>

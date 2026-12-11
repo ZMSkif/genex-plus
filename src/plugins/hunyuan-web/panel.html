@@ -1,12 +1,23 @@
 <!doctype html>
+<html lang="en">
+<head>
 <meta charset="utf-8" />
-<style>
-  body { font: 14px system-ui; background: #17191c; color: #eee; padding: 18px; margin: 0; }
-  p { color: #b8bcc2; line-height: 1.45; margin: 0 0 12px; }
-  button { font: inherit; padding: 8px 10px; border-radius: 6px; border: 1px solid #4a4f55; background: #24272b; color: #eee; cursor: pointer; }
-  button.primary { background: #2f5bd3; border-color: #2f5bd3; }
-  button:disabled { opacity: 0.6; cursor: default; }
-</style>
-<h2 data-panel-head>Hunyuan 3D in your browser</h2>
-<!-- STUDIO_PANEL_SDK -->
-<!-- STUDIO_BROWSER_PANEL -->
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<!-- STUDIO_PANEL_FONTS -->
+<!-- STUDIO_PANEL_LOOK -->
+</head>
+<body>
+<main>
+  <div class="intro" data-panel-head>
+    <h2 data-t>Hunyuan 3D in your browser</h2>
+    <p class="quiet" data-t>Agents make 3D models in Tencent HY 3D's web studio through your own signed-in Chrome and bring the finished GLB into the game.</p>
+  </div>
+  <!-- STUDIO_PANEL_SDK -->
+  <script type="module">
+    await studioPlugin.ready;
+    studioLook.apply(await studioPlugin.call("context").catch(() => null));
+  </script>
+  <!-- STUDIO_BROWSER_PANEL -->
+</main>
+</body>
+</html>

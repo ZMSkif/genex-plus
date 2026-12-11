@@ -12,6 +12,7 @@ import path from "node:path";
 import { afterEach, describe, it } from "node:test";
 import { setImmediate as settle } from "node:timers/promises";
 import vm from "node:vm";
+import { withSharedPanelParts } from "../../scripts/build-plugins.mjs";
 import { inlinePanelSdk } from "../../src/plugin-sdk/inline-panel-sdk.mjs";
 import {
   CATALOGS_ID,
@@ -270,24 +271,40 @@ describe("pasting a plugin's translations into its panel", () => {
 });
 
 /** The bundled plugins that speak Genex's language, each with its `locales/` folder. */
-const SPEAKING = ["blender", "genex", "godot", "roblox", "unity", "unreal"];
+const SPEAKING = [
+  "ace-step",
+  "blender",
+  "elevenlabs",
+  "free-assets",
+  "genex",
+  "godot",
+  "godot-studio",
+  "hunyuan-web",
+  "roblox",
+  "tripo",
+  "unity",
+  "unreal",
+];
 
 describe("the bundled panels' words", () => {
   for (const id of SPEAKING) {
     it(`${id}: messages.json lists what its panel and manifest ask for, and each catalog keeps to it`, async () => {
       const root = path.join("src/plugins", id);
       const manifest = JSON.parse(await readFile(path.join(root, MANIFEST_FILE), "utf8")) as {
-        panels: Array<{ file: string }>;
+        panels?: Array<{ file: string }>;
       };
       const asked = new Set<string>(manifestMessages(manifest));
-      for (const { file } of manifest.panels) {
-        const { messages, problems } = panelMessages(await readFile(path.join(root, file), "utf8"));
+      for (const { file } of manifest.panels ?? []) {
+        // As the build ships it: this build's own panels take shared parts (scripts/build-plugins.mjs).
+        const page = await withSharedPanelParts(".", await readFile(path.join(root, file), "utf8"));
+        const { messages, problems } = panelMessages(page);
         assert.deepEqual(problems, [], `${file} reads`);
         for (const message of messages) asked.add(message);
       }
       const locales = path.join(root, LOCALES_FOLDER);
       const listed = JSON.parse(await readFile(path.join(locales, MESSAGES_FILE), "utf8")) as string[];
-      const panels = manifest.panels.map(({ file }) => path.join(root, file)).join(" ");
+      const panels = (manifest.panels ?? []).map(({ file }) => path.join(root, file)).join(" ");
+      // A panel with shared parts lists theirs too: `panel-words.mjs panel.html ../hunyuan-web/browser-panel.html`.
       assert.deepEqual(listed, [...asked].sort(), `run: node src/plugin-sdk/panel-words.mjs ${panels}`);
       for (const english of listed) assert.doesNotThrow(() => messageArguments(english), english);
       for (const locale of PANEL_LOCALES) {
