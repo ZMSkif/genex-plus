@@ -1,144 +1,197 @@
 <!doctype html>
+<html lang="en">
+<head>
 <meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<!-- STUDIO_PANEL_FONTS -->
+<!-- STUDIO_PANEL_LOOK -->
 <style>
-  :root { --bg: #17191c; --fg: #eee; --muted: #a9aeb5; --line: #3a3f45; --fill: #2f5bd3; --fill-fg: #fff; --fill-hover: #2a51bd; }
-  body { font: 14px system-ui; background: var(--bg); color: var(--fg); padding: 18px; margin: 0; }
-  h2 { margin: 0 0 4px; font-size: 16px; }
-  p { color: var(--muted); line-height: 1.45; margin: 0 0 12px; }
-  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
-  input { flex: 1 1 220px; font: inherit; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--fg); }
-  .kinds { display: flex; gap: 4px; }
-  button { font: inherit; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer; }
-  button[aria-pressed="true"] { background: var(--fill); border-color: var(--fill); color: var(--fill-fg); }
-  button:disabled { opacity: 0.6; cursor: default; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-  .tile { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
-  .tile img, .tile .blank { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: #0003; }
-  .tile .meta { padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-  .tile .name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tile .kind { font-size: 12px; color: var(--muted); }
-  .tile button.add { background: var(--fill); border-color: var(--fill); color: var(--fill-fg); }
-  .tile button.add:hover:not(:disabled) { background: var(--fill-hover); }
-  .tile .where { font-size: 11px; color: var(--muted); word-break: break-all; }
-  #state { margin: 12px 0; color: var(--muted); min-height: 1.2em; }
-  #more { margin-top: 12px; }
+  /* The results as picture tiles, in the look's own colours: a tile one step above the block. */
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px;margin:0;padding:14px 16px;list-style:none}
+  .tile{display:grid;grid-template-rows:auto 1fr;min-width:0;overflow:hidden;background:var(--tile);border-radius:12px}
+  .tile .picture{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:var(--field)}
+  .tile .meta{display:grid;gap:6px;align-content:start;padding:10px}
+  .tile .name{font-size:13px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tile .where{font-size:12px;line-height:16px;color:var(--quiet);overflow-wrap:anywhere}
+  .tile button{justify-self:start}
+  .tiles:empty{display:none}
 </style>
-<h2 data-panel-head>Free assets</h2>
-<p>CC0 models, textures and skies from Poly Haven, most downloaded first. Add brings the 1k version into this game's assets with a LICENSE.txt naming the authors. Free for any use; agents can search and add them too.</p>
-<div class="bar">
-  <input id="query" type="search" autocomplete="off" spellcheck="false" placeholder="Search: crate, rock, brick, forest…" aria-label="Search free assets" />
-  <div class="kinds" role="group" aria-label="Kind">
-    <button type="button" data-kind="" aria-pressed="true">All</button>
-    <button type="button" data-kind="model" aria-pressed="false">Models</button>
-    <button type="button" data-kind="texture" aria-pressed="false">Textures</button>
-    <button type="button" data-kind="hdri" aria-pressed="false">Skies</button>
+</head>
+<body>
+<main>
+  <div class="intro" data-panel-head>
+    <h2 data-t>Free assets</h2>
+    <p class="quiet" data-t>CC0 models, textures and skies from Poly Haven, most downloaded first. Add brings the 1k version into this game with a LICENSE.txt naming its authors. Free for any use; agents can search and add them too.</p>
   </div>
-</div>
-<div id="state" role="status"></div>
-<div id="grid" class="grid"></div>
-<button type="button" id="more" hidden>Show more</button>
-<!-- STUDIO_PANEL_SDK -->
-<script>
-  const DEBOUNCE_MS = 350;
-  const KIND_WORDS = { model: "Model", texture: "Texture", hdri: "Sky" };
-  const grid = document.querySelector("#grid");
-  const state = document.querySelector("#state");
-  const more = document.querySelector("#more");
-  const query = document.querySelector("#query");
-  let kind = "";
-  let asked = 0;
-  let next = 0;
+  <section class="group" aria-labelledby="search-title">
+    <h3 id="search-title" class="label" data-t>Search Poly Haven</h3>
+    <div class="block">
+      <div class="pad">
+        <div class="field">
+          <label for="query" data-t>Words</label>
+          <input id="query" type="search" autocomplete="off" spellcheck="false" maxlength="120" placeholder="crate, rock, brick, forest…" data-t="placeholder" />
+        </div>
+        <div class="field">
+          <label for="kind" data-t>Kind</label>
+          <select id="kind">
+            <option value="" data-t>All kinds</option>
+            <option value="model" data-t>Models</option>
+            <option value="texture" data-t>Textures</option>
+            <option value="hdri" data-t>Skies</option>
+          </select>
+        </div>
+      </div>
+      <div class="foot">
+        <div class="state" id="state" role="status"><span class="dot"></span><span class="said"></span></div>
+      </div>
+    </div>
+  </section>
+  <section class="group" aria-labelledby="results-title">
+    <h3 id="results-title" class="label" data-t>Results · CC0 from Poly Haven</h3>
+    <div class="block">
+      <ul class="tiles" id="tiles"></ul>
+      <p class="pad error" id="problem" hidden></p>
+      <div class="foot" id="more-foot" hidden>
+        <button type="button" id="more" data-t>Show more</button>
+      </div>
+    </div>
+  </section>
+  <!-- STUDIO_PANEL_SDK -->
+  <script type="module">
+    await studioPlugin.ready;
+    const { t } = studioPlugin;
+    studioLook.apply(await studioPlugin.call("context").catch(() => null));
+    /** How long typing rests before a search, and how long the host lets one action run (190 s). */
+    const DEBOUNCE_MS = 350;
+    const ACTION_WAIT_MS = 195_000;
+    /** The refusals the backend names by code (its FreeAssetsFailure), in the person's words. */
+    const SAID_FOR = {
+      "not-found": () => t("Poly Haven no longer has this asset."),
+      "no-files": () => t("Poly Haven lists no 1k files for this asset."),
+      "too-slow": () => t("Poly Haven was too slow. Try again in a moment."),
+      "too-large": () => t("This asset is larger than Genex brings in at once."),
+      corrupt: () => t("A file arrived damaged, so nothing was added. Try again."),
+      refused: () => t("Poly Haven listed a file Genex does not take, so nothing was added."),
+      unreachable: () => t("Poly Haven could not be reached. Check the connection and try again."),
+      "library-error": () => t("Poly Haven could not answer just now. Try again in a moment."),
+    };
+    const kindWords = (kind) => {
+      if (kind === "model") return t("Model");
+      if (kind === "texture") return t("Texture");
+      return t("Sky");
+    };
+    const tiles = document.querySelector("#tiles");
+    const state = document.querySelector("#state");
+    const problem = document.querySelector("#problem");
+    const moreFoot = document.querySelector("#more-foot");
+    const query = document.querySelector("#query");
+    const kind = document.querySelector("#kind");
+    let asked = 0;
+    let next = 0;
 
-  const say = (text) => {
-    state.textContent = text;
-  };
-  const problem = (error) => (error?.code === "cancelled" ? "" : String(error?.message || error));
+    const say = (tone, words) => {
+      state.dataset.tone = tone;
+      state.querySelector(".said").textContent = words;
+    };
+    const wordsFor = (error) => SAID_FOR[error?.code]?.() ?? String(error?.message || error);
+    const showProblem = (error) => {
+      if (error?.code === "cancelled") return;
+      problem.textContent = wordsFor(error);
+      problem.hidden = false;
+    };
 
-  function tile(asset) {
-    const box = document.createElement("div");
-    box.className = "tile";
-    box.title = `${asset.title} by ${asset.authors.join(", ") || "Poly Haven"} (CC0)`;
-    const picture = document.createElement(asset.thumb ? "img" : "div");
-    if (asset.thumb) {
-      picture.src = asset.thumb;
-      picture.alt = "";
-    } else picture.className = "blank";
-    const meta = document.createElement("div");
-    meta.className = "meta";
-    const name = document.createElement("span");
-    name.className = "name";
-    name.textContent = asset.title;
-    const kindLine = document.createElement("span");
-    kindLine.className = "kind";
-    kindLine.textContent = KIND_WORDS[asset.kind] ?? asset.kind;
-    const add = document.createElement("button");
-    add.type = "button";
-    add.className = "add";
-    add.textContent = "Add";
-    add.setAttribute("aria-label", `Add ${asset.title} to the game`);
-    const where = document.createElement("span");
-    where.className = "where";
-    add.onclick = async () => {
-      add.disabled = true;
-      add.textContent = "Adding…";
-      try {
-        const done = await studioPlugin.call("action", "add", { id: asset.id });
-        add.textContent = "Added";
-        where.textContent = done.main ?? "";
-        say(`${asset.title} is in the game: ${done.main ?? ""}`);
-      } catch (error) {
-        add.disabled = false;
-        add.textContent = "Add";
-        say(problem(error));
+    function picture(asset) {
+      const box = document.createElement(asset.thumb ? "img" : "div");
+      box.className = "picture";
+      if (asset.thumb) {
+        box.src = asset.thumb;
+        box.alt = "";
       }
-    };
-    meta.append(name, kindLine, add, where);
-    box.append(picture, meta);
-    return box;
-  }
-
-  async function load(from) {
-    const ask = ++asked;
-    if (from === 0) grid.replaceChildren();
-    more.hidden = true;
-    say("Asking Poly Haven…");
-    try {
-      const page = await studioPlugin.call("action", "browse", { query: query.value, kind, offset: from });
-      if (ask !== asked) return;
-      grid.append(...page.assets.map(tile));
-      next = page.next;
-      more.hidden = next >= page.total;
-      say(page.total === 0 ? "Nothing matches these words." : `${page.total} found · CC0 from Poly Haven`);
-    } catch (error) {
-      if (ask === asked) say(problem(error) || "Poly Haven could not be reached.");
+      return box;
     }
-  }
 
-  let timer = 0;
-  query.addEventListener("input", () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => load(0), DEBOUNCE_MS);
-  });
-  for (const button of document.querySelectorAll("[data-kind]")) {
-    button.onclick = () => {
-      kind = button.dataset.kind;
-      for (const other of document.querySelectorAll("[data-kind]"))
-        other.setAttribute("aria-pressed", String(other === button));
+    function addButton(asset, where) {
+      const add = document.createElement("button");
+      add.type = "button";
+      add.className = "primary";
+      add.textContent = t("Add");
+      add.setAttribute("aria-label", t("Add {title} to the game", { title: asset.title }));
+      add.onclick = async () => {
+        add.disabled = true;
+        add.textContent = t("Adding…");
+        problem.hidden = true;
+        try {
+          const done = await studioPlugin.call("action", "add", { id: asset.id }, { timeoutMs: ACTION_WAIT_MS });
+          add.textContent = t("Added");
+          where.textContent = done.main ?? "";
+          say("ok", t("{title} is in the game.", { title: asset.title }));
+        } catch (error) {
+          add.disabled = false;
+          add.textContent = t("Add");
+          showProblem(error);
+        }
+      };
+      return add;
+    }
+
+    function tile(asset) {
+      const item = document.createElement("li");
+      item.className = "tile";
+      const authors = asset.authors.length > 0 ? studioPlugin.formatList(asset.authors) : "Poly Haven";
+      item.title = t("{title} by {authors}, CC0", { title: asset.title, authors });
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      const name = document.createElement("span");
+      name.className = "name";
+      name.textContent = asset.title;
+      const what = document.createElement("span");
+      what.className = "where";
+      what.textContent = kindWords(asset.kind);
+      const where = document.createElement("span");
+      where.className = "where";
+      meta.append(name, what, addButton(asset, where), where);
+      item.append(picture(asset), meta);
+      return item;
+    }
+
+    function showPage(page) {
+      tiles.append(...page.assets.map(tile));
+      next = page.next;
+      moreFoot.hidden = next >= page.total;
+      if (page.total === 0) say("warn", t("Nothing matches these words."));
+      else say("ok", t("{count, plural, one {# asset found} other {# assets found}}", { count: page.total }));
+    }
+
+    async function load(from) {
+      const ask = ++asked;
+      if (from === 0) tiles.replaceChildren();
+      moreFoot.hidden = true;
+      problem.hidden = true;
+      say("", t("Asking Poly Haven…"));
+      try {
+        const args = { query: query.value, kind: kind.value, offset: from };
+        const page = await studioPlugin.call("action", "browse", args, { timeoutMs: ACTION_WAIT_MS });
+        if (ask === asked) showPage(page);
+      } catch (error) {
+        if (ask !== asked) return;
+        say("bad", t("No results."));
+        showProblem(error);
+      }
+    }
+
+    let timer = 0;
+    query.addEventListener("input", () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => load(0), DEBOUNCE_MS);
+    });
+    kind.addEventListener("change", () => load(0));
+    document.querySelector("#more").onclick = () => load(next);
+    studioPlugin.onContextChanged(async () => {
+      studioLook.apply(await studioPlugin.call("context").catch(() => null));
       load(0);
-    };
-  }
-  more.onclick = () => load(next);
-
-  async function theme() {
-    const { theme: t } = await studioPlugin.call("context");
-    const root = document.documentElement.style;
-    if (t?.background) root.setProperty("--bg", t.background);
-    if (t?.foreground) root.setProperty("--fg", t.foreground);
-    if (t?.accentFill) root.setProperty("--fill", t.accentFill);
-    if (t?.accentForeground) root.setProperty("--fill-fg", t.accentForeground);
-    if (t?.accentHover) root.setProperty("--fill-hover", t.accentHover);
-  }
-  studioPlugin.onContextChanged?.(() => load(0));
-  theme().catch(() => {});
-  load(0);
-</script>
+    });
+    load(0);
+  </script>
+</main>
+</body>
+</html>

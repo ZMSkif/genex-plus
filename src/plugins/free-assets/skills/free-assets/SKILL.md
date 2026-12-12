@@ -15,11 +15,14 @@ wood materials, and HDRI skies. It has no characters, creatures or stylized low-
 ## Bringing one in
 
 - `free-assets__add {"id": "<id from search>"}` downloads it into the game's assets with a
-  `LICENSE.txt`, and answers `files` and `main`, the file to use.
+  `LICENSE.txt` and a `provenance.json` (each file's address, size and sha256), and answers
+  `files` and `main`, the file to use. Every file is checked against Poly Haven's listing before
+  any reaches the game; a refusal (`corrupt`, `refused`, `too-large`, `too-slow`) leaves nothing
+  behind, so try again once, or a lower resolution, before making the asset another way.
 - Resolution: `1k` by default. Ask for `2k` only for a hero asset seen up close and `4k` only when
   the person asks; a 4k texture set can weigh hundreds of MB.
 - Adding the same id at the same resolution again answers the files already there: never copy or
-  rename them by hand, and never delete `LICENSE.txt`.
+  rename them by hand, and never delete `LICENSE.txt` or `provenance.json`.
 
 ## Using the files
 
@@ -30,5 +33,6 @@ wood materials, and HDRI skies. It has no characters, creatures or stylized low-
   `_arm` AO/roughness/metal, `_disp` height). In Godot put them on a `StandardMaterial3D`
   (normal map from `_nor_gl`); in three.js on a `MeshStandardMaterial`.
 - Sky: one `.hdr`. In Godot use it as a `PanoramaSkyMaterial` panorama in the `WorldEnvironment`;
-  in three.js load it with `RGBELoader` as the scene's environment and background.
+  in three.js load it with `HDRLoader` (`RGBELoader` is its deprecated old name) as the
+  scene's environment and background.
 - When the game keeps a credits or asset log, add a line: title, author, "Poly Haven, CC0".
