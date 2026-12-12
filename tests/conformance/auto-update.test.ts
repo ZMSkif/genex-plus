@@ -619,10 +619,10 @@ test("a Windows copy without Squirrel's Update.exe offers downloads instead of f
   assert.equal(squirrelInstalled("C:\\Users\\me\\Downloads\\app-0.1.25\\genex.exe", installed), false);
 });
 
-test("Genex asks the feed at the address the installer reads", () => {
+test("Windows reads GitHub's newest release itself, which serves a release the moment it is published; macOS the update service", () => {
   assert.equal(
     updateFeedUrl("win32", "x64", "0.1.25"),
-    `https://update.electronjs.org/${UPDATE_REPO}/win32-x64/0.1.25/RELEASES`,
+    `https://github.com/${UPDATE_REPO}/releases/latest/download/RELEASES`,
   );
   assert.equal(
     updateFeedUrl("darwin", "arm64", "0.1.25"),
@@ -632,7 +632,11 @@ test("Genex asks the feed at the address the installer reads", () => {
 
 test("Genex Plus updates from its own releases, never from the original Genex's, whose build would replace it", () => {
   assert.equal(UPDATE_REPO, "ZMSkif/genex-plus");
-  assert.match(updateFeedUrl("win32", "x64", "0.2.1401"), /^https:\/\/update\.electronjs\.org\/ZMSkif\/genex-plus\//);
+  assert.match(updateFeedUrl("win32", "x64", "0.2.1401"), /^https:\/\/github\.com\/ZMSkif\/genex-plus\/releases\//);
+  assert.match(
+    updateFeedUrl("darwin", "arm64", "0.2.1401"),
+    /^https:\/\/update\.electronjs\.org\/ZMSkif\/genex-plus\//,
+  );
 });
 
 test("asking the feed after a failure tells a blocked feed from a broken installer, and never throws", async () => {

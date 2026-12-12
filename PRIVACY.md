@@ -27,9 +27,10 @@ selected files or screenshots needed for the request. Cloud providers process th
 their account terms. Local models run on the machine; model installation still downloads
 weights. Provider CLIs retain their own telemetry and account controls.
 
-Installed macOS and Windows release builds ask update.electronjs.org (run by the Electron
-project) hourly whether a newer release exists, sending the app version, platform and
-architecture, and download it from GitHub Releases. When a check fails, the app asks that address
+Installed macOS release builds ask update.electronjs.org (run by the Electron project) hourly
+whether a newer release exists, sending the app version, platform and architecture; installed
+Windows release builds read the newest release's list straight from GitHub Releases at launch and
+hourly. Both download it from GitHub Releases. When a check fails, the app asks that address
 once more itself to tell a blocked feed from a failed install, and after two failures in a row it
 asks the GitHub API for the latest published release, as Linux builds do, to offer its download
 page. A Windows copy that Squirrel did not install (no `Update.exe` beside it) asks only GitHub,

@@ -190,8 +190,10 @@ Enterprise or Visual Studio); Windows Server images carry their own.
 
 ## Automatic updates
 
-Installed macOS and Windows copies ask update.electronjs.org hourly, which serves the newest
-published GitHub release of `UPDATE_REPO` ([auto-update](../src/main/auto-update.ts)), the
+Installed copies ask at launch and hourly for the newest published GitHub release of `UPDATE_REPO`
+([auto-update](../src/main/auto-update.ts)): Windows reads that release's `RELEASES` from GitHub
+itself (`releases/latest/download`), which serves a release the moment it is published, and macOS
+asks update.electronjs.org, which kept answering the previous release for minutes. That is the
 repository `forge.config.cjs` publishes to and `package.json` names (`auto-update.test.ts`
 holds the three together). In Genex Plus that repository is its own, `ZMSkif/genex-plus` (public, so
 the service can read it), never the original Genex's, whose build would replace it; its versions

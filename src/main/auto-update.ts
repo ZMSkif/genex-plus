@@ -43,6 +43,7 @@ import {
   UpdateFailure,
   UpdateFeedState,
 } from "../shared/app-update.ts";
+import type { IUpdateSource } from "update-electron-app";
 import type { PublishedRelease, ReleaseCheck } from "./release-check.ts";
 import { ReleaseCheckKind } from "./release-check.ts";
 
@@ -58,8 +59,15 @@ export const UPDATE_REPO = "ZMSkif/genex-plus";
  * renamed again is another fork, and would install this one's builds over itself.
  */
 export const UPDATE_PRODUCT = "Genex Plus";
-/** The service update-electron-app asks; Genex asks it too when the installer fails. */
+/** The service update-electron-app asks on macOS; Genex asks it too when the installer fails. */
 const UPDATE_SERVICE = "https://update.electronjs.org";
+/**
+ * Where Squirrel.Windows reads releases: GitHub's newest release itself, whose `RELEASES` names the
+ * package beside it. It serves a release the moment it is published, while update.electronjs.org
+ * kept answering the previous one for minutes after, so a relaunch right after a release found
+ * nothing new.
+ */
+const WINDOWS_FEED = `https://github.com/${UPDATE_REPO}/releases/latest/download`;
 /** How long Genex's own request to the feed may take after a failure. */
 const FEED_PROBE_TIMEOUT_MS = 15 * SECOND_MS;
 /**
@@ -199,8 +207,8 @@ export function squirrelInstalled(execPath: string, exists: (path: string) => bo
  * Squirrel.Windows reads `RELEASES` under it, Squirrel.Mac the address itself (204 when current).
  */
 export function updateFeedUrl(platform: NodeJS.Platform, arch: string, version: string): string {
-  const feed = `${UPDATE_SERVICE}/${UPDATE_REPO}/${platform}-${arch}/${version}`;
-  return platform === "win32" ? `${feed}/RELEASES` : feed;
+  if (platform === "win32") return `${WINDOWS_FEED}/RELEASES`;
+  return `${UPDATE_SERVICE}/${UPDATE_REPO}/${platform}-${arch}/${version}`;
 }
 
 /** How long this launch waits before its first update check (`FIRST_RUN_CHECK_DELAY_MS`). */
@@ -644,11 +652,18 @@ function updaterLogLine(parts: readonly unknown[]): string {
   return words.join(" ");
 }
 
-/** update-electron-app on update.electronjs.org: a check now, then one every `UPDATE_CHECK_INTERVAL`. */
+/**
+ * update-electron-app, on GitHub's newest release on Windows (`WINDOWS_FEED`) and on
+ * update.electronjs.org on macOS: a check now, then one every `UPDATE_CHECK_INTERVAL`.
+ */
 async function startUpdateElectronApp(options: PeriodicUpdateOptions): Promise<PeriodicUpdates> {
   const { UpdateSourceType, updateElectronApp } = await import("update-electron-app");
+  const updateSource: IUpdateSource =
+    process.platform === "win32"
+      ? { type: UpdateSourceType.StaticStorage, baseUrl: WINDOWS_FEED }
+      : { type: UpdateSourceType.ElectronPublicUpdateService, repo: UPDATE_REPO };
   return updateElectronApp({
-    updateSource: { type: UpdateSourceType.ElectronPublicUpdateService, repo: UPDATE_REPO },
+    updateSource,
     updateInterval: UPDATE_CHECK_INTERVAL,
     notifyUser: true,
     ...options,
