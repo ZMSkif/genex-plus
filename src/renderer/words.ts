@@ -1816,6 +1816,14 @@ export function autoResumedWords(cause: unknown): string {
 }
 
 /** Settings → Harness: the switch for host auto-resume. */
+/** Settings → Harness: whether the person's own tools on this computer may control Genex. */
+export const EXTERNAL_CONTROL_SETTING_WORDS = {
+  label: t("Let tools on this computer control Genex"),
+  detail: t(
+    "Claude Code or another tool you run here can read your chats and builds, write in a chat as you, and stop it. Only programs on this computer, holding the key Genex writes in its data folder, can connect.",
+  ),
+};
+
 export const AUTO_RESUME_SETTING_WORDS = {
   label: t("Resume builds automatically"),
   detail: t(

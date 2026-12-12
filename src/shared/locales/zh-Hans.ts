@@ -2602,6 +2602,9 @@ export default {
   "Parts of the build": "构建的部分",
   "Save points": "保存点",
   "Left out of the build": "未进入构建",
+  "Let tools on this computer control Genex": "允许此电脑上的工具控制 Genex",
+  "Claude Code or another tool you run here can read your chats and builds, write in a chat as you, and stop it. Only programs on this computer, holding the key Genex writes in its data folder, can connect.":
+    "你在这里运行的 Claude Code 或其他工具可以读取你的聊天和构建、以你的身份在聊天中发言并停止它。只有此电脑上持有 Genex 写入其数据文件夹的密钥的程序才能连接。",
   "At work for {time}": "已工作 {time}",
   "Latest steps": "最近的步骤",
   Agents: "智能体",

@@ -11,13 +11,13 @@ import { MAX_WORKERS_AT_ONCE } from "../../shared/workers.ts";
 import { Button } from "../ui/Button.tsx";
 import { Switch } from "../ui/switch.tsx";
 import { DiagnosticsRow } from "./DiagnosticsRow.tsx";
-import { AUTO_RESUME_SETTING_WORDS, problemWords } from "../words.ts";
+import { AUTO_RESUME_SETTING_WORDS, EXTERNAL_CONTROL_SETTING_WORDS, problemWords } from "../words.ts";
 import { Pending } from "../ui/Pending.tsx";
 import { t } from "../../shared/i18n.ts";
 import { SkeletonRows } from "../ui/Skeleton.tsx";
 
 /** One of the section's settings, as its patch names it. */
-type HarnessPatch = { buildersMax?: number; autoResume?: boolean };
+type HarnessPatch = { buildersMax?: number; autoResume?: boolean; externalControl?: boolean };
 
 /** Count a change of the section's settings (usage analytics): each key it changed, with its new value. */
 function trackHarnessChange(patch: HarnessPatch, failed: boolean): void {
@@ -94,6 +94,7 @@ export function HarnessSection(): JSX.Element {
     );
   const builders = settings.buildersMax ?? DEFAULT_BUILDERS;
   const autoResume = settings.autoResume !== false;
+  const externalControl = settings.externalControl === true;
   return (
     <div data-harness-settings className="appearance-section">
       <section className="appearance-theme settings-rows">
@@ -117,6 +118,19 @@ export function HarnessSection(): JSX.Element {
             checked={autoResume}
             disabled={busy}
             onCheckedChange={(next) => void change({ autoResume: next })}
+          />
+        </div>
+        <div className="appearance-row">
+          <label htmlFor="harness-external-control" className="flex min-w-0 flex-col">
+            <span className="text-ink">{EXTERNAL_CONTROL_SETTING_WORDS.label}</span>
+            <span className="text-ink-3">{EXTERNAL_CONTROL_SETTING_WORDS.detail}</span>
+          </label>
+          <Switch
+            id="harness-external-control"
+            data-harness-external-control
+            checked={externalControl}
+            disabled={busy}
+            onCheckedChange={(next) => void change({ externalControl: next })}
           />
         </div>
         <div className="appearance-row">

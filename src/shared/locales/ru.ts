@@ -2753,6 +2753,9 @@ export default {
   "Parts of the build": "Части сборки",
   "Save points": "Сохранения",
   "Left out of the build": "Не вошли в сборку",
+  "Let tools on this computer control Genex": "Разрешить программам на этом компьютере управлять Genex",
+  "Claude Code or another tool you run here can read your chats and builds, write in a chat as you, and stop it. Only programs on this computer, holding the key Genex writes in its data folder, can connect.":
+    "Claude Code или другая программа, запущенная здесь, сможет читать ваши чаты и сборки, писать в чат от вашего имени и останавливать его. Подключиться могут только программы на этом компьютере, у которых есть ключ, который Genex записывает в свою папку данных.",
   "At work for {time}": "Работает {time}",
   "Latest steps": "Последние шаги",
   Agents: "Агенты",

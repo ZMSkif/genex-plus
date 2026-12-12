@@ -2822,6 +2822,9 @@ export default {
   "Parts of the build": "Parties du build",
   "Save points": "Points de sauvegarde",
   "Left out of the build": "Hors du build",
+  "Let tools on this computer control Genex": "Laisser les outils de cet ordinateur piloter Genex",
+  "Claude Code or another tool you run here can read your chats and builds, write in a chat as you, and stop it. Only programs on this computer, holding the key Genex writes in its data folder, can connect.":
+    "Claude Code ou un autre outil que vous lancez ici peut lire vos discussions et vos builds, écrire dans une discussion à votre place et l’arrêter. Seuls les programmes de cet ordinateur qui ont la clé que Genex écrit dans son dossier de données peuvent se connecter.",
   "At work for {time}": "Au travail depuis {time}",
   "Latest steps": "Dernières étapes",
   Agents: "Agents",

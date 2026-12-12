@@ -69,6 +69,12 @@ export interface StudioSettings {
    */
   computerControl: boolean;
   /**
+   * Let your own tools control Genex (Settings → Harness, default off): on, Genex control
+   * (`control/genex-control.ts`) listens on this computer only, for a request carrying the key it
+   * writes in the data folder each launch, and reads the chats or writes in one as the person.
+   */
+  externalControl?: boolean;
+  /**
    * The app's language (Settings → Appearance), or System for the computer's. The window keeps
    * its own copy to load before main answers (`renderer/language.ts`); main's menus, dialogs and
    * notifications read this one.

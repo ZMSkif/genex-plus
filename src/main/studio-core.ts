@@ -13,6 +13,7 @@
  * Deliberately free of Electron imports so the whole core can be exercised under plain node; the
  * preview is injected through {@link PreviewPort}.
  */
+import { type GenexControl, startGenexControl } from "./control/genex-control.ts";
 import type { ChildProcess } from "node:child_process";
 import { cp, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, stat } from "node:fs/promises";
 import os from "node:os";
@@ -639,6 +640,8 @@ export class StudioCore {
 
   // Set by init().
   store!: EventStore;
+  /** Genex control, while its setting is on. */
+  #genexControl: GenexControl | null = null;
   turns!: TurnFactory;
   sandbox!: ProcessSandbox;
   /**
@@ -1983,6 +1986,7 @@ export class StudioCore {
     this.#activityWarmup = setTimeout(() => void this.activityItems().catch(() => {}), ACTIVITY_WARMUP_DELAY_MS);
     this.#activityWarmup.unref?.();
     this.#startReviewWatch();
+    await this.#syncGenexControl();
     void this.#probeSubscriptions();
     await this.#settlePendingUpdates(pending, rewound);
   }
@@ -2061,6 +2065,8 @@ export class StudioCore {
   }
 
   async stop(): Promise<void> {
+    await this.#genexControl?.stop();
+    this.#genexControl = null;
     this.#planReviews?.stop();
     this.#reviewWatch?.stop();
     this.#reviewWatch = null;
@@ -2495,6 +2501,7 @@ export class StudioCore {
     }
     // Only an explicit true turns the computer over; anything else the page sends reads as off.
     next.computerControl = next.computerControl === true;
+    next.externalControl = next.externalControl === true;
     next.language = savedLanguage(next.language);
     const computerOff = this.#settings.computerControl && !next.computerControl;
     this.#settings = next;
@@ -2512,8 +2519,24 @@ export class StudioCore {
     // The pool follows the setting at once; a run already going sizes its next round to it.
     if (this.#x.previewPool && this.options.previewPoolMax === undefined)
       this.#x.previewPool.max = this.#settings.agentsMax;
+    await this.#syncGenexControl();
     this.emit(UiEvent.SettingsChanged, this.settings);
     return this.settings;
+  }
+
+  /** Genex control listens while its setting is on, and stops (its address file gone) once it is off. */
+  async #syncGenexControl(): Promise<void> {
+    const wanted = this.#settings.externalControl === true;
+    if (wanted && !this.#genexControl) {
+      this.#genexControl = await startGenexControl(this, this.options.paths.userData).catch((err: unknown) => {
+        this.options.onLog?.(`[core] Genex control did not start: ${errorMessage(err)}`, "stderr");
+        return null;
+      });
+    } else if (!wanted && this.#genexControl) {
+      const running = this.#genexControl;
+      this.#genexControl = null;
+      await running.stop();
+    }
   }
 
   #settingsFile(): string {
@@ -2531,6 +2554,7 @@ export class StudioCore {
         blender: parsed.blender !== false,
         autoResume: parsed.autoResume !== false,
         computerControl: savedComputerControl(parsed),
+        externalControl: parsed.externalControl === true,
         language: savedLanguage(parsed.language),
       };
     } catch {

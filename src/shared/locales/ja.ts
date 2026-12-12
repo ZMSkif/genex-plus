@@ -2763,6 +2763,9 @@ export default {
   "Parts of the build": "ビルドのパート",
   "Save points": "セーブポイント",
   "Left out of the build": "ビルドに入らなかったもの",
+  "Let tools on this computer control Genex": "このコンピューターのツールに Genex の操作を許可",
+  "Claude Code or another tool you run here can read your chats and builds, write in a chat as you, and stop it. Only programs on this computer, holding the key Genex writes in its data folder, can connect.":
+    "ここで実行する Claude Code などのツールが、チャットとビルドを読み、あなたとしてチャットに書き込み、停止できます。Genex がデータフォルダーに書き込むキーを持つ、このコンピューター上のプログラムだけが接続できます。",
   "At work for {time}": "{time} 作業中",
   "Latest steps": "最近のステップ",
   Agents: "エージェント",

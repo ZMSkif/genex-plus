@@ -1078,6 +1078,8 @@ export interface StudioSettingsView {
   autoResume?: boolean;
   /** Let agents control your computer (Settings → Permissions, macOS and Windows); on by default. */
   computerControl?: boolean;
+  /** Let your own tools on this computer control Genex (`shared/genex-control.ts`); off by default. */
+  externalControl?: boolean;
   /** The app's language for main's menus, dialogs and notifications; System by default. */
   language?: LanguageChoice;
 }

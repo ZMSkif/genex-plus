@@ -2694,6 +2694,9 @@ export default {
   "Parts of the build": "빌드 파트",
   "Save points": "저장 지점",
   "Left out of the build": "빌드에서 빠진 것",
+  "Let tools on this computer control Genex": "이 컴퓨터의 도구가 Genex를 제어하도록 허용",
+  "Claude Code or another tool you run here can read your chats and builds, write in a chat as you, and stop it. Only programs on this computer, holding the key Genex writes in its data folder, can connect.":
+    "여기서 실행하는 Claude Code 같은 도구가 채팅과 빌드를 읽고, 사용자로서 채팅에 쓰고, 멈출 수 있습니다. Genex가 데이터 폴더에 쓰는 키를 가진 이 컴퓨터의 프로그램만 연결할 수 있습니다.",
   "At work for {time}": "{time}째 작업 중",
   "Latest steps": "최근 단계",
   Agents: "에이전트",
