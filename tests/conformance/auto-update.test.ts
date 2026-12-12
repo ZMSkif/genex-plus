@@ -27,6 +27,7 @@ import {
   createUpdateChecker,
   startAutoUpdate,
   updateCheckNote,
+  UPDATE_PRODUCT,
   UPDATE_REPO,
   type UpdateAnnouncerDeps,
   type UpdateCheckerDeps,
@@ -60,7 +61,7 @@ const released: UpdateLaunch = {
   platform: "darwin",
   developerLaunch: false,
   testLaunch: false,
-  productName: "Genex",
+  productName: "Genex Plus",
   systemPackages: false,
   installer: true,
 };
@@ -70,6 +71,16 @@ test("the first check waits out Squirrel's hold on a fresh install, and runs at 
   assert.ok(FIRST_RUN_CHECK_DELAY_MS > 0);
   assert.equal(firstCheckDelay(["C:\\genex\\app-0.1.14\\Genex.exe"]), 0);
   assert.equal(firstCheckDelay(["/Applications/Genex.app/Contents/MacOS/Genex"]), 0);
+});
+
+test("Genex Plus, as it installs, checks its own feed: the identity guard names this product, never the original's (0.2.1401 said it doesn't check for updates)", () => {
+  const pkg = require("../../package.json") as { productName: string };
+  assert.equal(UPDATE_PRODUCT, pkg.productName, "the guard names the product the installer installs");
+  assert.deepEqual(autoUpdateDecision({ ...released, platform: "win32", productName: pkg.productName }), {
+    start: true,
+    mode: "install",
+  });
+  assert.deepEqual(autoUpdateDecision({ ...released, productName: "Genex" }), { start: false, reason: "identity" });
 });
 
 test("a renamed fork cannot consume the official update feed", () => {

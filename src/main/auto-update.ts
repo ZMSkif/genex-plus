@@ -53,6 +53,11 @@ export const AUTO_UPDATE_ENABLED = true;
  * publishes to it and `package.json` names it (`auto-update.test.ts` holds the three together).
  */
 export const UPDATE_REPO = "ZMSkif/genex-plus";
+/**
+ * The product name a launch must carry to use that feed (`package.json` `productName`): a copy
+ * renamed again is another fork, and would install this one's builds over itself.
+ */
+export const UPDATE_PRODUCT = "Genex Plus";
 /** The service update-electron-app asks; Genex asks it too when the installer fails. */
 const UPDATE_SERVICE = "https://update.electronjs.org";
 /** How long Genex's own request to the feed may take after a failure. */
@@ -173,7 +178,7 @@ export function autoUpdateDecision(launch: UpdateLaunch): UpdateDecision {
     return { start: false, reason: UpdateSkip.Platform };
   if (launch.developerLaunch) return { start: false, reason: UpdateSkip.DeveloperLaunch };
   if (launch.testLaunch) return { start: false, reason: UpdateSkip.TestLaunch };
-  if (launch.productName !== "Genex") return { start: false, reason: UpdateSkip.Identity };
+  if (launch.productName !== UPDATE_PRODUCT) return { start: false, reason: UpdateSkip.Identity };
   // Without Update.exe Electron fails every check ("Can not find Squirrel"): offer downloads instead.
   if (UPDATE_PLATFORMS.has(launch.platform))
     return { start: true, mode: launch.installer ? UpdateMode.Install : UpdateMode.Notify };

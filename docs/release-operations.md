@@ -195,7 +195,9 @@ published GitHub release of `UPDATE_REPO` ([auto-update](../src/main/auto-update
 repository `forge.config.cjs` publishes to and `package.json` names (`auto-update.test.ts`
 holds the three together). In Genex Plus that repository is its own, `ZMSkif/genex-plus` (public, so
 the service can read it), never the original Genex's, whose build would replace it; its versions
-are the upstream version's patch times 100 plus its own count (0.2.14's first is 0.2.1401). `AUTO_UPDATE_ENABLED` is on and [PRIVACY](../PRIVACY.md) discloses
+are the upstream version's patch times 100 plus its own count (0.2.14's first is 0.2.1401). Only a
+launch named `UPDATE_PRODUCT` (`Genex Plus`, the `productName`) checks that feed: a copy renamed
+again is another fork. `AUTO_UPDATE_ENABLED` is on and [PRIVACY](../PRIVACY.md) discloses
 the check. Linux copies ask GitHub's `releases/latest` every six hours instead
 ([release-check](../src/main/release-check.ts)) and offer the release page; nothing installs in
 place there. The exception is a `.deb` or `.rpm` installed since the Genex package repository:
