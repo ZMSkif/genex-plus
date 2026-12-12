@@ -2692,6 +2692,8 @@ export default {
   "Part {number}": "파트 {number}",
   "Particles orbiting a faint signal": "희미한 신호 주위를 도는 입자",
   "Parts of the build": "빌드 파트",
+  "Save points": "저장 지점",
+  Agents: "에이전트",
   Passed: "통과",
   "Passed {count}": "통과 {count}",
   Paste: "붙여넣기",

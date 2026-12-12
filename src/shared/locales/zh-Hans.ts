@@ -2600,6 +2600,8 @@ export default {
   "Part {number}": "第 {number} 部分",
   "Particles orbiting a faint signal": "环绕微弱信号旋转的粒子",
   "Parts of the build": "构建的部分",
+  "Save points": "保存点",
+  Agents: "智能体",
   Passed: "通过",
   "Passed {count}": "通过 {count}",
   Paste: "粘贴",

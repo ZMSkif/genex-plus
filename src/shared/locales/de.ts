@@ -2835,6 +2835,8 @@ export default {
   "Part {number}": "Teil {number}",
   "Particles orbiting a faint signal": "Partikel, die ein schwaches Signal umkreisen",
   "Parts of the build": "Teile des Builds",
+  "Save points": "Speicherpunkte",
+  Agents: "Agenten",
   Passed: "Bestanden",
   "Passed {count}": "Bestanden: {count}",
   Paste: "Einfügen",

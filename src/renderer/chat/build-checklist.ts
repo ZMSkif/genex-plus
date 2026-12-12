@@ -116,6 +116,33 @@ export function summaryTitle(summary: RunSummary | null | undefined): string {
   return buildTitle({ title: summary?.title ?? null, firstSavePoint });
 }
 
+/** The groups of the Building card's list: the lead's plan (or its save points) and the workers building parts. */
+export const ChecklistGroup = {
+  Plan: "plan",
+  SavePoints: "save-points",
+  Agents: "agents",
+} as const;
+export type ChecklistGroup = (typeof ChecklistGroup)[keyof typeof ChecklistGroup];
+
+/** One group of the list, with its rows in order. */
+export interface ChecklistGroupRows {
+  group: ChecklistGroup;
+  rows: ChecklistRow[];
+}
+
+/**
+ * The list in its groups, each with rows: the lead's own first (its plan's steps, or its save points
+ * when it named no plan), then the workers. Kept apart so a worker on a step never reads as its copy.
+ */
+export function checklistGroups(list: BuildChecklist): ChecklistGroupRows[] {
+  const leadGroup = list.step ? ChecklistGroup.Plan : ChecklistGroup.SavePoints;
+  const groups: ChecklistGroupRows[] = [
+    { group: leadGroup, rows: list.rows.slice(0, list.lead) },
+    { group: ChecklistGroup.Agents, rows: list.rows.slice(list.lead) },
+  ];
+  return groups.filter((group) => group.rows.length > 0);
+}
+
 /** A list longer than this many rows folds: the card would otherwise push the chat away. */
 export const CHECKLIST_FOLD_PAST = 7;
 /** How many of its latest rows a folded list shows. */

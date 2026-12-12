@@ -2751,6 +2751,8 @@ export default {
   "Part {number}": "Часть {number}",
   "Particles orbiting a faint signal": "Частицы кружат вокруг слабого сигнала",
   "Parts of the build": "Части сборки",
+  "Save points": "Сохранения",
+  Agents: "Агенты",
   Passed: "Пройдено",
   "Passed {count}": "Пройдено: {count}",
   Paste: "Вставить",

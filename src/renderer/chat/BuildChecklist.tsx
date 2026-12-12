@@ -1,13 +1,21 @@
 /**
  * The Building card's steps, opened under it (`BuildStatus.tsx`): each step with its mark and where
  * it stands. Its rows are `build-checklist.ts`'s; their time left moves on while the list is open.
- * A long list shows its latest rows under one row that counts the earlier ones and opens them.
- * Pressing a step opens its row on Builds.
+ * The lead's plan (or its save points) and its workers are two groups under their own heads, so a
+ * worker on a step never reads as its copy. A long group shows its latest rows under one row that
+ * counts the earlier ones and opens them. Pressing a step opens its row on Builds.
  */
 import { type JSX, useState } from "react";
 import { Icon } from "../ui/icons.tsx";
 import { BUILD_CHECKLIST_WORDS as WORDS } from "../words.ts";
-import { type BuildChecklist as Checklist, type ChecklistRow, foldChecklist, PartMark } from "./build-checklist.ts";
+import {
+  type BuildChecklist as Checklist,
+  type ChecklistGroupRows,
+  type ChecklistRow,
+  checklistGroups,
+  foldChecklist,
+  PartMark,
+} from "./build-checklist.ts";
 import { StepMark } from "./StepMark.tsx";
 
 /** A row's mark, name and where it stands. */
@@ -25,22 +33,23 @@ function RowWords({ row }: { row: ChecklistRow }): JSX.Element {
 
 const ROW_CLASS = "flex w-full min-w-0 items-start gap-2.5 rounded-[8px] px-1 py-1 text-left text-chat-sub";
 
-/** The open list: one row a step (a press opens it on Builds), the earlier ones of a long list folded. */
-export function BuildChecklist({
-  id,
-  list,
+/** One group's rows (a press opens one on Builds), the earlier ones of a long group folded, under its head when `headed`. */
+function GroupList({
+  group,
+  headed,
   onOpenStep,
 }: {
-  id: string;
-  list: Checklist;
-  /** Open one step's row on Builds, by the row's id; absent where Builds cannot be opened. */
+  group: ChecklistGroupRows;
+  headed: boolean;
   onOpenStep?: (stepId: string) => void;
 }): JSX.Element {
   const [opened, setOpened] = useState(false);
-  const { rows, hidden } = foldChecklist(list.rows, opened);
+  const { rows, hidden } = foldChecklist(group.rows, opened);
+  const head = WORDS.groups[group.group];
   return (
-    <div id={id} data-build-checklist className="relative z-[1] flex min-w-0 flex-col px-1 pt-[3px] pb-1">
-      <ul aria-label={WORDS.list} className="m-0 flex min-w-0 list-none flex-col p-0">
+    <div data-build-group={group.group} className="flex min-w-0 flex-col">
+      {headed ? <div className="px-1 pt-1.5 pb-0.5 text-[11px] font-medium text-ink-3">{head}</div> : null}
+      <ul aria-label={headed ? head : WORDS.list} className="m-0 flex min-w-0 list-none flex-col p-0">
         {hidden ? (
           <li>
             <button
@@ -75,6 +84,28 @@ export function BuildChecklist({
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** The open list: the lead's plan and its workers, each group headed when both are there. */
+export function BuildChecklist({
+  id,
+  list,
+  onOpenStep,
+}: {
+  id: string;
+  list: Checklist;
+  /** Open one step's row on Builds, by the row's id; absent where Builds cannot be opened. */
+  onOpenStep?: (stepId: string) => void;
+}): JSX.Element {
+  const groups = checklistGroups(list);
+  const headed = groups.length > 1;
+  return (
+    <div id={id} data-build-checklist className="relative z-[1] flex min-w-0 flex-col px-1 pt-[3px] pb-1">
+      {groups.map((group) => (
+        <GroupList key={group.group} group={group} headed={headed} onOpenStep={onOpenStep} />
+      ))}
     </div>
   );
 }

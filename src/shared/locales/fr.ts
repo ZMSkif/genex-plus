@@ -2820,6 +2820,8 @@ export default {
   "Part {number}": "Partie {number}",
   "Particles orbiting a faint signal": "Des particules en orbite autour d’un signal faible",
   "Parts of the build": "Parties du build",
+  "Save points": "Points de sauvegarde",
+  Agents: "Agents",
   Passed: "Réussi",
   "Passed {count}": "Réussies : {count}",
   Paste: "Coller",

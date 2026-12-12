@@ -2806,6 +2806,8 @@ export default {
   "Part {number}": "Parte {number}",
   "Particles orbiting a faint signal": "Partículas orbitando um sinal fraco",
   "Parts of the build": "Partes do build",
+  "Save points": "Pontos de salvamento",
+  Agents: "Agentes",
   Passed: "Passou",
   "Passed {count}": "Aprovadas: {count}",
   Paste: "Colar",

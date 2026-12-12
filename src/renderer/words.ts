@@ -2414,6 +2414,12 @@ export const BUILD_CHECKLIST_WORDS = {
   toggle: t("Building: show or hide its parts"),
   /** The list's own name, for a screen reader. */
   list: t("Parts of the build"),
+  /** The heads of the list's groups, shown when it has both: the lead's plan or save points, then its workers. */
+  groups: {
+    plan: t("Plan"),
+    "save-points": t("Save points"),
+    agents: t("Agents"),
+  },
 } as const;
 
 /** A finished build's one line in the chat and on Builds: which version of the game it is now. */

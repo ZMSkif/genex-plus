@@ -13,6 +13,8 @@ import {
   CHECKLIST_ROWS_SHOWN,
   type ChecklistRow,
   checklistCaption,
+  ChecklistGroup,
+  checklistGroups,
   foldChecklist,
   PartMark,
 } from "../../src/renderer/chat/build-checklist.ts";
@@ -369,6 +371,47 @@ describe("the Building card with the lead's plan", () => {
       [PartMark.Added, PartMark.Added, PartMark.Working, PartMark.Next],
     );
     assert.equal(list && checklistCaption(list, false), BUILD_CHECKLIST_WORDS.step(3, 4, "Код игры"));
+  });
+
+  it("puts the plan's steps and the workers in two groups, so a worker named like a step never reads as a second copy of it", () => {
+    const log = [
+      ...started(),
+      record(2, CustomEvent.WorkerStarted, "pool.w1", "Три места: дороги"),
+      record(3, CustomEvent.WorkerStarted, "pool.w2", "Свет"),
+    ];
+    const list = checklistOf(log);
+    assert.ok(list);
+    assert.deepEqual(
+      checklistGroups(list).map((group) => [group.group, group.rows.map((row) => row.title)]),
+      [
+        [ChecklistGroup.Plan, PLAN],
+        [ChecklistGroup.Agents, ["Три места: дороги", "Свет"]],
+      ],
+    );
+  });
+
+  it("lists the lead's save points with no plan as their own group, and workers alone as one group", async () => {
+    const workersOnly = checklistOf([
+      custom(1, CustomEvent.RunStarted, { mode: "director" }),
+      record(2, CustomEvent.WorkerStarted, "pool.w1", "Raise the land"),
+    ]);
+    assert.ok(workersOnly);
+    assert.deepEqual(
+      checklistGroups(workersOnly).map((group) => group.group),
+      [ChecklistGroup.Agents],
+    );
+    const log = [custom(1, CustomEvent.RunStarted, { mode: "director" })];
+    await leadSaves(log, 1, "Три места");
+    log.push(record(log.length + 1, CustomEvent.WorkerStarted, "pool.w1", "Raise the land"));
+    const saved = checklistOf(log);
+    assert.ok(saved);
+    assert.deepEqual(
+      checklistGroups(saved).map((group) => [group.group, group.rows.length]),
+      [
+        [ChecklistGroup.SavePoints, 1],
+        [ChecklistGroup.Agents, 1],
+      ],
+    );
   });
 
   it("keeps the last step at work when the lead saves more than it planned, and names the extra save points", async () => {
