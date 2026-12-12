@@ -83,6 +83,12 @@ actions). Agents call `search` and `add`; the person uses its Free assets button
 pictures the backend fetches and hands over as data URLs (a panel loads nothing from the network).
 Hunyuan's `fetch-model` declares `timeoutMs` 540000, checks the bytes are the kind its name says
 and keeps the studio's URL in `provenance.json` without its query.
+`mixamo` brings Adobe Mixamo's humanoid characters and animations in: Mixamo has no API, so the
+agent works on mixamo.com in the person's signed-in Chrome (its own `chrome` server; the skill
+covers the auto-rigger for the game's own humanoid and retargeting in Godot with a BoneMap on
+SkeletonProfileHumanoid, or `FBXLoader` in three.js), and `import-download` takes one fresh FBX
+(binary or ASCII, by its first bytes) from Downloads, read through one checked handle, delivered as
+`<name>.fbx` with provenance naming the Mixamo FAQ's terms.
 The web-studio plugins share one Browser section on their page (`browser-check.mjs`,
 `browser-panel.html` in `hunyuan-web`): remote debugging on, Chrome's Allow answered, signed in to
 the site (where a background tab lands), each a line with its state's dot. These plugins' panels mark

@@ -280,6 +280,7 @@ const SPEAKING = [
   "godot",
   "godot-studio",
   "hunyuan-web",
+  "mixamo",
   "roblox",
   "tripo",
   "unity",

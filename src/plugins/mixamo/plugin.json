@@ -1,0 +1,118 @@
+{
+  "apiVersion": 3,
+  "id": "mixamo",
+  "version": "0.1.0",
+  "name": "Mixamo",
+  "publisher": "ZMSkif (local)",
+  "description": "Humanoid characters and animations from Adobe Mixamo, free with your Adobe ID: agents work on mixamo.com in your own signed-in Chrome, download each FBX, and bring it into the game with a provenance record. Mixamo has no API, so nothing is spent and no key is kept.",
+  "backend": "backend.mjs",
+  "capabilities": ["network", "project.write"],
+  "network": {
+    "hosts": ["127.0.0.1"]
+  },
+  "tools": [
+    {
+      "name": "downloads",
+      "description": "List the FBX files saved to the person's Downloads folder in the last two hours, newest first. Use it after pressing Download on mixamo.com, to find the file to import.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "import-download",
+      "description": "Bring one FBX the browser just saved from Mixamo into the game's assets as <name>.fbx, with provenance.json. Takes only a plain file name from mixamo__downloads, saved in the last two hours. Say whether it is a character (downloaded With Skin) or an animation (Without Skin).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The file's name in Downloads, exactly as mixamo__downloads lists it, e.g. \"Running (1).fbx\"."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name in the game without extension, e.g. hero_run or hero."
+          },
+          "kind": {
+            "type": "string",
+            "description": "character (downloaded With Skin) or animation (Without Skin)."
+          },
+          "motion": {
+            "type": "string",
+            "description": "The Mixamo animation's name, e.g. \"Running\", when it holds one."
+          },
+          "character": {
+            "type": "string",
+            "description": "The character it was downloaded on, e.g. \"Y Bot\" or the game's hero."
+          }
+        },
+        "required": ["file", "name", "kind"]
+      },
+      "asset": {
+        "kind": "animation",
+        "prompt": "motion",
+        "tool": "Mixamo"
+      }
+    }
+  ],
+  "mcpServers": [
+    {
+      "id": "chrome",
+      "transport": "stdio",
+      "command": "node",
+      "args": ["chrome-link.mjs"],
+      "cwd": "storage",
+      "toolPolicy": {
+        "deny": [
+          "lighthouse_audit",
+          "performance_start_trace",
+          "performance_stop_trace",
+          "performance_analyze_insight",
+          "take_heapsnapshot",
+          "screencast_start",
+          "screencast_stop",
+          "set_logpoints",
+          "emulate",
+          "get_devtools_comments",
+          "resolve_devtools_comment",
+          "reveal_in_devtools",
+          "open_devtools",
+          "get_css_styles"
+        ]
+      },
+      "reads": ["list_pages", "select_page", "wait_for", "list_console_messages", "get_console_message"],
+      "maxTools": 32,
+      "callTimeoutMs": 180000,
+      "description": "The person's own Chrome, where they are signed in to Mixamo with their Adobe ID: browse Characters and Animations, upload the game's own humanoid to the auto-rigger, adjust an animation's settings and press the site's own Download button. Needs remote debugging turned on once at chrome://inspect/#remote-debugging; Chrome then asks the person to allow each new connection."
+    }
+  ],
+  "skills": [
+    {
+      "name": "mixamo",
+      "summary": "How to get humanoid characters and animations from Adobe Mixamo in the person's signed-in Chrome, rig the game's own character there, and bring the FBX into a Godot game with retargeting. Read before any Mixamo work.",
+      "file": "skills/mixamo/SKILL.md"
+    }
+  ],
+  "panels": [
+    {
+      "id": "browser",
+      "title": "Browser",
+      "file": "panel.html",
+      "placement": "settings",
+      "width": "narrow"
+    }
+  ],
+  "settings": [],
+  "actions": [
+    {
+      "name": "browser-state",
+      "label": "Browser state"
+    },
+    {
+      "name": "check-browser",
+      "label": "Check browser",
+      "native": true
+    }
+  ],
+  "toolbar": []
+}
