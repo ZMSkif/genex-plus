@@ -26,6 +26,19 @@ test("a command line splits into the words Terminal would pass, and nothing is e
   }
 });
 
+test("a Windows path keeps its backslashes, as a person pastes it from Explorer", () => {
+  const cases: Array<[string, string[]]> = [
+    [
+      "C:\\Users\\me\\AppData\\Local\\uv\\uvx.exe --offline blender-mcp",
+      ["C:\\Users\\me\\AppData\\Local\\uv\\uvx.exe", "--offline", "blender-mcp"],
+    ],
+    ["node \\\\server\\share\\index.js", ["node", "\\\\server\\share\\index.js"]],
+    ["C:\\Program\\ Files\\tool.exe", ["C:\\Program Files\\tool.exe"]],
+    ['"C:\\Program Files\\tool.exe" --x', ["C:\\Program Files\\tool.exe", "--x"]],
+  ];
+  for (const [line, words] of cases) assert.deepEqual(splitCommandLine(line), { ok: true, words }, line);
+});
+
 test("an unfinished quote or a trailing backslash is refused, never guessed", () => {
   const cases: Array<[string, CommandLineProblem]> = [
     ["node 'index.js", CommandLineProblem.UnclosedQuote],

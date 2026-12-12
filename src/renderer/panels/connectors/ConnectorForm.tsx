@@ -6,6 +6,7 @@
  */
 import type { ClipboardEvent, FormEvent, JSX, KeyboardEvent } from "react";
 import { useState } from "react";
+import { StudioPlatform } from "../../../shared/boot.ts";
 import { t } from "../../../shared/i18n.ts";
 import type { McpToolSummary } from "../../../shared/mcp.ts";
 import { McpTransport } from "../../../shared/mcp.ts";
@@ -16,6 +17,8 @@ import { Checkbox } from "../../ui/Checkbox.tsx";
 import { DialogSurface } from "../../ui/dialog.tsx";
 import { Icon } from "../../ui/icons.tsx";
 import { ViewSwitcher } from "../../ui/view-switcher.tsx";
+import { hostPlatform } from "../../platform.ts";
+import { PUBLISH_CARD_WORDS } from "../../words.ts";
 import {
   connectorIdFor,
   type Draft,
@@ -42,7 +45,11 @@ const MESSAGE = {
   choose: (count: number) => t("This paste has {count, plural, other {# servers}}. Pick one:", { count }),
   alsoPasted: t("Also in this paste:"),
   place: t("Where the server runs"),
-  places: { [ServerPlace.Mac]: t("On this Mac"), [ServerPlace.Url]: t("From a URL") },
+  /** The local place by this computer's kind: a Windows PC is not "this Mac". */
+  places: (mac: boolean) => ({
+    [ServerPlace.Mac]: PUBLISH_CARD_WORDS.onThisComputer(mac),
+    [ServerPlace.Url]: t("From a URL"),
+  }),
   name: t("Name"),
   command: t("Command"),
   commandHint: t("The line you would type in Terminal."),
@@ -227,10 +234,11 @@ function transportFor(place: ServerPlace, connector: McpConnectorDraft): McpTran
   return connector.transport === McpTransport.Sse ? McpTransport.Sse : McpTransport.Http;
 }
 
-/** On this Mac or From a URL. */
+/** On this Mac (or PC) or From a URL. */
 function PlaceSwitch({ draft, update }: FormProps): JSX.Element {
   const place = isLocal(draft.connector) ? ServerPlace.Mac : ServerPlace.Url;
-  const items = [ServerPlace.Mac, ServerPlace.Url].map((key) => ({ key, label: MESSAGE.places[key] }));
+  const places = MESSAGE.places(hostPlatform() === StudioPlatform.Mac);
+  const items = [ServerPlace.Mac, ServerPlace.Url].map((key) => ({ key, label: places[key] }));
   return (
     <ViewSwitcher
       items={items}

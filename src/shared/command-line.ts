@@ -17,6 +17,17 @@ export type CommandLineSplit = { ok: true; words: string[] } | { ok: false; prob
 
 /** Characters a double-quoted backslash escapes; before any other, the backslash stays. */
 const DOUBLE_QUOTE_ESCAPES = new Set(['"', "\\", "$", "`"]);
+/**
+ * What an unquoted backslash escapes: a space or tab, a quote, a line break. Before anything else it
+ * is a character of the word, as in a Windows path pasted from Explorer (`C:\Users\me`): read the
+ * POSIX way, that path lost every backslash and named no program.
+ */
+const UNQUOTED_ESCAPES = /^[\s'"]$/;
+/** A backslash at `at` that is part of its word: something other than an escapable character follows it. */
+function isLiteralBackslash(line: string, at: number): boolean {
+  const next = at + 1;
+  return next < line.length && !UNQUOTED_ESCAPES.test(line.charAt(next));
+}
 /** A word made only of these needs no quotes. */
 const PLAIN_WORD = /^[A-Za-z0-9_@%+=:,./-]+$/;
 
@@ -65,7 +76,15 @@ function readEscaped(line: string, at: number, scan: Scan): boolean {
   return true;
 }
 
-/** Split a line the way a POSIX shell quotes it, without expanding anything. */
+/** A backslash at `at`, kept in its word or escaping the next character; the index after it, or -1 at the line's end. */
+function readBackslash(line: string, at: number, scan: Scan): number {
+  if (!isLiteralBackslash(line, at)) return readEscaped(line, at + 1, scan) ? at + 2 : -1;
+  scan.word += "\\";
+  scan.started = true;
+  return at + 1;
+}
+
+/** Split a line the way a POSIX shell quotes it, without expanding anything; a backslash escapes only a space, a quote or a line break. */
 export function splitCommandLine(line: string): CommandLineSplit {
   const scan: Scan = { words: [], word: "", started: false };
   let i = 0;
@@ -77,8 +96,9 @@ export function splitCommandLine(line: string): CommandLineSplit {
       continue;
     }
     if (char === "\\") {
-      if (!readEscaped(line, i + 1, scan)) return { ok: false, problem: CommandLineProblem.TrailingBackslash };
-      i += 2;
+      const after = readBackslash(line, i, scan);
+      if (after < 0) return { ok: false, problem: CommandLineProblem.TrailingBackslash };
+      i = after;
       continue;
     }
     scan.started = true;
