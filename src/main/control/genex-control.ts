@@ -10,7 +10,7 @@ import fsp from "node:fs/promises";
 import net from "node:net";
 import path from "node:path";
 import { z } from "zod";
-import { CustomEvent, delegatedPayload } from "../../shared/custom-events.ts";
+import { CustomEvent, delegatedPayload, ENGINE_TELEMETRY } from "../../shared/custom-events.ts";
 import { type EventEnvelope, EventKind } from "../../shared/event-log.ts";
 import {
   GENEX_CONTROL_FILE,
@@ -38,8 +38,12 @@ import {
 
 /** Random bytes in a launch's key. */
 const TOKEN_BYTES = 32;
-/** How many of a chat's newest records `workers` reads for what each worker is doing. */
-const TAIL_RECORDS = 20_000;
+/**
+ * How many of a chat's newest records are read for the lead's words and what each worker is doing:
+ * a long chat holds hundreds of thousands, most of them engine telemetry, and reading them all
+ * holds a request for minutes.
+ */
+const TAIL_RECORDS = 5_000;
 /** The chat lines `read` returns when the request names no count. */
 const DEFAULT_LINES = 30;
 /** The arguments a call's subject is read from, in order. */
@@ -53,7 +57,10 @@ export interface GenexControlCore {
     listThreads(): Promise<
       Array<{ id: string; title?: string; updated_at: string; metadata?: Record<string, unknown> }>
     >;
-    listEvents(threadId: string): Promise<EventEnvelope[]>;
+    listEvents(
+      threadId: string,
+      options?: { omit?: readonly string[]; tail?: boolean; limit?: number },
+    ): Promise<EventEnvelope[]>;
   };
   sendUserMessage(text: string, options: { thread?: string }): Promise<void>;
   stopThread(threadId: string): Promise<unknown>;
@@ -132,11 +139,21 @@ function linesOf(event: EventEnvelope): GenexControlLine[] {
   );
 }
 
+/** A chat's log without engine telemetry: what was said and what its builds recorded. */
+const storyOf = (core: GenexControlCore, threadId: string) =>
+  core.store.listEvents(threadId, { omit: ENGINE_TELEMETRY });
+
+/** A chat's newest records, telemetry included. */
+const recentOf = (core: GenexControlCore, threadId: string) =>
+  core.store.listEvents(threadId, { tail: true, limit: TAIL_RECORDS });
+
 /** A chat's latest lines, oldest first. */
 async function read(core: GenexControlCore, ask: ControlRequest) {
   const threadId = await chatOf(core, ask);
-  const events = await core.store.listEvents(threadId);
-  const lines = events.flatMap(linesOf);
+  const [story, recent] = await Promise.all([storyOf(core, threadId), recentOf(core, threadId)]);
+  const said = story.flatMap(linesOf);
+  const lead = recent.filter((record) => delegatedPayload(record.data)).flatMap(linesOf);
+  const lines = [...said, ...lead].sort((a, b) => a.at.localeCompare(b.at));
   return { lines: lines.slice(-(ask.lines ?? DEFAULT_LINES)) };
 }
 
@@ -165,11 +182,11 @@ function readCalls(parts: MirroredParts, at: string, ended: Set<string>): Doing 
   return latest;
 }
 
-/** Each worker's latest call in the chat's newest records, by worker key. */
+/** Each worker's latest call in `events` (a chat's newest records), by worker key. */
 function latestCalls(events: EventEnvelope[]): Map<string, Doing> {
   const found = new Map<string, Doing>();
   const ended = new Set<string>();
-  for (let at = events.length - 1; at >= Math.max(0, events.length - TAIL_RECORDS); at--) {
+  for (let at = events.length - 1; at >= 0; at--) {
     const event = events[at];
     const mirrored = event ? delegatedPayload(event.data) : null;
     const key = mirrored?.payload.workerKey;
@@ -195,12 +212,12 @@ function newestRun(events: EventEnvelope[]): string | null {
 async function workers(core: GenexControlCore, ask: ControlRequest) {
   const threadId = await chatOf(core, ask);
   const thread = (await core.store.listThreads()).find((record) => record.id === threadId);
-  const events = await core.store.listEvents(threadId);
+  const events = await storyOf(core, threadId);
   const runId = newestRun(events);
   const game = gameOfThread(thread?.metadata);
   if (!(runId && game)) return { runId: null, workers: [] };
   const summary = summarizeRun(events, game, runId);
-  const calls = latestCalls(events);
+  const calls = latestCalls(await recentOf(core, threadId));
   const list: GenexControlWorker[] = summary.tasks.flatMap((task) =>
     task.workers.map((id) => ({
       id,

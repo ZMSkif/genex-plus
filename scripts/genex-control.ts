@@ -18,6 +18,9 @@ import os from "node:os";
 import path from "node:path";
 import { GENEX_CONTROL_FILE, type GenexControlAddress, GenexControlOp } from "../src/shared/genex-control.ts";
 
+/** How long the client waits for Genex's answer before it gives up. */
+const ANSWER_TIMEOUT_MS = 90_000;
+
 /** The app's own name for its data folder. */
 const PRODUCT = "Genex Plus";
 
@@ -58,6 +61,10 @@ function call(address: GenexControlAddress, request: Record<string, unknown>): P
     });
     socket.on("end", () => resolve(answer.trim()));
     socket.on("error", reject);
+    socket.setTimeout(ANSWER_TIMEOUT_MS, () => {
+      socket.destroy();
+      reject(new Error(`Genex did not answer within ${ANSWER_TIMEOUT_MS / 1000} s`));
+    });
     socket.write(`${JSON.stringify({ ...request, token: address.token })}\n`);
   });
 }

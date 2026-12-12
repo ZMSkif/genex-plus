@@ -10,7 +10,7 @@ import { after, describe, it } from "node:test";
 import { type GenexControlCore, respond, startGenexControl } from "../../src/main/control/genex-control.ts";
 import { SessionActivityRole } from "../../src/shared/chat-activity.ts";
 import { CustomEvent, DELEGATED_PREFIX } from "../../src/shared/custom-events.ts";
-import { type EventData, type EventEnvelope, EventKind } from "../../src/shared/event-log.ts";
+import { type EventData, type EventEnvelope, EventKind, kindListed, recordKindOf } from "../../src/shared/event-log.ts";
 import {
   GENEX_CONTROL_FILE,
   type GenexControlAddress,
@@ -44,9 +44,28 @@ const custom = (eventType: string, payload: Record<string, unknown>) =>
 const mirrored = (payload: Record<string, unknown>) =>
   event({ type: EventKind.Custom, event_type: `${DELEGATED_PREFIX}${EngineId.ClaudeCode}`, payload });
 
-function fakeCore(): GenexControlCore & { sent: Array<[string, string | undefined]>; stopped: string[] } {
+/** Options of a store read the fake honours as the real store does. */
+type ReadOptions = { omit?: readonly string[]; tail?: boolean; limit?: number };
+
+/** The store's read of a log: kinds left out, then the newest `limit` when `tail`. */
+function readLog(log: EventEnvelope[], options: ReadOptions = {}): EventEnvelope[] {
+  const kept = options.omit ? log.filter((record) => !kindListed(recordKindOf(record.data), options.omit ?? [])) : log;
+  if (!options.limit) return kept;
+  return options.tail ? kept.slice(-options.limit) : kept.slice(0, options.limit);
+}
+
+/** Records of another session's chatter: engine telemetry a long chat is mostly made of. */
+const chatter = (count: number) =>
+  Array.from({ length: count }, () =>
+    mirrored({ role: SessionActivityRole.Builder, data: { parts: [{ type: "text", text: "…" }] } }),
+  );
+
+function fakeCore(
+  filler: EventEnvelope[] = [],
+): GenexControlCore & { sent: Array<[string, string | undefined]>; stopped: string[]; opened: number } {
   const log = [
     event({ type: EventKind.Messages, messages: [{ role: "user", content: "Make the cars red." }] }),
+    ...filler,
     mirrored({ role: SessionActivityRole.Planner, data: { parts: [{ type: "text", text: "On it: two workers." }] } }),
     custom(CustomEvent.RunStarted, { steps: ["Paint", "Drive"] }),
     custom(CustomEvent.WorkerStarted, {
@@ -63,6 +82,7 @@ function fakeCore(): GenexControlCore & { sent: Array<[string, string | undefine
   const core = {
     sent: [] as Array<[string, string | undefined]>,
     stopped: [] as string[],
+    opened: 0,
     store: {
       listThreads: async () => [
         {
@@ -72,7 +92,11 @@ function fakeCore(): GenexControlCore & { sent: Array<[string, string | undefine
           metadata: { kind: "game", project: GAME },
         },
       ],
-      listEvents: async () => log,
+      listEvents: async (_threadId: string, options?: ReadOptions) => {
+        const read = readLog(log, options);
+        core.opened += read.length;
+        return read;
+      },
     },
     sendUserMessage: async (text: string, options: { thread?: string }) => {
       core.sent.push([text, options.thread]);
@@ -169,6 +193,22 @@ describe("Genex control", () => {
     const [worker] = reply.result.workers;
     assert.equal(worker.title, "Paint the cars");
     assert.deepEqual([worker.doing.tool, worker.doing.on, worker.doing.running], ["Bash", "godot --headless", true]);
+  });
+
+  it("reads a long chat without opening its whole log", async () => {
+    const LONG = 60_000;
+    const core = fakeCore(chatter(LONG));
+    const read = await ask(core, JSON.stringify({ token: KEY, op: GenexControlOp.Read, threadId: CHAT }));
+    assert.deepEqual(
+      read.result.lines.map((line: { who: string; text: string }) => [line.who, line.text]),
+      [
+        ["person", "Make the cars red."],
+        ["lead", "On it: two workers."],
+      ],
+    );
+    const workers = await ask(core, JSON.stringify({ token: KEY, op: GenexControlOp.Workers, threadId: CHAT }));
+    assert.equal(workers.result.workers[0].doing.tool, "Bash");
+    assert.ok(core.opened < LONG, `opened ${core.opened} records of ${LONG}`);
   });
 
   const dirs: string[] = [];
