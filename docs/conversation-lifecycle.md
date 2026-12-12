@@ -214,7 +214,8 @@ chat turn; messages go to the run's lead ([live chat](#live-chat-during-a-build)
   CLI's own "interrupted before a result was received", so the woken turn's calls would otherwise
   all be lost. A worker is told at once when its turn ends while tasks of its own still run
   (`tasksStillRunning`, at most twice), so it waits for them or stops them, and no clock is guessed
-  for it; its input then holds for a running task as long as the CLI lets one run
+  for it; that line is pending like a steer, so one the CLI never starts lets the input end once the
+  hold below passes. Its input then holds for a running task as long as the CLI lets one run
   (`WORKER_BACKGROUND_HOLD_MS`, half an hour). A worker woken past its input that only says words
   keeps the report its turn ended with; one that calls a tool then fails (`failWokenWorker`). A tool
   that only waits ends early when one of the

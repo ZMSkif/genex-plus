@@ -2403,6 +2403,8 @@ export const BUILD_CHECKLIST_WORDS = {
   workingFor: (minutes: number) => t("Working · ~{minutes} min", { minutes }),
   workingRound: (round: number) => t("Working · round {round}", { round }),
   notAdded: t("Not added"),
+  /** A worker that finished, its work waiting on the lead's word. */
+  done: t("Done"),
   caption: (done: number, working: number) =>
     working ? t("{done} done · {working} working", { done, working }) : t("{done} done", { done }),
   finishing: (working: number) => (working ? t("Finishing up · {working} working", { working }) : t("Finishing up")),

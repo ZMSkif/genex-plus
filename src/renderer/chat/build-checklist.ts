@@ -9,11 +9,12 @@ import { buildTitle } from "../../shared/build-title.ts";
 import { LEAD_PART } from "../../shared/custom-events.ts";
 import { MINUTE_MS } from "../../shared/duration.ts";
 import type { RunSummary, RunTask } from "../../shared/run-summary.ts";
+import { WorkerEnd } from "../../shared/workers.ts";
 import { WorkerState } from "../run-graph.ts";
 import { BUILD_CHECKLIST_WORDS as WORDS } from "../words.ts";
 
 /** A row's mark: a tick once added, a dashed ring while it works, an empty ring otherwise. */
-export const PartMark = { Added: "added", Working: "working", Next: "next" } as const;
+export const PartMark = { Added: "added", Working: "working", Next: "next", Out: "out" } as const;
 export type PartMark = (typeof PartMark)[keyof typeof PartMark];
 
 /** One row of the checklist. */
@@ -52,12 +53,20 @@ function workingStatus(task: RunTask, now: number): string {
   return typeof task.round === "number" ? WORDS.workingRound(task.round) : WORDS.working;
 }
 
-/** A part's row: its work in the build, under way, or ended without it. */
+/** A worker whose work is out of the build: the lead rejected it, or it failed or was stopped. */
+const isLeftOut = (task: RunTask): boolean =>
+  task.rejected === true || task.state === WorkerEnd.Failed || task.state === WorkerEnd.Stopped;
+
+/**
+ * A part's row: its work in the build, under way, done and waiting on the lead's word (it may
+ * still go in), or out of the build.
+ */
 function partRow(task: RunTask, now: number): ChecklistRow {
   const row = { id: task.id, title: task.title };
   if (isWorking(task)) return { ...row, mark: PartMark.Working, status: workingStatus(task, now) };
   if (task.integrations > 0 || task.added === true) return { ...row, mark: PartMark.Added, status: WORDS.added };
-  return { ...row, mark: PartMark.Next, status: WORDS.notAdded };
+  if (isLeftOut(task)) return { ...row, mark: PartMark.Out, status: WORDS.notAdded };
+  return { ...row, mark: PartMark.Next, status: WORDS.done };
 }
 
 /** The save points the lead made, in the order it made them, each done under its label: Genex's autosaves are none. */
@@ -141,8 +150,8 @@ export function checklistGroups(list: BuildChecklist): ChecklistGroupRows[] {
   const workers = list.rows.slice(list.lead);
   const groups: ChecklistGroupRows[] = [
     { group: leadGroup, rows: list.rows.slice(0, list.lead) },
-    { group: ChecklistGroup.Agents, rows: workers.filter((row) => row.mark !== PartMark.Next) },
-    { group: ChecklistGroup.LeftOut, rows: workers.filter((row) => row.mark === PartMark.Next) },
+    { group: ChecklistGroup.Agents, rows: workers.filter((row) => row.mark !== PartMark.Out) },
+    { group: ChecklistGroup.LeftOut, rows: workers.filter((row) => row.mark === PartMark.Out) },
   ];
   return groups.filter((group) => group.rows.length > 0);
 }

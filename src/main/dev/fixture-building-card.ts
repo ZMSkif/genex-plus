@@ -10,7 +10,7 @@
 import { CustomEvent, customRecord, DELEGATED_PREFIX } from "../../shared/custom-events.ts";
 import { type EventData, EventKind } from "../../shared/event-log.ts";
 import { EngineId } from "../../shared/providers.ts";
-import { poolWorkerId, WorkerEnd, WorkerIsolation, WorkerStopCode } from "../../shared/workers.ts";
+import { poolWorkerId, WorkerEnd, WorkerIsolation, WorkerStopCode, WorkerVerdict } from "../../shared/workers.ts";
 import type { StudioCore } from "../studio-core.ts";
 import { FIXTURE_MODEL, fixtureRun, LEAD_ROW, leadSavePoint } from "./fixture-kit.ts";
 
@@ -205,6 +205,18 @@ function buildingLoop(project: string): EventData[] {
       stopCode: WorkerStopCode.StoppedByLead,
     }),
     ...begins(run, "world-2", "World: building facades", { replaces: "world" }),
+    // Done, and the lead has not said yet whether it uses the work: an agent, not left out.
+    ...begins(run, "rain", "Rain on the windshield"),
+    run(CustomEvent.WorkerFinished, { workerId: "rain", title: "Rain on the windshield", state: WorkerEnd.Done }),
+    // The lead read it and left it out.
+    ...begins(run, "drift", "Drift camera"),
+    run(CustomEvent.WorkerFinished, { workerId: "drift", title: "Drift camera", state: WorkerEnd.Done }),
+    run(CustomEvent.WorkerFinished, {
+      workerId: "drift",
+      title: "Drift camera",
+      state: WorkerEnd.Done,
+      verdict: WorkerVerdict.Rejected,
+    }),
   ];
 }
 

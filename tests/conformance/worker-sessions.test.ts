@@ -18,7 +18,7 @@ import { MINUTE_MS } from "../../src/shared/duration.ts";
 import { PermissionMode } from "../../src/shared/permissions.ts";
 import { AUTO_MODE_BUDGET } from "../../src/substrate/engines/claude-auto-mode.ts";
 import { ClaudeCodeEngine } from "../../src/substrate/engines/claude-code.ts";
-import { BACKGROUND_HOLD_MS } from "../../src/substrate/engines/claude-steer.ts";
+import { BACKGROUND_HOLD_MS, WORKER_BACKGROUND_HOLD_MS } from "../../src/substrate/engines/claude-steer.ts";
 import { claudeProjectDirName } from "../../src/substrate/engines/claude-permissions.ts";
 import { NeverTouchKind, type NeverTouchList } from "../../src/substrate/engines/never-touch.ts";
 import type {
@@ -686,5 +686,44 @@ describe("a worker waiting on its own background task", () => {
     assert.match(told[0]?.[0] ?? "", /wait for/);
     assert.equal(done.ok, true);
     assert.equal(done.summary, "Titan fell at 15 min in all three matches; committed.");
+  });
+
+  it("a worker whose reminder about its running tasks never starts a turn is not held forever: its input ends once its tasks' hold passes", async () => {
+    const f = await fixture();
+    const open: boolean[] = [];
+    const { inputClock, advance } = testClock();
+    const result = (text: string) => ({ type: "result", subtype: "success", is_error: false, result: text, usage: {} });
+    const tasks = (...descriptions: string[]) => ({
+      type: "system",
+      subtype: "background_tasks_changed",
+      tasks: descriptions.map((description, i) => ({ task_id: `t${i}`, task_type: "local_bash", description })),
+    });
+    const { fn } = stdinClaude(async function* (cli) {
+      yield {
+        type: "system",
+        subtype: "init",
+        model: "claude-opus-5",
+        session_id: "ses_w",
+        capabilities: ["msg_lifecycle_v1"],
+      };
+      const read = await cli.briefRead();
+      if (read) yield read;
+      yield tasks("A dev server");
+      yield result("Report: the menu works.");
+      advance(WORKER_BACKGROUND_HOLD_MS + 1);
+      open.push(await cli.inputOpen());
+    });
+    const engine = new ClaudeCodeEngine({
+      resolveCli: fixtureCodingCli,
+      engineHome: f.engineHome,
+      systemHome: path.join(f.root, "no-system-login"),
+      queryFn: fn,
+      protectedPaths: [path.dirname(f.engineHome)],
+      inputClock,
+    });
+    const worker = seat(f, PermissionMode.AcceptEdits);
+    const done = await engine.delegate({ prompt: "Fix the menu.", cwd: f.copy, worker } as never);
+    assert.deepEqual(open, [false], "the input ended though the reminder never started");
+    assert.equal(done.summary, "Report: the menu works.");
   });
 });

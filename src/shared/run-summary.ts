@@ -6,7 +6,7 @@ import { LoopProfile } from "./project-facts.ts";
 import { CustomEvent, DELEGATED_PREFIX } from "./custom-events.ts";
 import { EventKind, type EventEnvelope } from "./event-log.ts";
 import { t } from "./i18n.ts";
-import { isWorkerEnd } from "./workers.ts";
+import { isWorkerEnd, WorkerVerdict } from "./workers.ts";
 import {
   ExecutionStatus,
   executionActivity,
@@ -66,6 +66,8 @@ export interface RunTask {
   deadlineMs?: number | null;
   /** A worker's own end or the lead's verdict says its work is in the game, with no merge of the run's to record it. */
   added?: boolean;
+  /** The lead's verdict left its newest worker's work out of the game (`rejected`, and nothing of it went in). */
+  rejected?: boolean;
 }
 /**
  * Who established an interaction result (`run_interaction_evidence.source`). Wire values: the
@@ -547,6 +549,8 @@ const readWorkerStarted: RecordReader = (run, { payload, workerId }) => {
   const w = workerRow(run, workerId);
   w.title = string(payload.title) ?? w.title;
   w.state = "running";
+  // A worker started again is a new try: an earlier verdict on it no longer says where its work stands.
+  w.rejected = false;
 };
 
 /** A worker's end, or the lead's later verdict on it: how it ended, and whether its work is in the game. */
@@ -557,6 +561,7 @@ const readWorkerFinished: RecordReader = (run, { payload, workerId }) => {
   if (isWorkerEnd(payload.state)) w.state = payload.state;
   // Work in the game stays in the game: a rejection after it went in takes nothing out.
   if (payload.inGame === true || payload.merged === true) w.added = true;
+  if (payload.verdict === WorkerVerdict.Rejected) w.rejected = true;
 };
 
 /** A round waiting on its model provider: the wait moves its deadline on, so the one its start gave no longer holds. */
@@ -714,6 +719,7 @@ function groupTasks(workers: Map<string, Row>): Map<string, RunTask> {
     task.round = typeof w.round === "number" ? w.round : null;
     task.deadlineMs = typeof w.deadlineMs === "number" ? w.deadlineMs : null;
     if (w.added === true) task.added = true;
+    task.rejected = w.rejected === true && task.added !== true;
   }
   return tasks;
 }

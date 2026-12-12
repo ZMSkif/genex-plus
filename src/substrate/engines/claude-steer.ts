@@ -142,16 +142,28 @@ export function saidFrame(said: Omit<SteerMessage, "id">, notices: readonly stri
   return { type: "user" as const, message, parent_tool_use_id: null, ...sender };
 }
 
-/** Put a worker's owed line about its running tasks in its input; whether there was one. */
+/** A steer the session started: it counts as heard, and the caller hears it was delivered. */
+function deliverSteer(steer: SteerSession, id: string, onEvent: Parameters<SteerFeed["lifecycle"]>[1]): void {
+  steer.steered.push(id);
+  onEvent?.({ type: DelegateEventType.SteerDelivered, payload: { id } });
+}
+
+/** The pending id of Genex's line about a worker's running tasks: no message of the person's. */
+const TASK_REMINDER = "genex:tasks-still-running";
+
+/** Put a worker's owed line about its running tasks in its input, pending until it starts. */
 function remindOfTasks(
   work: ReturnType<typeof backgroundWork>,
   input: ReturnType<typeof steerInput>,
-  signal: AbortSignal,
+  pending: Map<string, string>,
   sessionId: string | undefined,
-): boolean {
-  const text = input.ended || signal.aborted ? null : work.reminder();
-  if (text) input.push(genexFrame(text, sessionId));
-  return text !== null;
+): void {
+  const text = input.ended ? null : work.reminder();
+  if (!text) return;
+  const frame = genexFrame(text, sessionId);
+  input.push(frame);
+  // Pending like a steer: its start holds the input for its turn, and one never started lets it end.
+  pending.set(frame.uuid, TASK_REMINDER);
 }
 
 /** A line of Genex's put in a session's input, to be read before its next turn. */
@@ -432,8 +444,7 @@ export function steerFeed(
         pending.delete(uuid);
         resultSinceSteer = false;
         holdOff();
-        steer.steered.push(id);
-        onEvent?.({ type: DelegateEventType.SteerDelivered, payload: { id } });
+        if (id !== TASK_REMINDER) deliverSteer(steer, id, onEvent);
       } else if (DROPPED.has(state)) pending.delete(uuid);
       settleInput();
     },
@@ -444,8 +455,8 @@ export function steerFeed(
         cancelStall = schedule(close, STEER_STALL_MS);
         return;
       }
-      // A worker's turn ended while its tasks still run: Genex tells it, and its next result settles the input.
-      resultSinceSteer = !remindOfTasks(work, input, signal, sessionId());
+      remindOfTasks(work, input, pending, sessionId());
+      resultSinceSteer = true;
       settleInput();
     },
     background(message) {

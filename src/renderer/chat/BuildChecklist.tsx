@@ -24,7 +24,9 @@ function RowWords({ row }: { row: ChecklistRow }): JSX.Element {
   return (
     <>
       <StepMark done={row.mark === PartMark.Added} working={row.mark === PartMark.Working} clear />
-      <span className={`line-clamp-2 min-w-0 flex-1 ${row.mark === PartMark.Next ? "text-ink-3" : "text-ink"}`}>
+      <span
+        className={`line-clamp-2 min-w-0 flex-1 ${row.mark === PartMark.Next || row.mark === PartMark.Out ? "text-ink-3" : "text-ink"}`}
+      >
         {row.title}
       </span>
       <span className="shrink-0 ps-2 text-ink-3">{row.status}</span>

@@ -204,12 +204,12 @@ describe("the Building card's checklist", () => {
     });
   });
 
-  it("asked to finish, says it is finishing, and a part that ended without its work says it was not added", () => {
+  it("asked to finish, says it is finishing, and a part that ended with its work not yet used says it is done: the lead may still add it", () => {
     const list = checklistOf(log);
     assert.equal(checklistCaption(list!, true), BUILD_CHECKLIST_WORDS.finishing(1));
     const settled = checklistOf([...log, worker(9, "cars", "Cars: clear-coat finish", { state: "done" })]);
     assert.equal(checklistCaption(settled!, true), BUILD_CHECKLIST_WORDS.finishing(0));
-    assert.deepEqual(settled?.rows[1]?.status, BUILD_CHECKLIST_WORDS.notAdded);
+    assert.deepEqual(settled?.rows[1]?.status, BUILD_CHECKLIST_WORDS.done);
   });
 
   it("lists nothing before a save point or a worker", () => {
@@ -230,13 +230,13 @@ describe("the Building card's checklist", () => {
     assert.deepEqual(rowsOf(checklistOf(pool)), [
       ["Raise the land", PartMark.Added, BUILD_CHECKLIST_WORDS.added],
       ["Light the valley", PartMark.Working, BUILD_CHECKLIST_WORDS.working],
-      ["Paint the sky", PartMark.Next, BUILD_CHECKLIST_WORDS.notAdded],
+      ["Paint the sky", PartMark.Out, BUILD_CHECKLIST_WORDS.notAdded],
     ]);
   });
 });
 
 describe("the building-card dev fixture", () => {
-  it("is a Loop still going whose card lists its lead's two save points, two parts added, one working and a restart on one row", async () => {
+  it("is a Loop still going whose card lists its lead's two save points, two parts added, one working, a restart on one row, one done and waiting on the lead, and one left out", async () => {
     const { seedBuildingCard } = await import("../../src/main/dev/fixture-building-card.ts");
     const log: EventEnvelope[] = [];
     let seq = 0;
@@ -266,8 +266,15 @@ describe("the building-card dev fixture", () => {
         ["Track and night city", PartMark.Added],
         ["Cars: clear-coat finish", PartMark.Working],
         ["World: building facades", PartMark.Working],
+        ["Rain on the windshield", PartMark.Next],
+        ["Drift camera", PartMark.Out],
       ],
     );
+    assert.deepEqual(list && checklistGroups(list).map((group) => [group.group, group.rows.length]), [
+      [ChecklistGroup.Plan, 4],
+      [ChecklistGroup.Agents, 5],
+      [ChecklistGroup.LeftOut, 1],
+    ]);
     // Flipped (no clock): the part at work showed its round's time left ("Working · ~25 min"); a Loop's
     // round has no deadline, so it shows its round.
     assert.equal(list?.rows[6]?.status, BUILD_CHECKLIST_WORDS.workingRound(2));
@@ -397,15 +404,32 @@ describe("the Building card with the lead's plan", () => {
       record(3, CustomEvent.WorkerFinished, "pool.w1", "Raise the land", { state: WorkerEnd.Done }),
       record(4, CustomEvent.WorkerFinished, "pool.w1", "Raise the land", { verdict: WorkerVerdict.Rejected }),
       record(5, CustomEvent.WorkerStarted, "pool.w2", "Light the valley"),
+      record(6, CustomEvent.WorkerStarted, "pool.w3", "Paint the sky"),
+      record(7, CustomEvent.WorkerFinished, "pool.w3", "Paint the sky", { state: WorkerEnd.Done }),
+      record(8, CustomEvent.WorkerStarted, "pool.w4", "Tune the bots"),
+      record(9, CustomEvent.WorkerFinished, "pool.w4", "Tune the bots", { state: WorkerEnd.Failed }),
     ];
     const list = checklistOf(log);
     assert.ok(list);
     assert.deepEqual(
-      checklistGroups(list).map((group) => [group.group, group.rows.map((row) => row.title)]),
+      checklistGroups(list).map((group) => [group.group, group.rows.map((row) => [row.title, row.status])]),
       [
-        [ChecklistGroup.Plan, PLAN],
-        [ChecklistGroup.Agents, ["Light the valley"]],
-        [ChecklistGroup.LeftOut, ["Raise the land"]],
+        [ChecklistGroup.Plan, PLAN.map((step, at) => [step, at === 0 ? BUILD_CHECKLIST_WORDS.working : ""])],
+        [
+          ChecklistGroup.Agents,
+          [
+            ["Light the valley", BUILD_CHECKLIST_WORDS.working],
+            // Done, and the lead has not said yet whether it uses the work: it may still go in.
+            ["Paint the sky", BUILD_CHECKLIST_WORDS.done],
+          ],
+        ],
+        [
+          ChecklistGroup.LeftOut,
+          [
+            ["Raise the land", BUILD_CHECKLIST_WORDS.notAdded],
+            ["Tune the bots", BUILD_CHECKLIST_WORDS.notAdded],
+          ],
+        ],
       ],
     );
   });
