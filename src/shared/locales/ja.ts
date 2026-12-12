@@ -2762,6 +2762,7 @@ export default {
   "Particles orbiting a faint signal": "かすかな信号のまわりを回る粒子",
   "Parts of the build": "ビルドのパート",
   "Save points": "セーブポイント",
+  "Left out of the build": "ビルドに入らなかったもの",
   Agents: "エージェント",
   Passed: "合格",
   "Passed {count}": "合格{count}",

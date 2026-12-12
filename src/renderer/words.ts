@@ -2419,7 +2419,10 @@ export const BUILD_CHECKLIST_WORDS = {
     plan: t("Plan"),
     "save-points": t("Save points"),
     agents: t("Agents"),
+    "left-out": t("Left out of the build"),
   },
+  /** The row that stands for the workers whose work is not in the build: pressing it shows them. */
+  leftOut: (count: number) => t("{count, plural, other {# left out}}", { count }),
 } as const;
 
 /** A finished build's one line in the chat and on Builds: which version of the game it is now. */

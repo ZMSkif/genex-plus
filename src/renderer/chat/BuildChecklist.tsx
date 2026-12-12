@@ -10,6 +10,7 @@ import { Icon } from "../ui/icons.tsx";
 import { BUILD_CHECKLIST_WORDS as WORDS } from "../words.ts";
 import {
   type BuildChecklist as Checklist,
+  ChecklistGroup,
   type ChecklistGroupRows,
   type ChecklistRow,
   checklistGroups,
@@ -33,6 +34,25 @@ function RowWords({ row }: { row: ChecklistRow }): JSX.Element {
 
 const ROW_CLASS = "flex w-full min-w-0 items-start gap-2.5 rounded-[8px] px-1 py-1 text-left text-chat-sub";
 
+/** The one row that stands for the workers left out of the build, until the person opens them. */
+function LeftOutRow({ count, onOpen }: { count: number; onOpen: () => void }): JSX.Element {
+  return (
+    <div data-build-group={ChecklistGroup.LeftOut} className="flex min-w-0 flex-col pt-1">
+      <button
+        type="button"
+        data-build-left-out
+        onClick={onOpen}
+        className={`${ROW_CLASS} cursor-pointer items-center text-ink-3 hover:bg-control-hover hover:text-control-text-hover`}
+      >
+        <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center">
+          <Icon name="more" size={14} />
+        </span>
+        {WORDS.leftOut(count)}
+      </button>
+    </div>
+  );
+}
+
 /** One group's rows (a press opens one on Builds), the earlier ones of a long group folded, under its head when `headed`. */
 function GroupList({
   group,
@@ -46,6 +66,8 @@ function GroupList({
   const [opened, setOpened] = useState(false);
   const { rows, hidden } = foldChecklist(group.rows, opened);
   const head = WORDS.groups[group.group];
+  if (group.group === ChecklistGroup.LeftOut && !opened)
+    return <LeftOutRow count={group.rows.length} onOpen={() => setOpened(true)} />;
   return (
     <div data-build-group={group.group} className="flex min-w-0 flex-col">
       {headed ? <div className="px-1 pt-1.5 pb-0.5 text-[11px] font-medium text-ink-3">{head}</div> : null}

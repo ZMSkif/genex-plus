@@ -2078,6 +2078,7 @@ export const MESSAGES = [
   "Leave the user name and password out of the address. Put a key under API key.",
   "Left",
   "Left out",
+  "Left out of the build",
   "Left out of your build",
   "Left {count, plural, one {# game} other {# games}} alone while they work.",
   "Left {game} alone while it works.",

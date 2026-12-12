@@ -390,6 +390,26 @@ describe("the Building card with the lead's plan", () => {
     );
   });
 
+  it("keeps the workers whose work is not in the build apart, after the rest, so they never read as the build's own steps", () => {
+    const log = [
+      ...started(),
+      record(2, CustomEvent.WorkerStarted, "pool.w1", "Raise the land"),
+      record(3, CustomEvent.WorkerFinished, "pool.w1", "Raise the land", { state: WorkerEnd.Done }),
+      record(4, CustomEvent.WorkerFinished, "pool.w1", "Raise the land", { verdict: WorkerVerdict.Rejected }),
+      record(5, CustomEvent.WorkerStarted, "pool.w2", "Light the valley"),
+    ];
+    const list = checklistOf(log);
+    assert.ok(list);
+    assert.deepEqual(
+      checklistGroups(list).map((group) => [group.group, group.rows.map((row) => row.title)]),
+      [
+        [ChecklistGroup.Plan, PLAN],
+        [ChecklistGroup.Agents, ["Light the valley"]],
+        [ChecklistGroup.LeftOut, ["Raise the land"]],
+      ],
+    );
+  });
+
   it("lists the lead's save points with no plan as their own group, and workers alone as one group", async () => {
     const workersOnly = checklistOf([
       custom(1, CustomEvent.RunStarted, { mode: "director" }),

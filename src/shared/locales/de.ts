@@ -2836,6 +2836,7 @@ export default {
   "Particles orbiting a faint signal": "Partikel, die ein schwaches Signal umkreisen",
   "Parts of the build": "Teile des Builds",
   "Save points": "Speicherpunkte",
+  "Left out of the build": "Nicht im Build",
   Agents: "Agenten",
   Passed: "Bestanden",
   "Passed {count}": "Bestanden: {count}",

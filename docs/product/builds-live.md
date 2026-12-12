@@ -36,7 +36,7 @@ tiles (maker's logo on assets), three then +N (at work: its agent's screen): sou
 cards list sounds. Left-out steps gather under “N left out”. A failed build check is a row; the lead is one only while
 it works itself. A pressed row opens under its unmoved header (arrows walk, Esc closes). Tries a pause cut off show Paused until added. **Follow up in chat** notes the
 next message to its build. Tabs (past three, a picker) and chat
-cards open earlier builds. The chat's Building card heads plan and agents apart, folds done rows
+cards open earlier builds. The chat's Building card heads plan, agents and left-out work apart, folds done rows
 past seven. Plan steps tick per save point (or show the lead's
 last words); done, it reads "Version N is in your game".
 

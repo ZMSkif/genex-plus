@@ -116,11 +116,12 @@ export function summaryTitle(summary: RunSummary | null | undefined): string {
   return buildTitle({ title: summary?.title ?? null, firstSavePoint });
 }
 
-/** The groups of the Building card's list: the lead's plan (or its save points) and the workers building parts. */
+/** The groups of the Building card's list: the lead's plan (or its save points), the workers, and the workers left out. */
 export const ChecklistGroup = {
   Plan: "plan",
   SavePoints: "save-points",
   Agents: "agents",
+  LeftOut: "left-out",
 } as const;
 export type ChecklistGroup = (typeof ChecklistGroup)[keyof typeof ChecklistGroup];
 
@@ -132,13 +133,16 @@ export interface ChecklistGroupRows {
 
 /**
  * The list in its groups, each with rows: the lead's own first (its plan's steps, or its save points
- * when it named no plan), then the workers. Kept apart so a worker on a step never reads as its copy.
+ * when it named no plan), then the workers, then the workers whose work is not in the build. Kept
+ * apart so a worker on a step never reads as its copy, and work left out never as the build's own.
  */
 export function checklistGroups(list: BuildChecklist): ChecklistGroupRows[] {
   const leadGroup = list.step ? ChecklistGroup.Plan : ChecklistGroup.SavePoints;
+  const workers = list.rows.slice(list.lead);
   const groups: ChecklistGroupRows[] = [
     { group: leadGroup, rows: list.rows.slice(0, list.lead) },
-    { group: ChecklistGroup.Agents, rows: list.rows.slice(list.lead) },
+    { group: ChecklistGroup.Agents, rows: workers.filter((row) => row.mark !== PartMark.Next) },
+    { group: ChecklistGroup.LeftOut, rows: workers.filter((row) => row.mark === PartMark.Next) },
   ];
   return groups.filter((group) => group.rows.length > 0);
 }

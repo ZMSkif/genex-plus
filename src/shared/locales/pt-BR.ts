@@ -2807,6 +2807,7 @@ export default {
   "Particles orbiting a faint signal": "Partículas orbitando um sinal fraco",
   "Parts of the build": "Partes do build",
   "Save points": "Pontos de salvamento",
+  "Left out of the build": "Fora do build",
   Agents: "Agentes",
   Passed: "Passou",
   "Passed {count}": "Aprovadas: {count}",

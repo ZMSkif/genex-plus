@@ -2601,6 +2601,7 @@ export default {
   "Particles orbiting a faint signal": "环绕微弱信号旋转的粒子",
   "Parts of the build": "构建的部分",
   "Save points": "保存点",
+  "Left out of the build": "未进入构建",
   Agents: "智能体",
   Passed: "通过",
   "Passed {count}": "通过 {count}",

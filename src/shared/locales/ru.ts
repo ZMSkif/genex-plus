@@ -2752,6 +2752,7 @@ export default {
   "Particles orbiting a faint signal": "Частицы кружат вокруг слабого сигнала",
   "Parts of the build": "Части сборки",
   "Save points": "Сохранения",
+  "Left out of the build": "Не вошли в сборку",
   Agents: "Агенты",
   Passed: "Пройдено",
   "Passed {count}": "Пройдено: {count}",
