@@ -680,7 +680,11 @@ names its `turn` and the request (`ask`). The Builds graph draws them as a tree 
 the chat gives each one line (`renderer/run-graph-workers.ts`, `chat/worker-lines.ts`); a director
 builder that ends done with a commit of its own says `delivered`, and the run's clean
 `integration_merge` of it reads as added on both. The next pool to open ends a worker an earlier
-scope left without an end (its harness restarted, or its session outlived the close's wait).
+scope left without an end (its session outlived the close's wait, or Genex or its harness restarted
+under it, which ends every session). One a restart cut off is stopped as Genex having restarted
+(`loop/workers/interrupted-prompts.ts`); a copy's work so far is committed and kept on its ref, and
+its copy left to the pool's close. A stopped, unmarked copy with work kept says on its line that
+`worker_mark` may still merge it.
 
 ### Workers in a run
 

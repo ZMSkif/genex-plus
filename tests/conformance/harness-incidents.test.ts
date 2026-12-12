@@ -680,6 +680,37 @@ describe("a run the loop died in, resumed (the full journal)", () => {
 });
 
 /**
+ * run_mxgu4z504nwi: Genex quit three times under a long run (the computer's session ending once),
+ * each time with copy workers at work. No pool closed: the app took their sessions with it, and the
+ * resumed run's pool found them still "running". It said they stopped because "the chat turn that
+ * started it ended", left their work uncommitted in their copies, off any ref, and its lead started
+ * every one of those tasks again from nothing, rejecting four of the copies unread.
+ */
+describe("copy workers cut off by a restart, resumed (run_mxgu4z504nwi)", () => {
+  it("RW1. a resumed run's lead heard its copy workers ended with their chat turn and redid their work: the restart is named, their work so far is kept on its ref and offered to worker_mark", async () => {
+    const { chatPool, delegation, gameRepo, poolHost, shell, start } = await import("../helpers/worker-pool-host.ts");
+    const { WorkerTool } = await import("../../src/shared/workers.ts");
+    const repo = await gameRepo();
+    const host = poolHost(repo);
+    const runId = "run_restarted";
+    const before = await chatPool(host, repo, { runId });
+    const id = await start(before, { title: "Rift altar", task: "Build the rift altar.", isolation: "copy" });
+    await writeFile(path.join(String(delegation(host, id).cwd), "altar.txt"), "half an altar\n");
+    // Genex quits: the pool never closes, and its sessions go with the app. The run resumes.
+    const resumed = await chatPool(host, repo, { runId });
+    const line = await resumed.call(WorkerTool.Status, { id });
+    assert.doesNotMatch(line, /chat turn that started it ended/, line);
+    assert.match(line, /Genex restarted/, line);
+    assert.match(line, new RegExp(`${WorkerTool.Mark} ${id} used`), line);
+    assert.match(line, /altar\.txt/, "the files its work so far changes");
+    const kept = await shell(`git show refs/studio/runs/${runId}/pool/${id}:altar.txt`, repo);
+    assert.equal(kept.stdout, "half an altar\n", "its work so far is on its ref");
+    assert.match(await resumed.call(WorkerTool.Mark, { id, verdict: "used" }), new RegExp(`Merged ${id}`));
+    assert.equal(await readFile(path.join(repo, "altar.txt"), "utf8"), "half an altar\n");
+  });
+});
+
+/**
  * "Research how to build this and write a plan, don't build yet", sent with Loop on, reached a
  * write-less interviewer whose only way forward was start_autopilot — hours of build to deliver
  * two documents. The chat's own session is a contractor now: it may launch a build, and does the

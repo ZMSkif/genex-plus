@@ -423,6 +423,43 @@ describe("the worker pool", { timeout: TEST_TIMEOUT_MS }, () => {
     assert.equal(stopped?.payload.turn, TURN, "and so does the end of the worker its turn's close stopped");
   });
 
+  it("a stopped copy's line offers its work so far to worker_mark; a reader's and a marked copy's do not", async () => {
+    const repo = await gameRepo();
+    const host = poolHost(repo);
+    const pool = await chatPool(host, repo);
+    const copy = await start(pool, { title: "Half done", task: "x", isolation: "copy" });
+    const reader = await start(pool, { title: "Looker", task: "x", isolation: "read" });
+    await writeFile(path.join(String(delegation(host, copy).cwd), "half.txt"), "half\n");
+    await pool.call(WorkerTool.Stop, { id: copy });
+    await pool.call(WorkerTool.Stop, { id: reader });
+    assert.match(await pool.call(WorkerTool.Status, { id: copy }), /its work so far is kept: worker_mark w1 used/);
+    assert.doesNotMatch(await pool.call(WorkerTool.Status, { id: reader }), /work so far/);
+    await pool.call(WorkerTool.Mark, { id: copy, verdict: "rejected" });
+    assert.doesNotMatch(await pool.call(WorkerTool.Status, { id: copy }), /work so far/, "a verdict settles it");
+  });
+
+  it("a pool opened after Genex restarted under its workers names the restart and keeps a copy's work so far, leaving the copy to the close", async () => {
+    const repo = await gameRepo();
+    const host = poolHost(repo);
+    const before = await chatPool(host, repo);
+    const copy = await start(before, { title: "Cut off", task: "x", isolation: "copy" });
+    const reader = await start(before, { title: "Looker", task: "x", isolation: "read" });
+    const dir = String(delegation(host, copy).cwd);
+    await writeFile(path.join(dir, "half.txt"), "half\n");
+    // No close: Genex quit, and the sessions went with it.
+    const later = await chatPool(host, repo, "msg-2");
+    const ref = `refs/studio/chat/${THREAD}/workers/${copy}`;
+    assert.equal((await shell(`git show ${ref}:half.txt`, repo)).stdout, "half\n", "its work so far is on its ref");
+    assert.equal(existsSync(dir), true, "its copy stays: a session still letting go may write in it");
+    assert.match(await later.call(WorkerTool.Status, { id: reader }), /stopped: Genex restarted while it worked/);
+    assert.match(await later.call(WorkerTool.Status, { id: copy }), /half\.txt/, "the files it changes are named");
+    assert.equal(host.recorder.paramsOf(HostMethod.EngineAbort).length, 0, "nothing is left to stop");
+    await writeFile(path.join(dir, "late.txt"), "late\n");
+    await later.close();
+    assert.equal(existsSync(dir), false, "the close removes the copy");
+    assert.equal((await shell(`git show ${ref}:late.txt`, repo)).stdout, "late\n", "with what it added since");
+  });
+
   it("a stop that reached the host before the worker's session registered is sent again until one is found", async () => {
     const repo = await gameRepo();
     let calls = 0;

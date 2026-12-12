@@ -20,7 +20,8 @@ import {
   WorkerStopCode,
   WorkerTool,
 } from "./contract.ts";
-import { handedBack, saidOf } from "./handback.ts";
+import { changedFiles, handedBack, saidOf } from "./handback.ts";
+import { INTERRUPTED_WORDS } from "./interrupted-prompts.ts";
 import { commitCopy, keepWork, markWorker, removeCopy } from "./pool-merge.ts";
 import { releaseInPlace } from "./in-place.ts";
 import { ended, scopeEnd, startWorker } from "./pool-start.ts";
@@ -88,9 +89,12 @@ export async function openPool(scope: WorkerScope): Promise<WorkerPool> {
     closing: false,
     handingBack: new Map(),
   };
-  // A worker an earlier scope left at work (its harness restarted under it) works no more.
-  for (const record of runningRecords(state))
-    await ended(state, record, WorkerState.Stopped, POOL_WORDS.turnEnded, null, scopeEnd(state));
+  // A worker an earlier scope left at work (Genex or its harness restarted under it, taking its
+  // session along) works no more; a copy's work so far is kept for `worker_mark`.
+  for (const record of runningRecords(state)) {
+    await keepSoFar(state, record);
+    await ended(state, record, WorkerState.Stopped, INTERRUPTED_WORDS.restarted, null, scopeEnd(state));
+  }
   // One that scope's close stopped, whose session outlived the wait and never ended, ends as stopped.
   for (const record of unendedStops(state)) await ended(state, record, record.state, record.error);
   return {
@@ -105,6 +109,18 @@ export async function openPool(scope: WorkerScope): Promise<WorkerPool> {
 function allowedAtOnce(settings: unknown): number {
   const asked = Math.floor(Number(settings));
   return Number.isFinite(asked) && asked >= 1 ? Math.min(asked, MAX_WORKERS_AT_ONCE) : MAX_WORKERS_AT_ONCE;
+}
+
+/**
+ * A copy a restart cut off: its work so far committed, the files it changes named, and kept on its
+ * ref. Its copy stays: after a harness-only restart its session may still be letting go, and the
+ * pool's close hands back what it adds (`handBack`).
+ */
+async function keepSoFar(state: PoolState, record: WorkerRecord): Promise<void> {
+  if (!record.worktree) return;
+  await commitCopy(state, record);
+  record.changed = await changedFiles(state, record);
+  await keepWork(state, record);
 }
 
 /** The workers a close stopped whose end was never recorded: no longer working, with no end time. */
@@ -163,10 +179,17 @@ function extraOf(record: WorkerRecord): string {
   if (record.state === WorkerState.WaitingForPerson && record.question) return POOL_WORDS.waiting(record.question);
   if (record.verdict) return POOL_WORDS.marked(record.verdict);
   if (record.state === WorkerState.Failed) return POOL_WORDS.failedWith(record.error ?? "");
-  if (record.state === WorkerState.Stopped) return POOL_WORDS.stoppedBy(record.error ?? POOL_WORDS.stoppedByLead);
+  if (record.state === WorkerState.Stopped) return stoppedExtra(record);
   if (record.state !== WorkerState.Done) return "";
   if (record.isolation !== WorkerIsolation.Copy) return record.error ?? "";
   return record.commit ? POOL_WORDS.ready(record.id) : POOL_WORDS.nothingChanged;
+}
+
+/** Why a worker stopped, and for an unmarked copy whose work so far is kept, that the lead may still merge it. */
+function stoppedExtra(record: WorkerRecord): string {
+  const why = POOL_WORDS.stoppedBy(record.error ?? POOL_WORDS.stoppedByLead);
+  const kept = record.isolation === WorkerIsolation.Copy && hasText(record.commit);
+  return kept ? `${why} · ${INTERRUPTED_WORDS.keptSoFar(record.id)}` : why;
 }
 
 /** One worker's line; in a list of every worker, an ended one's report is named by its first sentence. */

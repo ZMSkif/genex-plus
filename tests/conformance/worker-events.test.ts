@@ -9,6 +9,7 @@ import { readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { firstSentence } from "../../src/harness-seed/loop/workers/events.ts";
+import { INTERRUPTED_WORDS } from "../../src/harness-seed/loop/workers/interrupted-prompts.ts";
 import { forgetSandboxRefusals } from "../../src/harness-seed/loop/workers/sandbox-refusal.ts";
 import { CustomEvent } from "../../src/shared/custom-events.ts";
 import { graphKeyOf, turnGraphKey, turnOfGraphKey } from "../../src/shared/run-graph-events.ts";
@@ -303,14 +304,15 @@ describe("a worker an earlier chat turn left without an end", { timeout: TEST_TI
     turn: TURN,
   });
 
-  it("is ended on the turn that started it when the next pool opens, once", async () => {
+  it("is ended on the turn that started it when the next pool opens, once, saying Genex restarted under it", async () => {
     const repo = await gameRepo();
     const host = poolHost(repo);
     const first = await chatPool(host, repo);
     const id = await start(first, { title: "Read the code", task: "Find the game loop.", isolation: "read" });
     // The harness restarted under it: the first pool never closed, its record says it works.
     await chatPool(host, repo, "msg-2");
-    assert.deepEqual(endsOf(host, id), [stoppedByTheTurn(id, "Read the code")]);
+    const restarted = { ...stoppedByTheTurn(id, "Read the code"), stoppedBecause: INTERRUPTED_WORDS.restarted };
+    assert.deepEqual(endsOf(host, id), [restarted]);
     await chatPool(host, repo, "msg-3");
     assert.equal(endsOf(host, id).length, 1, "a second open writes no second end");
   });
