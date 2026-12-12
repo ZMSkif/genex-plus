@@ -35,6 +35,12 @@ const WORKER_GIT = {
   everyPathSince: (commit: unknown): string => `git diff --name-only --no-renames -z HEAD...${commitArg(commit)}`,
 } as const;
 
+/** Whether a tool's optional word says yes. */
+const isYes = (value: unknown): boolean =>
+  String(value ?? "")
+    .trim()
+    .toLowerCase() === "yes";
+
 /** The verdicts the lead may give, as it sends them. */
 const VERDICTS: readonly string[] = Object.values(WorkerVerdict);
 
@@ -155,11 +161,23 @@ async function mergeNow(state: PoolState, record: WorkerRecord, commit: string):
   return { text, settled: false };
 }
 
-/** The verdict on a copy worker: used merges its work (its copy goes after a clean merge), rejected drops it. */
-async function markCopy(state: PoolState, record: WorkerRecord, verdict: WorkerVerdict): Promise<Marked> {
+/**
+ * The verdict on a copy worker: used merges its work (its copy goes after a clean merge), rejected
+ * drops it, and used with `inFolder` (the lead brought the work in itself) merges nothing again.
+ */
+async function markCopy(
+  state: PoolState,
+  record: WorkerRecord,
+  verdict: WorkerVerdict,
+  inFolder: boolean,
+): Promise<Marked> {
   if (verdict === WorkerVerdict.Rejected) {
     await removeCopy(state, record);
     return { text: POOL_WORDS.rejected(record.id), settled: true };
+  }
+  if (inFolder) {
+    await removeCopy(state, record);
+    return { text: POOL_WORDS.inFolder(record.id), settled: true, merged: true };
   }
   const commit = await commitCopy(state, record);
   if (!commit) {
@@ -194,7 +212,7 @@ export async function markWorker(state: PoolState, args: AnyRecord): Promise<str
   if (verdict === WorkerVerdict.Rejected && wroteInGame(record)) return POOL_WORDS.inGameAlready(record.id);
   const marked =
     record.isolation === WorkerIsolation.Copy
-      ? await markCopy(state, record, verdict)
+      ? await markCopy(state, record, verdict, isYes(args.in_folder))
       : { text: POOL_WORDS.markedOnly(record.id, verdict), settled: true };
   if (marked.settled) record.verdict = verdict;
   if (marked.settled && hasText(args.note)) record.note = clip(args.note.trim(), CLIP_DETAIL);

@@ -752,6 +752,17 @@ describe("a Loop's lead that waited on its workers instead of resting (run_mxgu4
       assert.match(words, /in the language the person writes in/, words);
   });
 
+  it("RS4. a lead hears to split a large task into pieces no other worker's files touch, and to mark work it brought in by hand used, never rejected (run_mxjynss5j6ms: one worker on the bots for eight hours, 36 of 41 shown not added)", async () => {
+    const { openTools } = await import("../../src/harness-seed/loop/director/open/tool-specs.ts");
+    const { WorkerTool } = await import("../../src/shared/workers.ts");
+    const tools = openTools();
+    const start = tools.find((tool) => tool.name === WorkerTool.Start)?.description ?? "";
+    assert.match(start, /split a large task/i);
+    const mark = tools.find((tool) => tool.name === WorkerTool.Mark);
+    const properties = (mark?.parameters as { properties: Record<string, { description: string }> }).properties;
+    assert.match(properties.in_folder?.description ?? "", /brought its work into your folder yourself/);
+  });
+
   it("RS2. a Loop's first line tells its lead that a command running for minutes holds the person's messages", () => {
     for (const line of [LOOP_WORDS.started("A walk"), LOOP_WORDS.resumed("A walk")]) {
       assert.match(line, /holds the person's messages/, line);

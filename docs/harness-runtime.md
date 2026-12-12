@@ -656,6 +656,8 @@ never-touch list); only Ollama's tool loop, which keeps no session, opens no poo
   (`mergeNoFf`, conflicts listed and the merge aborted); a clean merge names the pictures the work
   changed, for the lead to look at before building on them. Conflicts, and the lead's uncommitted
   files the work also changes, go back to the lead with their names; `rejected` drops the copy.
+  Work the lead brought into its folder itself (a conflict it resolved) is marked `used` with
+  `in_folder: yes`: nothing merges again and the chat shows it added, never left out.
   A verdict stands once given, and a writer in place that finished and changed the game folder is
   in the game already (`WorkerRecord.changedGame`, from a fingerprint of the folder's working tree
   at its start and end through a throwaway index, `workers/game-change.ts`, both ends within the

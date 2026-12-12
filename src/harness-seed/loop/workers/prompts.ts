@@ -81,6 +81,9 @@ export interface StatusLine {
   extra: string;
 }
 
+/** What the lead says of a worker's work it brought into its folder itself: it went into the game. */
+const BROUGHT_IN_BY_HAND = `Once its work is in your folder by your hand, mark it used with in_folder yes, so the person sees it added: never rejected.`;
+
 /** What a run's lead hears as it starts a worker: its workers go on while it rests. */
 const WORKERS_OUTLAST_TURN =
   "Workers keep working when your turn ends, and Genex wakes you when one ends or the person writes: end your turn once nothing else is yours to do, rather than wait here.";
@@ -143,9 +146,11 @@ export const POOL_WORDS = {
   merged: (id: string) => `Merged ${id}'s work into your folder.`,
   nothingToMerge: (id: string) => `Marked ${id} used; it changed nothing, so there was nothing to merge.`,
   conflict: (id: string, files: readonly string[]) =>
-    `Not merged: ${id}'s work conflicts with yours in ${files.join(", ") || "files git did not name"}. The merge was undone. Resolve them yourself in your folder, or start a worker on it.`,
+    `Not merged: ${id}'s work conflicts with yours in ${files.join(", ") || "files git did not name"}. The merge was undone. Resolve them yourself in your folder, or start a worker on it. ${BROUGHT_IN_BY_HAND}`,
   dirty: (id: string, files: readonly string[]) =>
-    `Not merged: you have changes in ${files.join(", ")} that ${id}'s work also changes. Commit or put them aside, resolve them yourself in your folder, or start a worker on it.`,
+    `Not merged: you have changes in ${files.join(", ")} that ${id}'s work also changes. Commit or put them aside, resolve them yourself in your folder, or start a worker on it. ${BROUGHT_IN_BY_HAND}`,
+  inFolder: (id: string) =>
+    `Marked ${id} used: you brought its work into your folder yourself, so nothing was merged again; the person sees it added.`,
   mergeFailed: (id: string, why: string) => `Not merged: git refused ${id}'s work: ${why}`,
   claudeFolder: (id: string, files: readonly string[]) =>
     `Not merged: ${id}'s work changes Claude Code's own folder (${files.join(", ")}), which a session in the game would load as its settings and hooks; no worker's work brings that into the game. Mark it rejected, or redo the rest without those files.`,

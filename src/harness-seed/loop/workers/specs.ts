@@ -14,7 +14,7 @@ function startDescription(types: readonly WorkerType[], allowed: number): string
   const kinds = types.length
     ? ` Kinds of worker the plugins on offer declare (type): ${types.map((type) => `${type.id} (${type.description})`).join("; ")}.`
     : "";
-  return `Start a worker for one task, in the background: a reader in place (isolation read), a writer in its own copy that you merge with ${WorkerTool.Mark} (copy), or the one writer in place (lock). It works in this chat's permission mode with every plugin tool and connector you have, and sees nothing but its task. Up to ${allowed} at once (the person's Settings); answers its id at once.${kinds}`;
+  return `Start a worker for one task, in the background: a reader in place (isolation read), a writer in its own copy that you merge with ${WorkerTool.Mark} (copy), or the one writer in place (lock). It works in this chat's permission mode with every plugin tool and connector you have, and sees nothing but its task. Up to ${allowed} at once (the person's Settings); answers its id at once. Split a large task into pieces whose files no other worker changes, one worker each, so they run side by side and merge cleanly; one worker on a whole system works alone for hours.${kinds}`;
 }
 
 /** The six worker tools, with `worker_start` naming the kinds of worker on offer and how many may run at once. */
@@ -73,12 +73,15 @@ export function workerTools(types: readonly WorkerType[] = [], allowed: number =
     {
       name: WorkerTool.Mark,
       description:
-        "Your word on a finished worker: used merges a copy's work into your folder (conflicts come back to you), rejected drops it.",
+        "Your word on a finished worker: used merges a copy's work into your folder (conflicts come back to you), rejected drops work that is not in the game. The person sees used as added and rejected as not added.",
       parameters: {
         type: "object",
         properties: {
           id: text("The worker's id."),
           verdict: text("used | rejected"),
+          in_folder: text(
+            "Optional, with used: yes when you already brought its work into your folder yourself (a conflict you resolved, changes you copied over). Nothing is merged again.",
+          ),
           note: text(
             "Why, in one line. The person reads it in the chat beside the worker: plain words, no ids or tool names.",
           ),
