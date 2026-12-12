@@ -739,6 +739,19 @@ describe("a Loop's lead that waited on its workers instead of resting (run_mxgu4
     await Promise.all([run.close(), turn.close()]);
   });
 
+  it("RS3. the names the person reads on the Building card (a worker's title, a save point's label) are asked in their language, as the plan's steps are", async () => {
+    const { openTools } = await import("../../src/harness-seed/loop/director/open/tool-specs.ts");
+    const { WorkerTool } = await import("../../src/shared/workers.ts");
+    const tools = openTools();
+    const titleOf = (name: string, field: string) => {
+      const spec = tools.find((tool) => tool.name === name);
+      const properties = (spec?.parameters as { properties: Record<string, { description: string }> }).properties;
+      return properties[field]?.description ?? "";
+    };
+    for (const words of [titleOf(WorkerTool.Start, "title"), titleOf("save_point", "label")])
+      assert.match(words, /in the language the person writes in/, words);
+  });
+
   it("RS2. a Loop's first line tells its lead that a command running for minutes holds the person's messages", () => {
     for (const line of [LOOP_WORDS.started("A walk"), LOOP_WORDS.resumed("A walk")]) {
       assert.match(line, /holds the person's messages/, line);
