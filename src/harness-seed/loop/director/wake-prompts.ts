@@ -10,6 +10,14 @@ const GOAL_BOUNDS =
   "That goal is all of this Loop's work: add none the person didn't ask for, and finish once it is reached.";
 
 /**
+ * The lead's own hands, as the person waits on them: their message reaches it at its next step, so a
+ * command of its own that runs for minutes keeps them waiting that long (run_mxgu4z504nwi: a
+ * fifteen-minute check, a nine-minute sleep, three hours of worker_waits in one turn).
+ */
+const LEAD_FREE =
+  "The person writes to you while the Loop works, and a command of yours that runs for minutes holds the person's messages until it ends: give long builds, checks and imports to a worker, and end your turn while workers work; Genex wakes you when one ends or the person writes.";
+
+/**
  * The plan the chat named as it started the Loop, as the lead reads it: the person watches it on the
  * Building card ("Step 2 of 4 · …"), where each save point ticks the next step. Nothing without one.
  */
@@ -34,10 +42,10 @@ export const LOOP_WORDS = {
    * toward a shipped build (DeathWish).
    */
   started: (goal: string, steps: readonly string[] = []) =>
-    `The Loop started. Its goal: ${goal}\n${GOAL_BOUNDS}${planLine(steps)}`,
+    `The Loop started. Its goal: ${goal}\n${GOAL_BOUNDS}\n${LEAD_FREE}${planLine(steps)}`,
   /** A resumed Loop's first line. */
   resumed: (goal: string, steps: readonly string[] = []) =>
-    `The Loop resumed after a pause; workers from before it no longer run. Its goal: ${goal}\n${GOAL_BOUNDS}${planLine(steps)}`,
+    `The Loop resumed after a pause; workers from before it no longer run. Its goal: ${goal}\n${GOAL_BOUNDS}\n${LEAD_FREE}${planLine(steps)}`,
   /** The wrap-up turn the person's Finish starts. */
   finishAsked: "The person asked the Loop to finish: it closes when this turn ends.",
   /** The wrap-up turn a failed turn starts. */

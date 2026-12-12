@@ -883,7 +883,13 @@ nothing to wake it for pauses it, as a bare agent's turn ends and waits for the 
 word that asks for more of its goal goes on with it (`director.ts` `closeLeftOpen`; the
 chat's own session holds `resume_run`). Its last message is the summary, with no wrap-up turn after
 it, and the pause says so ("the lead's turn ended with nothing at work"). With
-workers or jobs at work the lead rests, and Genex wakes it when one ends. The run's jobs are read at
+workers or jobs at work the lead rests, and Genex wakes it when one ends. Its tools say so, since a
+lead that believed its workers would stop held one turn for hours of `worker_wait`s: a run's
+`worker_start` answers that its workers keep working when the turn ends and Genex wakes the lead
+(a chat turn's, that they stop with the turn), a run's `worker_wait` that ran out with workers at work
+adds that it may end its turn instead (`POOL_WORDS.mayRest`), and the Loop's first line says a
+command of its own that runs for minutes holds the person's messages, so long builds, checks and
+imports go to a worker (`LOOP_WORDS`). The run's jobs are read at
 once after each turn, then every 5 seconds (`activeWork`); a read the host could not answer counts as
 work, so only one that says no job runs pauses the Loop, and a job's end is read again at once before
 it does, so none is missed. The person's Finish, and a

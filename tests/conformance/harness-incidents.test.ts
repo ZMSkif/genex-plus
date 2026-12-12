@@ -711,6 +711,43 @@ describe("copy workers cut off by a restart, resumed (run_mxgu4z504nwi)", () => 
 });
 
 /**
+ * The same run's lead started six workers, thought "they'll stop if the turn ends, so I need to keep
+ * it alive", and held one turn for three hours: 36 four-minute worker_waits in a row, its own
+ * fifteen-minute checks and a nine-minute sleep among them, two context compactions. Each message
+ * the person sent waited for the command under way, and the lead was never free. A run's workers
+ * outlast the lead's turn, and Genex wakes it when one ends or the person writes: its tools say so.
+ */
+describe("a Loop's lead that waited on its workers instead of resting (run_mxgu4z504nwi)", () => {
+  it("RS1. a run's worker tools tell the lead its workers outlast its turn and that it may rest; a chat turn's say they end with it", async () => {
+    const { chatPool, gameRepo, poolHost } = await import("../helpers/worker-pool-host.ts");
+    const { WorkerTool } = await import("../../src/shared/workers.ts");
+    const repo = await gameRepo();
+    const run = await chatPool(poolHost(repo), repo, { runId: "run_resting" });
+    const started = await run.call(WorkerTool.Start, { title: "Ruins", task: "Read the ruins.", isolation: "read" });
+    assert.match(started, /^Started w1 \(read\)/, started);
+    assert.match(started, /keep working when your turn ends/, started);
+    assert.match(started, /wakes you/, started);
+    const waited = await run.call(WorkerTool.Wait, { seconds: "1" });
+    assert.match(waited, /w1/, waited);
+    assert.match(waited, /end your turn/, "a wait that ran out offers rest instead of another wait");
+    const turnRepo = await gameRepo();
+    const turn = await chatPool(poolHost(turnRepo), turnRepo);
+    const inTurn = await turn.call(WorkerTool.Start, { title: "Ruins", task: "Read the ruins.", isolation: "read" });
+    assert.match(inTurn, /stop when this turn ends/, inTurn);
+    assert.doesNotMatch(inTurn, /keep working when your turn ends/, inTurn);
+    assert.doesNotMatch(await turn.call(WorkerTool.Wait, { seconds: "1" }), /end your turn/);
+    await Promise.all([run.close(), turn.close()]);
+  });
+
+  it("RS2. a Loop's first line tells its lead that a command running for minutes holds the person's messages", () => {
+    for (const line of [LOOP_WORDS.started("A walk"), LOOP_WORDS.resumed("A walk")]) {
+      assert.match(line, /holds the person's messages/, line);
+      assert.match(line, /worker/, line);
+    }
+  });
+});
+
+/**
  * "Research how to build this and write a plan, don't build yet", sent with Loop on, reached a
  * write-less interviewer whose only way forward was start_autopilot — hours of build to deliver
  * two documents. The chat's own session is a contractor now: it may launch a build, and does the

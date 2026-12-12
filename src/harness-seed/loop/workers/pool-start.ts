@@ -204,7 +204,7 @@ export async function startWorker(state: PoolState, args: AnyRecord): Promise<st
     .finally(() => state.runs.delete(record.id));
   state.runs.set(record.id, work);
   await persist(state);
-  return withLines(POOL_WORDS.started(record.id, record.isolation), told);
+  return withLines(POOL_WORDS.started(record.id, record.isolation, Boolean(state.scope.runId)), told);
 }
 
 /** An answer with what the game's plugins said at the worker's moments after it. */

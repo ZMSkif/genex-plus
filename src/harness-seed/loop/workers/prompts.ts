@@ -81,10 +81,20 @@ export interface StatusLine {
   extra: string;
 }
 
+/** What a run's lead hears as it starts a worker: its workers go on while it rests. */
+const WORKERS_OUTLAST_TURN =
+  "Workers keep working when your turn ends, and Genex wakes you when one ends or the person writes: end your turn once nothing else is yours to do, rather than wait here.";
+
 /** Every answer the worker tools give the lead. */
 export const POOL_WORDS = {
-  started: (id: string, isolation: string) =>
-    `Started ${id} (${isolation}). Use ${WorkerTool.Wait} or ${WorkerTool.Status} to hear from it; other work can go on meanwhile.`,
+  /**
+   * A run's workers outlast the lead's turn and a chat turn's end with it: a Loop's lead that
+   * believed they would stop held one turn for three hours of worker_waits (run_mxgu4z504nwi).
+   */
+  started: (id: string, isolation: string, outlastsTurn: boolean) =>
+    `Started ${id} (${isolation}). Use ${WorkerTool.Wait} or ${WorkerTool.Status} to hear from it; other work can go on meanwhile. ${outlastsTurn ? WORKERS_OUTLAST_TURN : "Workers stop when this turn ends: hear from them before you end it."}`,
+  /** A run's wait that ran out with workers still at work: resting is the lead's other way to hear from them. */
+  mayRest: `They are still at work. You need not wait here: end your turn, and Genex wakes you when one ends or the person writes.`,
   tooMany: (running: number, allowed: number = MAX_WORKERS_AT_ONCE) =>
     `Not started: ${running} workers are running, and at most ${allowed} run at once. Wait for one to finish (${WorkerTool.Wait}), or stop one (${WorkerTool.Stop}).`,
   noTask: "Not started: give the worker a title and a task (everything it needs; it sees nothing else).",

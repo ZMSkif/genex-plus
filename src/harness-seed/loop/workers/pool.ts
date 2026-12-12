@@ -257,7 +257,10 @@ async function waitWorkers(state: PoolState, args: AnyRecord): Promise<string> {
     words.cancel();
   }
   const status = id ? await statusOf(state, id) : await everyLine(state, endedBefore);
-  return wrote ? `${WAIT_ENDED.workers}\n\n${status}` : status;
+  if (wrote) return `${WAIT_ENDED.workers}\n\n${status}`;
+  // A run's lead may rest instead of waiting again: its workers go on, and their ends wake it.
+  const mayRest = Boolean(state.scope.runId) && watched().some(isWorking);
+  return mayRest ? `${status}\n\n${POOL_WORDS.mayRest}` : status;
 }
 
 /** Every worker's line, and in full what each one that ended since `endedBefore` handed back. */
