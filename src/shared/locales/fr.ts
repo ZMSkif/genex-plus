@@ -2822,6 +2822,8 @@ export default {
   "Parts of the build": "Parties du build",
   "Save points": "Points de sauvegarde",
   "Left out of the build": "Hors du build",
+  "At work for {time}": "Au travail depuis {time}",
+  "Latest steps": "Dernières étapes",
   Agents: "Agents",
   Passed: "Réussi",
   "Passed {count}": "Réussies : {count}",

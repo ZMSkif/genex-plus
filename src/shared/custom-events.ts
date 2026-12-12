@@ -533,6 +533,8 @@ export interface DelegatedPayload extends RunScope {
   requestedModel?: string | null;
   model?: string | null;
   delegationId?: string;
+  /** A pool worker's key (`workerKeyOf`), on each record of its session. */
+  workerKey?: string;
   data?: DelegatedData;
 }
 

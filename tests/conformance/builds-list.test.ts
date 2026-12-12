@@ -21,10 +21,13 @@ import { buildRunGraph, type FinishCheckNode, FinishCheckState, GraphNodeKind } 
 import { buildTimeline } from "../../src/renderer/run-graph-builds.ts";
 import { graphAssetCards, leadWorking, partRows, StepState, stepWord } from "../../src/renderer/run-steps.ts";
 import { leadFace, leadNodeOf, readingNodes } from "../../src/renderer/run-tree.ts";
+import type { WorkerCall } from "../../src/renderer/worker-activity.ts";
 import { BUILD_CHECKLIST_WORDS, BUILD_LINE_WORDS, LEAD_WORDS, MADE_WORDS } from "../../src/renderer/words.ts";
 import { CustomEvent } from "../../src/shared/custom-events.ts";
+import { MINUTE_MS } from "../../src/shared/duration.ts";
 import { type EventEnvelope, EventKind } from "../../src/shared/event-log.ts";
 import { HealthFinding } from "../../src/shared/preview-contract.ts";
+import { workerKeyOf } from "../../src/shared/run-graph-events.ts";
 import { summarizeRun } from "../../src/shared/run-summary.ts";
 import { poolWorkerId, WorkerEnd, WorkerIsolation, WorkerVerdict } from "../../src/shared/workers.ts";
 
@@ -180,6 +183,33 @@ describe("the Builds list", () => {
     assert.deepEqual(titles(working), ["The archer draws the bow"]);
     assert.equal(working[0]?.mark, RowMark.Working);
     assert.ok(!titles(changes).includes("The archer draws the bow"));
+  });
+
+  it("says how long a worker at work has worked and the call it is making, as the chat words it", () => {
+    const { events } = loop();
+    const bow = events.at(-1);
+    assert.ok(bow);
+    // The bow's worker started at 09:13; ten minutes later it runs the game headless.
+    const now = Date.parse(bow.created_at) + 10 * MINUTE_MS;
+    const key = workerKeyOf({ runId: RUN, workerId: poolWorkerId("w3") }) ?? "";
+    const call: WorkerCall = {
+      id: "c",
+      at: bow.created_at,
+      doing: "Running a command",
+      did: "ran a command",
+      chip: "godot --headless",
+      running: true,
+    };
+    const input = inputOf(events, now);
+    const doing = buildsList({ ...input, activity: new Map([[key, { calls: [call] }]]) });
+    assert.equal(
+      named(doing.working, "The archer draws the bow").detail,
+      "10 min · Running a command: godot --headless",
+    );
+    // Between calls it says how it stands, after how long it has worked.
+    const between = buildsList({ ...input, activity: new Map([[key, { calls: [{ ...call, running: false }] }]]) });
+    const row = named(between.working, "The archer draws the bow");
+    assert.equal(row.detail, `10 min · ${listOf(events, now).working[0]?.detail?.split(" · ").at(-1)}`);
   });
 
   it("lists what changed newest first", () => {

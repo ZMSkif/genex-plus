@@ -2694,6 +2694,8 @@ export default {
   "Parts of the build": "빌드 파트",
   "Save points": "저장 지점",
   "Left out of the build": "빌드에서 빠진 것",
+  "At work for {time}": "{time}째 작업 중",
+  "Latest steps": "최근 단계",
   Agents: "에이전트",
   Passed: "통과",
   "Passed {count}": "통과 {count}",

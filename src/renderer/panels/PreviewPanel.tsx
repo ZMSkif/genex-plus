@@ -17,6 +17,8 @@ import { useSharedSnapshot } from "../use-shared-snapshot.ts";
  * `stage/` holds the pieces: the live page load and its probe, the native view's rectangle, the
  * build-problem strip, what waits for Live's Reload, the strip over the stage and its empty states.
  */
+import { WorkerActivityContext } from "./run-graph/worker-activity-context.ts";
+import { type WorkerActivity, workerActivity } from "../worker-activity.ts";
 import { keepBuilding, keepsBuildingOn } from "../keep-building.ts";
 import type { JSX, ReactNode } from "react";
 import { Activity, lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
@@ -240,7 +242,8 @@ function useStageGraph({
 }) {
   // The stage draws a thread's whole story, not the bounded all-threads tail: its log, and each of
   // the current run's workers' logs, are read in full once and then kept live.
-  const events = useStageLog(useDeferredValue(useEventLog((s) => threadLog(s, threadId))));
+  const log = useDeferredValue(useEventLog((s) => threadLog(s, threadId)));
+  const events = useStageLog(log);
   useEffect(() => {
     if (threadId) return studio().eventLog.watchThread(threadId);
   }, [threadId]);
@@ -308,8 +311,14 @@ function useStageGraph({
       settledKeys(events, history),
     );
   }, [events, threadId, runsRoot, history]);
-  return { history, graph, runGraph, earlierGraph, firstSaid };
+  // What the workers are doing, from the tail of the chat's log, only while Builds is shown.
+  // The stage's own log leaves the sessions' traces out, so the chat's whole log is read for them.
+  const activity = useMemo(() => (buildsVisible ? workerActivity(log, null) : NO_ACTIVITY), [log, buildsVisible]);
+  return { history, graph, runGraph, earlierGraph, firstSaid, activity };
 }
+
+/** No worker's calls: the Builds tab is not shown. */
+const NO_ACTIVITY: ReadonlyMap<string, WorkerActivity> = new Map();
 
 /** When a slow projection of the stage's graph was last sent, across stages: at most one in a while. */
 let slowGraphSentAt: number | null = null;
@@ -347,7 +356,7 @@ function useStageRun({
   buildsVisible: boolean;
 }) {
   const { selectedRun, select } = useHistorySelection(threadId);
-  const { history, graph, runGraph, earlierGraph, firstSaid } = useStageGraph({
+  const { history, graph, runGraph, earlierGraph, firstSaid, activity } = useStageGraph({
     project,
     threadId,
     runsRoot,
@@ -371,7 +380,7 @@ function useStageRun({
     }),
     [history, shownRun, select, latestRun],
   );
-  return { selectedRun, history, graph, runGraph, planning, tabs, earlierGraph, firstSaid };
+  return { selectedRun, history, graph, runGraph, planning, tabs, earlierGraph, firstSaid, activity };
 }
 
 /** The run whose pictures Live's own view shows (`picturesGraph`): the stage's run, else the newest earlier one with some. */
@@ -964,23 +973,25 @@ export function PreviewPanel({
       <StageAiBar project={project} on={flags} />
       <div className="relative min-h-0 flex-1 overflow-hidden bg-base">
         <div ref={slot} data-preview-slot className="absolute inset-0" />
-        <StageContents
-          project={project}
-          threadId={threadId}
-          graph={graph}
-          runGraph={runGraph}
-          view={{ ...flags, planning, loader: controls.loader, firstPlan }}
-          showSetup={!project && !engines.some(canBuildWith)}
-          beside={beside}
-          tabs={run.tabs}
-          boards={{ shop, design: design.board }}
-          onView={onView}
-          onNotice={onNotice}
-          onPlayBuild={showBuild}
-          onPlayGame={playsApp}
-          onResume={controls.run.toggle}
-          onCloseBeside={onCloseBeside}
-        />
+        <WorkerActivityContext.Provider value={run.activity}>
+          <StageContents
+            project={project}
+            threadId={threadId}
+            graph={graph}
+            runGraph={runGraph}
+            view={{ ...flags, planning, loader: controls.loader, firstPlan }}
+            showSetup={!project && !engines.some(canBuildWith)}
+            beside={beside}
+            tabs={run.tabs}
+            boards={{ shop, design: design.board }}
+            onView={onView}
+            onNotice={onNotice}
+            onPlayBuild={showBuild}
+            onPlayGame={playsApp}
+            onResume={controls.run.toggle}
+            onCloseBeside={onCloseBeside}
+          />
+        </WorkerActivityContext.Provider>
         <OwnLiveView game={loaded} on={flags} view={liveView} run={run} plugins={plugins} onNotice={onNotice} />
       </div>
     </div>

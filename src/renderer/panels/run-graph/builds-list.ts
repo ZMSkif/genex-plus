@@ -11,12 +11,22 @@
 import { type AssetKind, assetKind } from "../../../shared/game-assets.ts";
 import { t } from "../../../shared/i18n.ts";
 import { JobState } from "../../../shared/jobs.ts";
+import { workerKeyOf } from "../../../shared/run-graph-events.ts";
 import { type AssetInfo, type FinishCheckNode, FinishCheckState, type RunGraph } from "../../run-graph.ts";
 import { BLENDER_SOURCE } from "../../run-graph-assets.ts";
 import { type BuildCard, BuildOutcome, type BuildTimeline, placedWord } from "../../run-graph-builds.ts";
 import type { JobInfo } from "../../run-graph-workers.ts";
-import { type AssetCard, isLiveStep, type PartRow, runMayStillAdd, type Step, StepState } from "../../run-steps.ts";
+import {
+  type AssetCard,
+  elapsedWords,
+  isLiveStep,
+  type PartRow,
+  runMayStillAdd,
+  type Step,
+  StepState,
+} from "../../run-steps.ts";
 import { finishCheckFace, jobsTileStatus, LeadFace, type ReadingNodes } from "../../run-tree.ts";
+import type { WorkerActivity } from "../../worker-activity.ts";
 import { BUILD_LINE_WORDS, LEAD_WORDS, MADE_WORDS } from "../../words.ts";
 import { assetsStatus, isMaking } from "../inspector/asset-jobs.ts";
 import { GraphSelection } from "../inspector/selection.ts";
@@ -76,6 +86,8 @@ export interface BuildsListInput {
   /** what the lead is doing in one line (`leadLine`), the same the chat's Building card says; null when it said nothing */
   leadSays: string | null;
   now: number;
+  /** what the run's workers are doing, by worker key (`worker-activity.ts`); absent when unread */
+  activity?: ReadonlyMap<string, WorkerActivity>;
 }
 
 /** A row with where it sorts: its place in the log, later first. */
@@ -141,16 +153,36 @@ export function madeWords(cards: readonly AssetCard[]): string | null {
   return MADE_WORDS.many(counts);
 }
 
+/** The call a worker is making now, as the chat words it, with what it is on; null between calls. */
+function callNow(step: Step, input: BuildsListInput): string | null {
+  const key = workerKeyOf({ runId: input.graph.runId, workerId: step.facetId });
+  const call = key ? input.activity?.get(key)?.calls[0] : undefined;
+  if (!call?.running) return null;
+  return call.chip ? `${call.doing}: ${call.chip}` : call.doing;
+}
+
+/** A working worker's line: how long it has worked, then the call it is making, else how it stands. */
+function workingDetail(step: Step, placed: string, input: BuildsListInput): string {
+  const worked = elapsedWords(step.worker?.startedAt, null, input.now);
+  return [worked, callNow(step, input) ?? placed].filter(Boolean).join(" · ");
+}
+
+/** How a step's row stands in words: what it made once added, what it is doing while it works. */
+function stepDetail(step: Step, mark: RowMark, input: BuildsListInput): string | null {
+  if (mark === RowMark.Added) return madeWords(step.assets ?? []);
+  const placed = placedWord(step, input.timeline?.places.get(step.id), input.graph.active);
+  return mark === RowMark.Working ? workingDetail(step, placed, input) : placed;
+}
+
 /** A step's row. A step in the build says what it made; any other says how it stands. */
 function stepRow(step: Step, input: BuildsListInput): Placed {
   const mark = stepMark(step);
-  const place = input.timeline?.places.get(step.id);
   return {
     id: step.id,
     title: step.name,
     mark,
     at: stepAt(step),
-    detail: mark === RowMark.Added ? madeWords(step.assets ?? []) : placedWord(step, place, input.graph.active),
+    detail: stepDetail(step, mark, input),
     step,
     build: null,
     order: stepOrder(step),

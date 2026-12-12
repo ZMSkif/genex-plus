@@ -2437,6 +2437,12 @@ export const workersOnIt = (count: number): string =>
   t("{count, plural, one {# worker} other {# workers}} on it", { count });
 
 /** The lead's node and card: its name, and what it is doing by its face (`run-tree.ts` `LeadFace`). */
+/** A working worker's card: how long it has worked, and its latest calls. */
+export const WORKER_CALLS_WORDS = {
+  worked: (time: string) => t("At work for {time}", { time }),
+  latest: t("Latest steps"),
+};
+
 export const LEAD_WORDS = {
   name: t("The lead"),
   face: {

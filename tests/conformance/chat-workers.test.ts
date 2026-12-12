@@ -22,6 +22,7 @@ import { HostMethod } from "../../src/shared/harness-api.ts";
 import { PermissionMode } from "../../src/shared/permissions.ts";
 import { DispatchActionType, HarnessCapability } from "../../src/shared/protocol.ts";
 import { WORKER_ASK_CHARS, WorkerTool } from "../../src/shared/workers.ts";
+import { workerKeyOf } from "../../src/shared/run-graph-events.ts";
 import type { DelegateRequest, LiveToolResult } from "../../src/substrate/engines/types.ts";
 import { type CtxHandler, type CtxRecorder, ctxRecorder } from "../helpers/ctx-recorder.ts";
 import { gitFile } from "../helpers/git.ts";
@@ -455,11 +456,25 @@ describe("workers in a chat", () => {
       assert.deepEqual([seat.id, seat.title], ["w1", "Tune the jump"]);
       assert.deepEqual(workerToolsOf(workerRequests[0]), [], "a worker is never offered the worker tools");
       // Its words are a worker's in the chat, never the chat's own reply.
-      const roles = (await chat.core.store.listEvents(chat.threadId)).flatMap((event) => {
+      const log = await chat.core.store.listEvents(chat.threadId);
+      const roles = log.flatMap((event) => {
         const custom = customRecord(event.data);
         return custom?.event_type === CustomEvent.SessionActivity ? [String(custom.payload.role)] : [];
       });
       assert.ok(roles.includes(SessionActivityRole.Builder), `the worker reports as a worker: ${roles.join(", ")}`);
+      // Its live records name it as its own start record does, so the Builds tab shows what it is doing.
+      const started = log
+        .map((event) => customRecord(event.data))
+        .find((c) => c?.event_type === CustomEvent.WorkerStarted);
+      const key = started ? workerKeyOf(started.payload) : null;
+      assert.ok(key, "the worker's start names it");
+      const keys = log.flatMap((event) => {
+        const custom = customRecord(event.data);
+        return custom?.event_type === CustomEvent.SessionActivity && custom.payload.role === SessionActivityRole.Builder
+          ? [custom.payload.workerKey]
+          : [];
+      });
+      assert.ok(keys.length > 0 && keys.every((k) => k === key), `the worker's activity names it: ${String(keys)}`);
     } finally {
       await closeChatWorkers(chat.threadId, turn);
     }

@@ -2753,6 +2753,8 @@ export default {
   "Parts of the build": "Части сборки",
   "Save points": "Сохранения",
   "Left out of the build": "Не вошли в сборку",
+  "At work for {time}": "Работает {time}",
+  "Latest steps": "Последние шаги",
   Agents: "Агенты",
   Passed: "Пройдено",
   "Passed {count}": "Пройдено: {count}",

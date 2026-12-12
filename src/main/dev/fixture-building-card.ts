@@ -7,9 +7,11 @@
  * started: the start closes every run an earlier app left open, so a Loop still going written before
  * it would read as stopped.
  */
+import { SessionActivityRole } from "../../shared/chat-activity.ts";
 import { CustomEvent, customRecord, DELEGATED_PREFIX } from "../../shared/custom-events.ts";
 import { type EventData, EventKind } from "../../shared/event-log.ts";
 import { EngineId } from "../../shared/providers.ts";
+import { workerKeyOf } from "../../shared/run-graph-events.ts";
 import { poolWorkerId, WorkerEnd, WorkerIsolation, WorkerStopCode, WorkerVerdict } from "../../shared/workers.ts";
 import type { StudioCore } from "../studio-core.ts";
 import { FIXTURE_MODEL, fixtureRun, LEAD_ROW, leadSavePoint } from "./fixture-kit.ts";
@@ -128,6 +130,22 @@ function finishedLoop(project: string, loop: EarlierLoop): EventData[] {
 }
 
 /** The Loop: its lead's two save points, two parts added, one at work, one restarted. */
+/** A record of the cars' worker's session, keyed as its start record is, so its card lists its calls. */
+function workerCall(project: string, parts: Array<Record<string, unknown>>): EventData {
+  return {
+    type: EventKind.Custom,
+    event_type: `${DELEGATED_PREFIX}${EngineId.ClaudeCode}`,
+    payload: {
+      project,
+      role: SessionActivityRole.Builder,
+      delegationId: "fixture-building-card-cars",
+      workerKey: workerKeyOf({ runId: RUN_ID, workerId: CARS }),
+      kind: "assistant",
+      data: { parts },
+    },
+  };
+}
+
 function buildingLoop(project: string): EventData[] {
   const run = fixtureRun({ runId: RUN_ID, project });
   const stopped = "stopped by the director: the facades start again on the new street grid";
@@ -189,6 +207,14 @@ function buildingLoop(project: string): EventData[] {
         },
       },
     },
+    // What the cars' worker is doing: it read the paint shader, and runs the game headless now.
+    workerCall(project, [
+      { type: "tool_use", id: "cars-read", name: "Read", input: { file_path: "shaders/clear_coat.gdshader" } },
+    ]),
+    workerCall(project, [{ type: "tool_result", tool_use_id: "cars-read" }]),
+    workerCall(project, [
+      { type: "tool_use", id: "cars-run", name: "Bash", input: { command: "godot --headless --quit-after 600" } },
+    ]),
     ...begins(run, "world", "World: building facades"),
     roundEnds(run, "world", "World: building facades", stopped),
     run(CustomEvent.DirectorWorker, {

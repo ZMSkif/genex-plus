@@ -1,4 +1,5 @@
 /** The card of one step: its picture before and after, its tries, what the judges said and their notes, and its checks. */
+import { WorkerCalls } from "./SessionPanel.tsx";
 import type { JSX } from "react";
 import { useMemo, useState } from "react";
 import { t } from "../../../shared/i18n.ts";
@@ -10,7 +11,16 @@ import {
   runIdOf,
 } from "../../run-graph.ts";
 import { openingView, type ShotView, shotViews, viewBefore } from "../../run-graph-pictures.ts";
-import { isLiveStep, judgesOn, leadStopped, type PartRow, STATE_TONE, type Step, stepPill } from "../../run-steps.ts";
+import {
+  isLiveStep,
+  judgesOn,
+  leadStopped,
+  type PartRow,
+  STATE_TONE,
+  type Step,
+  StepState,
+  stepPill,
+} from "../../run-steps.ts";
 import { useStill } from "../../stills.ts";
 import { undoneBecause } from "../../words.ts";
 import { useRoundStill, useSavePointShot } from "../run-stills.ts";
@@ -238,6 +248,7 @@ function StepView(props: StepPanelProps & { node: IterationNode; onPick: (at: nu
       }
     >
       <StepStory step={step} node={node} />
+      {step.state === StepState.Building ? <WorkerCalls runId={graph.runId} step={step} worker={step.worker} /> : null}
       <NotesSection notes={node.notes} />
     </Panel>
   );

@@ -2602,6 +2602,8 @@ export default {
   "Parts of the build": "构建的部分",
   "Save points": "保存点",
   "Left out of the build": "未进入构建",
+  "At work for {time}": "已工作 {time}",
+  "Latest steps": "最近的步骤",
   Agents: "智能体",
   Passed: "通过",
   "Passed {count}": "通过 {count}",

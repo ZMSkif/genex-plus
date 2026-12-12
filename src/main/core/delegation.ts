@@ -50,7 +50,8 @@ import {
 } from "../../substrate/engines/types.ts";
 import { credentialHomes } from "../../substrate/credential-homes.ts";
 import { baseDenyRead } from "../../substrate/spawn.ts";
-import { WorkerTool, type WorkerType, workerLockKey } from "../../shared/workers.ts";
+import { poolWorkerId, WorkerTool, type WorkerType, workerLockKey } from "../../shared/workers.ts";
+import { workerKeyOf } from "../../shared/run-graph-events.ts";
 import { neverTouchList } from "./never-touch-list.ts";
 import { EngineKind } from "../../shared/engine-descriptor.ts";
 import { writableRoots } from "../../substrate/engines/never-touch.ts";
@@ -402,6 +403,16 @@ function askedScope(p: DelegateParams, grants: AskedGrants = p) {
   const selfCapture =
     grants.selfCapture ?? (attribution ? { runId: attribution.runId, facetId: attribution.agentId } : null);
   return delegationActivityScope({ ...p, ...grants, selfCapture });
+}
+
+/**
+ * The worker a seated worker's records are about, keyed as its own start record is
+ * (`workerKeyOf`), so the Builds tab can say what it is doing; nothing for any other session.
+ */
+function workerScope(worker: WorkerFinding | null): { workerKey?: string } {
+  if (!worker) return {};
+  const workerKey = workerKeyOf({ runId: worker.runId, turn: worker.turn, workerId: poolWorkerId(worker.id) });
+  return workerKey ? { workerKey } : {};
 }
 
 /**
@@ -1908,6 +1919,7 @@ export class DelegationService {
     const activityScope = {
       delegationId: uuidv7(),
       ...askedScope(p, { director, selfCapture }),
+      ...workerScope(worker),
     };
     const chatTurn = chatTurnOf(p, { director });
     const runControls = honouredRunControls(p);

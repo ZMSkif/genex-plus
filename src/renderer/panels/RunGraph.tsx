@@ -1,4 +1,5 @@
 import type { KeepBuildingTap } from "../keep-building.ts";
+import { useWorkerActivity } from "./run-graph/worker-activity-context.ts";
 import { PerformanceComponent, PerformanceMarkName } from "../../shared/performance.ts";
 import { markPerformance, PerformanceBoundary } from "../performance.tsx";
 /**
@@ -235,6 +236,7 @@ function OutcomePending(): JSX.Element {
 /** The list of a model, at `now`: its rows, and every row a press or an arrow can open, top to bottom. */
 function useList(model: BuildsModel, now: number, over: boolean) {
   const { graph, rows, outcome, timeline, face, lead, leadNode, finishCheck } = model;
+  const activity = useWorkerActivity();
   const assetJobs = useMemo(() => graphAssetCards(graph), [graph]);
   const list = useMemo(
     () =>
@@ -250,8 +252,9 @@ function useList(model: BuildsModel, now: number, over: boolean) {
         finishCheck,
         leadSays: leadLine(outcome, now),
         now,
+        activity,
       }),
-    [graph, rows, outcome, timeline, face, lead, leadNode, assetJobs, finishCheck, now],
+    [graph, rows, outcome, timeline, face, lead, leadNode, assetJobs, finishCheck, now, activity],
   );
   const selectable = useMemo(
     () => [...(over ? [GraphSelection.Final] : []), ...listRows(list).map((row) => row.id)],

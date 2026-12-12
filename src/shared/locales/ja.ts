@@ -2763,6 +2763,8 @@ export default {
   "Parts of the build": "ビルドのパート",
   "Save points": "セーブポイント",
   "Left out of the build": "ビルドに入らなかったもの",
+  "At work for {time}": "{time} 作業中",
+  "Latest steps": "最近のステップ",
   Agents: "エージェント",
   Passed: "合格",
   "Passed {count}": "合格{count}",

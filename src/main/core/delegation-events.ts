@@ -34,6 +34,8 @@ export interface ActivityScope {
   role: SessionActivityRole;
   runId?: string;
   facetId?: string;
+  /** A pool worker's key (`workerKeyOf`), on each of its records. */
+  workerKey?: string;
 }
 
 /**

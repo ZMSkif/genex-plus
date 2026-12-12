@@ -538,7 +538,7 @@ function chipFor(name: string, args: unknown): string | undefined {
 }
 
 /** A mirrored call's chip: its input when that is text, else the argument it names. */
-function inputChip(name: string, input: unknown): { chip?: string } {
+export function inputChip(name: string, input: unknown): { chip?: string } {
   if (typeof input === "string") return { chip: input };
   const chip = chipFor(name, input);
   return chip ? { chip } : {};
