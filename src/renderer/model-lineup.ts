@@ -197,6 +197,46 @@ const sameVersion = (a: Lineage, b: Lineage): boolean => a.major === b.major && 
 
 type Read = { model: LineupModel; lineage: Lineage };
 
+/**
+ * Engines whose default can move to another family with a new version (Codex: GPT-6.2-Sol, then
+ * GPT-6.3-Astra). Elsewhere a family is a tier the person chose (Claude's Opus over Sonnet), so a
+ * default replaces only its own family.
+ */
+const DEFAULT_CROSSES_FAMILIES: ReadonlySet<string> = new Set([EngineId.Codex]);
+
+/**
+ * Is `next` a later model in `previous`'s line: a newer version, in its family unless the engine's
+ * default moves between families? Undefined when either version cannot be read.
+ */
+export function succeeds(engine: string, previous: LineupModel, next: LineupModel): boolean | undefined {
+  const previousLine = lineageOf(engine, previous);
+  const nextLine = lineageOf(engine, next);
+  if (!previousLine || !nextLine) return undefined;
+  const sameLine = DEFAULT_CROSSES_FAMILIES.has(engine) || previousLine.family === nextLine.family;
+  return sameLine && isNewer(nextLine, previousLine);
+}
+
+/**
+ * Is `saved` from the generation `next` replaces: a later model in its line (`succeeds`), and the
+ * newest version of that line the catalog lists below `next`'s? Small families never are.
+ */
+export function replacedBy(
+  engine: string,
+  listed: readonly LineupModel[],
+  saved: LineupModel,
+  next: LineupModel,
+): boolean {
+  const savedLine = lineageOf(engine, saved);
+  const nextLine = lineageOf(engine, next);
+  if (!savedLine || !nextLine || isSmall(savedLine) || succeeds(engine, saved, next) !== true) return false;
+  const crosses = DEFAULT_CROSSES_FAMILIES.has(engine);
+  const inScope = (line: Lineage): boolean => (crosses ? !isSmall(line) : line.family === nextLine.family);
+  const below = listed
+    .map((model) => lineageOf(engine, model))
+    .filter((line): line is Lineage => line !== undefined && inScope(line) && isNewer(nextLine, line));
+  return below.every((line) => !isNewer(line, savedLine));
+}
+
 /** Of two rows for one family, the newer; for the same model, the provider default, else the first listed. */
 function preferred(kept: Read | undefined, next: Read): Read {
   if (!kept || isNewer(next.lineage, kept.lineage)) return next;
