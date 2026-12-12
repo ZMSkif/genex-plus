@@ -567,4 +567,124 @@ describe("a worker waiting on its own background task", () => {
     assert.equal(done.ok, true);
     assert.equal(done.summary, "Tests green, committed.");
   });
+
+  /** A worker whose session waits `waitMs` on a background task of its own after its first result, then wakes. */
+  async function workerWaiting(waitMs: number, woken: "acts" | "only words") {
+    const f = await fixture();
+    const reached: boolean[] = [];
+    const { inputClock, advance } = testClock();
+    const call = (id: string, name: string) => ({
+      type: "assistant",
+      message: { content: [{ type: "tool_use", name, id, input: { command: "check" } }] },
+    });
+    const answer = (id: string, content: string, isError = false) => ({
+      type: "user",
+      message: { content: [{ type: "tool_result", tool_use_id: id, is_error: isError, content }] },
+    });
+    const result = (text: string) => ({ type: "result", subtype: "success", is_error: false, result: text, usage: {} });
+    const tasks = (...types: string[]) => ({
+      type: "system",
+      subtype: "background_tasks_changed",
+      tasks: types.map((task_type, i) => ({ task_id: `t${i}`, task_type, description: "measure" })),
+    });
+    const { fn } = stdinClaude(async function* (cli) {
+      yield {
+        type: "system",
+        subtype: "init",
+        model: "claude-opus-5",
+        session_id: "ses_w",
+        capabilities: ["msg_lifecycle_v1"],
+      };
+      const read = await cli.briefRead();
+      if (read) yield read;
+      // A leftover monitor that no task list names (w30) holds nothing: the input ends at the report.
+      const listed = woken === "acts";
+      yield call("tu_measure", "Bash");
+      if (listed) yield tasks("local_bash");
+      yield answer("tu_measure", "Command running in background");
+      yield result("Report: the second visit loads 0.27 MB.");
+      advance(waitMs);
+      if (listed) yield tasks();
+      yield {
+        type: "user",
+        message: { content: [{ type: "text", text: "<task-notification>measurement done</task-notification>" }] },
+      };
+      if (woken === "acts") {
+        yield call("tu_read", "mcp__studio__unreal-editor__call_tool");
+        reached.push(await cli.inputOpen());
+        yield answer("tu_read", reached.at(-1) ? "read" : CUT_OFF_ANSWER, !reached.at(-1));
+        yield result("Measured: 21 s on Fast 4G, committed.");
+      } else {
+        yield { type: "assistant", message: { content: [{ type: "text", text: "That changes nothing." }] } };
+        yield result("That changes nothing.");
+      }
+    });
+    const engine = new ClaudeCodeEngine({
+      resolveCli: fixtureCodingCli,
+      engineHome: f.engineHome,
+      systemHome: path.join(f.root, "no-system-login"),
+      queryFn: fn,
+      protectedPaths: [path.dirname(f.engineHome)],
+      inputClock,
+    });
+    const worker = seat(f, PermissionMode.AcceptEdits);
+    const done = await engine.delegate({ prompt: "Measure the load.", cwd: f.copy, worker } as never);
+    return { done, reached };
+  }
+
+  it("a worker's 21-minute measurement in the background (w11, run_mxjynss5j6ms) still wakes it with the input open: it finishes in that turn, ok", async () => {
+    const { done, reached } = await workerWaiting(21 * MINUTE_MS, "acts");
+    assert.deepEqual(reached, [true], "the input stayed open for the measurement");
+    assert.equal(done.ok, true);
+    assert.equal(done.summary, "Measured: 21 s on Fast 4G, committed.");
+  });
+
+  it("a worker that reported, woken past its input by a leftover monitor and only saying words (w30, run_mxjynss5j6ms), keeps its report: ok", async () => {
+    const { done } = await workerWaiting(45 * MINUTE_MS, "only words");
+    assert.equal(done.ok, true, "words said past the input change no work");
+    assert.equal(done.summary, "Report: the second visit loads 0.27 MB.");
+  });
+
+  it("a worker that ends its turn while a task of its own still runs hears so from Genex at once, with no clock to guess: its next turn, the task stopped, is its delivery", async () => {
+    const f = await fixture();
+    const told: string[][] = [];
+    const result = (text: string) => ({ type: "result", subtype: "success", is_error: false, result: text, usage: {} });
+    const tasks = (...descriptions: string[]) => ({
+      type: "system",
+      subtype: "background_tasks_changed",
+      tasks: descriptions.map((description, i) => ({ task_id: `t${i}`, task_type: "local_bash", description })),
+    });
+    const { fn } = stdinClaude(async function* (cli) {
+      yield {
+        type: "system",
+        subtype: "init",
+        model: "claude-opus-5",
+        session_id: "ses_w",
+        capabilities: ["msg_lifecycle_v1"],
+      };
+      const read = await cli.briefRead();
+      if (read) yield read;
+      yield tasks("Bot matches, 3v3 x3");
+      yield result("Matches started; I'll report when they finish.");
+      told.push(await cli.said());
+      yield { type: "assistant", message: { content: [{ type: "text", text: "Waiting for the matches." }] } };
+      yield tasks();
+      yield result("Titan fell at 15 min in all three matches; committed.");
+    });
+    const engine = new ClaudeCodeEngine({
+      resolveCli: fixtureCodingCli,
+      engineHome: f.engineHome,
+      systemHome: path.join(f.root, "no-system-login"),
+      queryFn: fn,
+      protectedPaths: [path.dirname(f.engineHome)],
+      inputClock: testClock().inputClock,
+    });
+    const worker = seat(f, PermissionMode.AcceptEdits);
+    const done = await engine.delegate({ prompt: "Tune the bots.", cwd: f.copy, worker } as never);
+    assert.equal(told[0]?.length, 1, "Genex told it once, as its turn ended");
+    assert.match(told[0]?.[0] ?? "", /Bot matches, 3v3 x3/);
+    assert.match(told[0]?.[0] ?? "", /wait for/);
+    assert.equal(done.ok, true);
+    assert.equal(done.summary, "Titan fell at 15 min in all three matches; committed.");
+  });
 });

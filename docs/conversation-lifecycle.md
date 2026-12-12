@@ -208,12 +208,16 @@ chat turn; messages go to the run's lead ([live chat](#live-chat-during-a-build)
   input before the brief's own turn, whose Genex tool calls answer over it. Every Claude Code
   session, steered or not, is fed this way, and its input also stays open past a result while it
   still works in the background (`background_tasks_changed`, the CLI's housekeeping left out): a
-  running task at most `BACKGROUND_HOLD_MS` (a worker's `WORKER_BACKGROUND_HOLD_MS`, ten minutes, as
-  long as one foreground command may run), and a finished one's notice, which the CLI runs as a
+  running task at most `BACKGROUND_HOLD_MS`, and a finished one's notice, which the CLI runs as a
   turn of its own once the turn it ended in has no tool result left to join, up to
   `STEER_STALL_MS` for that turn to start. A Genex tool called once the input has ended gets the
   CLI's own "interrupted before a result was received", so the woken turn's calls would otherwise
-  all be lost. A tool that only waits ends early when one of the
+  all be lost. A worker is told at once when its turn ends while tasks of its own still run
+  (`tasksStillRunning`, at most twice), so it waits for them or stops them, and no clock is guessed
+  for it; its input then holds for a running task as long as the CLI lets one run
+  (`WORKER_BACKGROUND_HOLD_MS`, half an hour). A worker woken past its input that only says words
+  keeps the report its turn ended with; one that calls a tool then fails (`failWokenWorker`). A tool
+  that only waits ends early when one of the
   person's messages is handed over (`loop/person-wrote.ts`: a worker wait, a lead's wait for a busy
   reviewer, a plugin lock wait on the host), so the session reaches its next step in seconds and may
   wait again; a line of Genex's ends no wait. A message the chat wrote itself (any `origin`) or a

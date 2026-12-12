@@ -1662,6 +1662,7 @@ export class ClaudeCodeEngine implements Engine {
     // can be answered (Genex's tools and the host's permission answers go over the input).
     if (run.inputClosed) {
       run.wokeAfterEnd = true;
+      run.actedAfterEnd ||= callsTool(message);
       recordCutAfterTurn(message, run);
     }
     run.contextTokens = requestTokens(message) ?? run.contextTokens;
@@ -2063,6 +2064,10 @@ interface RunState {
   shell: SessionShell | null;
   /** What the session said at the result that closed its input, before anything woke it. */
   closedSummary: string | null;
+  /** Whether that result was ok: a worker woken later that only says words keeps it. */
+  closedOk: boolean | null;
+  /** Whether the session called a tool after a task woke it past its input: work that no answer reached. */
+  actedAfterEnd: boolean;
   /** Genex tool calls it made once woken, which no answer could reach (`DelegateResult.cutAfterTurn`). */
   cutAfterTurn: Array<{ tool: string; args: string }>;
 }
@@ -2095,6 +2100,8 @@ function newRunState(usage: Usage, cliInstallation: ClaudeInstallation): RunStat
     wokeAfterEnd: false,
     shell: null,
     closedSummary: null,
+    closedOk: null,
+    actedAfterEnd: false,
     cutAfterTurn: [],
   };
 }
@@ -2195,17 +2202,30 @@ function closeInput(run: RunState): void {
   if (run.inputClosed) return;
   run.inputClosed = true;
   run.closedSummary ??= run.summary;
+  run.closedOk ??= run.ok;
   run.control.release();
+}
+
+/** Whether an assistant message calls a tool. */
+function callsTool(message: Record<string, unknown>): boolean {
+  const blocks = (message as { message?: { content?: Array<Record<string, unknown>> } }).message?.content;
+  return Array.isArray(blocks) && blocks.some((block) => block?.type === SdkBlock.ToolUse);
 }
 
 /**
  * A worker's turn is its whole job: what its session did after a background task woke it, past its
  * input's end, is not its delivery, and the turn ends not ok, handing back what it said as its turn
- * ended. A lead or the chat is resumed by its own loop, and keeps its last result's verdict.
+ * ended. One woken that only said words (a leftover monitor's expiry after its report) changed
+ * nothing: it keeps the report and the verdict its turn ended with. A lead or the chat is resumed by
+ * its own loop, and keeps its last result's verdict.
  */
 function failWokenWorker(run: RunState, request: DelegateRequest): void {
   if (!run.wokeAfterEnd || !request.worker) return;
   run.summary = run.closedSummary ?? run.summary;
+  if (!run.actedAfterEnd && run.closedOk === true) {
+    run.ok = true;
+    return;
+  }
   run.ok = false;
   run.errorSubtype = StopReason.Error;
   run.errorText = MESSAGE.WokeAfterEnd;
@@ -2399,6 +2419,7 @@ function sessionPrompt(
     clock,
     () => closeInput(run),
     request.worker ? WORKER_BACKGROUND_HOLD_MS : BACKGROUND_HOLD_MS,
+    Boolean(request.worker),
   );
   return run.feed.prompt;
 }

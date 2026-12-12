@@ -44,12 +44,25 @@ export const BACKGROUND_HOLD_MS = MINUTE_MS;
 
 /**
  * The hold for a worker's session (`request.worker`): a worker's turn is its whole job, and one that
- * a task wakes after its input ended fails (`claude-code.ts` `failWokenWorker`). It may wait on a
- * background task (a long test run) as long as one foreground command could run
- * (`claude-code.ts` `SHELL_MAX_TIMEOUT_MS`). A worker that leaves a server running reports this
- * much later.
+ * a task wakes after its input ended and that acts then fails (`claude-code.ts` `failWokenWorker`).
+ * It may wait on a background task as long as the CLI lets one run: a background shell's longest
+ * timeout and a monitor's longest watch are half an hour (a load measurement over a slow network, a
+ * batch of simulated matches; a real run's ten-minute hold cut one off at 21 minutes). A worker that
+ * leaves a server running reports this much later.
  */
-export const WORKER_BACKGROUND_HOLD_MS = 10 * MINUTE_MS;
+export const WORKER_BACKGROUND_HOLD_MS = 30 * MINUTE_MS;
+
+/**
+ * How many times a worker that ends its turn while tasks of its own still run hears so before its
+ * input simply waits for them (`WORKER_BACKGROUND_HOLD_MS`): it decides, with no clock guessed for it.
+ */
+const MAX_TASK_REMINDERS = 2;
+/** The longest a running task is named in that line. */
+const TASK_NAME_CHARS = 120;
+
+/** What Genex tells a worker whose turn ended while tasks of its own still run: wait for them, or stop them. */
+export const tasksStillRunning = (tasks: readonly string[]): string =>
+  `Your turn ended while tasks you started still run in the background: ${tasks.join("; ")}. A worker's turn is its whole job, and nothing reaches you once it ends. If you need what they produce, wait for them now (a Monitor, or a foreground wait) and then finish your work; if you don't, stop them (TaskStop). Either way, end with your full report again: your last message is what the lead reads.`;
 
 /** The init capability of a CLI that reports each pushed message's lifecycle (2.1.281 does). */
 const MESSAGE_LIFECYCLES = "msg_lifecycle_v1";
@@ -127,6 +140,24 @@ export function saidFrame(said: Omit<SteerMessage, "id">, notices: readonly stri
   const message = { role: "user" as const, content: blocks(said.text, said.images ?? [], notices) };
   const sender = said.from === MessageFrom.Genex ? { isSynthetic: true as const } : { origin: HUMAN_ORIGIN };
   return { type: "user" as const, message, parent_tool_use_id: null, ...sender };
+}
+
+/** Put a worker's owed line about its running tasks in its input; whether there was one. */
+function remindOfTasks(
+  work: ReturnType<typeof backgroundWork>,
+  input: ReturnType<typeof steerInput>,
+  signal: AbortSignal,
+  sessionId: string | undefined,
+): boolean {
+  const text = input.ended || signal.aborted ? null : work.reminder();
+  if (text) input.push(genexFrame(text, sessionId));
+  return text !== null;
+}
+
+/** A line of Genex's put in a session's input, to be read before its next turn. */
+function genexFrame(text: string, sessionId: string | undefined) {
+  const frame = saidFrame({ text, from: MessageFrom.Genex });
+  return { ...frame, priority: NEXT_PRIORITY, uuid: randomUUID(), session_id: sessionId ?? "" };
 }
 
 /** The stills of a session's first message that have pixels. */
@@ -249,24 +280,41 @@ function userTasks(message: Record<string, unknown>): unknown[] {
   return tasks.filter((task) => (task as { ambient?: unknown } | null)?.ambient !== true);
 }
 
+/** A task's own words (its description, else its command), cut short; its id when it has neither. */
+function taskName(task: unknown): string {
+  const { description, command, task_id } = (task ?? {}) as Record<string, unknown>;
+  const words = [description, command, task_id].find((value) => typeof value === "string" && value.trim());
+  return typeof words === "string" ? words.trim().slice(0, TASK_NAME_CHARS) : "a background task";
+}
+
 /**
  * The session's background tasks, as its `background_tasks_changed` frames list them, and the
  * notice a task that ended owes it: the CLI puts the notice in at its next tool-result boundary
  * (priority `next`), or, when the turn has none left, runs it as a turn of its own after the result.
- * `backgroundHoldMs` is how long a task still running holds the input.
+ * `backgroundHoldMs` is how long a task still running holds the input; `remindTasks` (a worker's) has
+ * a result while tasks still run owe the session a line saying so.
  */
-function backgroundWork(backgroundHoldMs: number) {
+function backgroundWork(backgroundHoldMs: number, remindTasks = false) {
   let running = 0;
+  let named: string[] = [];
+  let reminded = 0;
   let wakeOwed = false;
   let wakeJoins = false;
   return {
     changed(message: Record<string, unknown>): void {
-      const now = userTasks(message).length;
-      if (now < running) {
+      const tasks = userTasks(message);
+      if (tasks.length < running) {
         wakeOwed = true;
         wakeJoins = false;
       }
-      running = now;
+      running = tasks.length;
+      named = tasks.map(taskName);
+    },
+    /** What a worker's result owes while tasks of its own still run ({@link tasksStillRunning}), or null. */
+    reminder(): string | null {
+      if (!remindTasks || running === 0 || reminded >= MAX_TASK_REMINDERS) return null;
+      reminded++;
+      return tasksStillRunning(named);
     },
     toolAnswered(): void {
       if (wakeOwed) wakeJoins = true;
@@ -300,7 +348,8 @@ function backgroundWork(backgroundHoldMs: number) {
  * `sessionId` names the session each message goes to;
  * `schedule` is the clock the stall runs on; `ended` hears once that the input has ended;
  * `backgroundHoldMs` is how long a task still running at a result holds it (a worker's is
- * `WORKER_BACKGROUND_HOLD_MS`).
+ * `WORKER_BACKGROUND_HOLD_MS`); with `remindTasks` (a worker), a result while tasks of its own still
+ * run has Genex tell the session so at once ({@link tasksStillRunning}), so it waits or stops them.
  */
 export function steerFeed(
   steer: SteerSession,
@@ -310,6 +359,7 @@ export function steerFeed(
   schedule: StallSchedule = realSchedule,
   ended: () => void = () => {},
   backgroundHoldMs: number = BACKGROUND_HOLD_MS,
+  remindTasks = false,
 ): SteerFeed {
   // The brief carries a uuid so the session says when it reads it: a resumed session first
   // answers what it had queued (a background task's notice), and that result is not the brief's.
@@ -322,7 +372,7 @@ export function steerFeed(
   const pending = new Map<string, string>();
   let resultSinceSteer = false;
   let cancelStall: (() => void) | null = null;
-  const work = backgroundWork(backgroundHoldMs);
+  const work = backgroundWork(backgroundHoldMs, remindTasks);
   const close = (): void => {
     if (input.ended) return;
     input.end();
@@ -394,7 +444,8 @@ export function steerFeed(
         cancelStall = schedule(close, STEER_STALL_MS);
         return;
       }
-      resultSinceSteer = true;
+      // A worker's turn ended while its tasks still run: Genex tells it, and its next result settles the input.
+      resultSinceSteer = !remindOfTasks(work, input, signal, sessionId());
       settleInput();
     },
     background(message) {

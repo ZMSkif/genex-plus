@@ -192,6 +192,8 @@ export interface StdinCli {
   inputOpen(): Promise<boolean>;
   /** The CLI's receipt that it read the brief (a lifecycle `started`), or null for a string prompt. */
   briefRead(): Promise<Record<string, unknown> | null>;
+  /** The words of every message the engine put in after the brief, in order. */
+  said(): Promise<string[]>;
 }
 
 /** A tick: what the engine does with the message it was last handed settles before the CLI goes on. */
@@ -226,6 +228,15 @@ export function stdinClaude(script: (cli: StdinCli) => AsyncGenerator<unknown>) 
         const brief = frames[0];
         if (!brief) return null;
         return { type: "command_lifecycle", command_uuid: brief.uuid, state: "started", uuid: `lc-${brief.uuid}` };
+      },
+      said: async () => {
+        await settled();
+        return frames.slice(1).map((frame) => {
+          const content = (frame.message as { content?: unknown } | undefined)?.content;
+          if (typeof content === "string") return content;
+          const blocks = Array.isArray(content) ? (content as Array<{ text?: unknown }>) : [];
+          return blocks.map((block) => (typeof block.text === "string" ? block.text : "")).join("\n");
+        });
       },
     };
     async function* stream() {
