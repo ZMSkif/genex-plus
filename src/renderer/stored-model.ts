@@ -4,6 +4,8 @@ import { STORAGE_KEYS, storageKeyFor } from "./storage.ts";
 import type { ThreadMeta } from "./types.ts";
 
 export const LAST_MODEL_KEY = STORAGE_KEYS.lastModel;
+/** The chat home's composer stands in for: its pin is the next new game's model. */
+export const HOME_CHAT_ID = "home";
 export const STUDIO_CHAT_MODEL_KEY = STORAGE_KEYS.studioChatModel;
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
 
@@ -31,6 +33,14 @@ export function storedChatModel(storage: Storage, threadId: string, meta: Thread
 /** The welcome's pick of the first model: the first game's chat opens on it, as on a pick made in a game chat. */
 export function rememberWelcomeModel(storage: Pick<globalThis.Storage, "setItem">, key: string): void {
   storage.setItem(LAST_MODEL_KEY, key);
+}
+
+/**
+ * Pins the model a chat opened with to that chat alone. Opening a chat is no pick: an older
+ * chat's model must not become the one new games inherit (it would undo `followProviderDefaults`).
+ */
+export function pinChatModel(storage: Storage, threadId: string, key: string, studio: boolean): void {
+  storage.setItem(studio ? STUDIO_CHAT_MODEL_KEY : storageKeyFor.threadModel(threadId), key);
 }
 
 /** A Studio pick never becomes the model new games inherit. */

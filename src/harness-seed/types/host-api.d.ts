@@ -792,6 +792,18 @@ export type ModelCatalogSource = 'provider' | 'cache';
 export type ModelCatalogProblemCode = 'provider' | 'timeout' | 'unsupported' | 'malformed';
 // ↑ src/shared/model-catalog.ts
 
+export type ModelCatalogStep = 'start' | 'list';
+// ↑ src/shared/model-catalog.ts
+
+/** Why the last read failed, where it stopped when the reader can tell, and how long it ran. */
+export interface ModelCatalogProblem {
+  code: ModelCatalogProblemCode;
+  message: string;
+  step?: ModelCatalogStep;
+  ms?: number;
+}
+// ↑ src/shared/model-catalog.ts
+
 /** Serializable catalog progress for Settings and the model picker. */
 export interface ModelCatalogStatus {
   state: ModelCatalogState;
@@ -799,7 +811,7 @@ export interface ModelCatalogStatus {
   refreshing: boolean;
   source?: ModelCatalogSource;
   refreshedAt?: number;
-  problem?: { code: ModelCatalogProblemCode; message: string };
+  problem?: ModelCatalogProblem;
 }
 // ↑ src/shared/model-catalog.ts
 
@@ -817,6 +829,9 @@ export interface CodingCliStatus {
 }
 // ↑ src/shared/coding-cli.ts
 
+export type CliInstallKind = 'installer' | 'npm' | 'homebrew' | 'app' | 'other';
+// ↑ src/shared/cli-install.ts
+
 /** Subscription engines only: which login Studio uses and the state of the external CLI. */
 export interface EngineAccount {
   /** env: a variable decides; isolated: Studio's own login; system: the CLI's own login, as used in Terminal. */
@@ -825,7 +840,15 @@ export interface EngineAccount {
   variable?: string;
   /** What signing out of Studio's own login leaves: the Terminal login, or no connection. */
   afterSignOut: "terminal" | "signed-out";
-  cli: { state: CodingCliStatus["state"]; version?: string; path?: string };
+  cli: {
+    state: CodingCliStatus["state"];
+    version?: string;
+    path?: string;
+    /** Codex only: who installed the selected copy, and so who updates it. */
+    install?: CliInstallKind;
+    /** Codex only: the latest stable release, when it is newer than `version`. */
+    latest?: string;
+  };
 }
 // ↑ src/shared/engine-descriptor.ts
 
