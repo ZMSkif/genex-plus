@@ -46,8 +46,9 @@ capabilities, escaping paths, symlinks and incompatible API versions are rejecte
 
 **This build's own plugins.** Besides upstream's seeds, `scripts/build-plugins.mjs` ships
 `hunyuan-web` (Tencent HY 3D's web studio; its `chrome` server is the pinned chrome-devtools-mcp
-started by `chrome-link.mjs` against the person's own Chrome, with usage statistics, CrUX and update
-checks off), `godot-studio` (studio-habit skills, the `log-asset` tool and the Tech Artist and QA
+started by `chrome-link.mjs` against the person's own Chrome, with usage statistics, CrUX, update
+checks, DevTools comments and file navigations off and network headers redacted, the flags in
+`chromeLinkArgs`), `godot-studio` (studio-habit skills, the `log-asset` tool and the Tech Artist and QA
 workers) and `elevenlabs` (voice lines and sound effects by API key, kept through its panel's
 `connect`: speech with `eleven_multilingual_v2` by default or `eleven_v4`, `eleven_v3`,
 `eleven_flash_v2_5`; sound effects with `eleven_text_to_sound_v3`, loops with v2, the only model
@@ -69,11 +70,19 @@ server fetches about 11.5 GB of weights from Hugging Face (ModelScope if that fa
 start, and stops after 20 idle minutes.
 `free-assets` searches Poly Haven's CC0 models, textures and HDRI skies (no key) and brings one in
 through `assets.deliver`, at 1k unless a tool call asks for 2k or 4k, with a `LICENSE.txt` naming
-the authors: files only from `dl.polyhaven.org` under plain relative names, all downloaded into
-plugin storage before any is delivered, into one folder per asset and resolution (a UUID made from
-both), so a second Add answers the files already there. Agents call `search` and `add`; the
-person uses its Free assets button and panel, whose pictures the backend fetches and hands over as
-data URLs (a panel loads nothing from the network).
+the authors and a `provenance.json` (each file's address, bytes and sha256). It takes files only from
+`dl.polyhaven.org` over https, under plain relative names of a known kind (glTF, bin, JPEG, PNG,
+HDR), at most 40 files and 600 MB an asset, each checked against the listing's size and md5 and its
+own first bytes (a glTF must be version 2 and name only the parts that came with it); a file listed
+off that host refuses the whole Add. Everything is downloaded into plugin storage before any of it
+is delivered, into one folder per asset and resolution (a UUID made from both), so a second Add
+answers the files already there, and two Adds of one asset at once download it once. A busy library
+(408, 425, 429, 5xx or a lost connection) is asked again up to three times, honouring
+`Retry-After`, within the call's own time (480 s for `add`, 170 s for search and the panel's
+actions). Agents call `search` and `add`; the person uses its Free assets button and panel, whose
+pictures the backend fetches and hands over as data URLs (a panel loads nothing from the network).
+Hunyuan's `fetch-model` declares `timeoutMs` 540000, checks the bytes are the kind its name says
+and keeps the studio's URL in `provenance.json` without its query.
 The web-studio plugins share one Browser section on their page (`browser-check.mjs`,
 `browser-panel.html` in `hunyuan-web`): remote debugging on, Chrome's Allow answered, signed in to
 the site (where a background tab lands), each a line with its state's dot. These plugins' panels mark

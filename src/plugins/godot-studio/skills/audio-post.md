@@ -29,6 +29,7 @@ ffmpeg -i in.wav -af loudnorm=I=-16:TP=-1.5:LRA=11:measured_I=<input_i>:measured
 - Cut a loop on a zero crossing; a short crossfade of the tail into the head hides a click:
   `-af afade=t=out:st=<len-0.05>:d=0.05`.
 - In Godot, an `.ogg` loops by its import option `loop=true` (Import dock, or the `.import`
-  file's `[params] loop=true`); set `loop_offset` when the intro should not repeat. A `.wav`
-  loops with `edit/loop_mode=1`.
+  file's `[params] loop=true`); set `loop_offset` (seconds) when the intro should not repeat. A
+  `.wav` loops with `edit/loop_mode=2` (Forward; 0 reads the loop from the WAV, 1 turns it off),
+  between `edit/loop_begin` and `edit/loop_end`, counted in samples (-1 is the end).
 - Log each processed file with `godot-studio__log-asset` (the source stays the original maker).
