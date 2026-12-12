@@ -25,6 +25,7 @@ import {
   steerFeed,
   steerSession,
   userFrame,
+  WORKER_BACKGROUND_HOLD_MS,
 } from "../../src/substrate/engines/claude-steer.ts";
 import { GENEX_MARK } from "../../src/substrate/engines/genex-mark-prompts.ts";
 import { credentialHomes } from "../../src/substrate/credential-homes.ts";
@@ -2815,6 +2816,43 @@ describe("a session's background tasks", () => {
     plain.feed.answered();
     assert.equal(plain.feed.ended, true);
     assert.equal(plain.ends(), 1);
+  });
+
+  it("a worker's input holds for its running task as long as a foreground command could run; any other session's a minute", async () => {
+    const stalls: Array<{ fire: () => void; ms: number }> = [];
+    const schedule = (fire: () => void, ms: number) => {
+      stalls.push({ fire, ms });
+      return () => {};
+    };
+    const answeredWithTask = async (backgroundHoldMs?: number) => {
+      const feed = steerFeed(
+        steerSession(() => {}),
+        userFrame("Run the tests", []),
+        new AbortController().signal,
+        () => "ses_steer",
+        schedule,
+        () => {},
+        backgroundHoldMs,
+      );
+      const input = feed.prompt[Symbol.asyncIterator]();
+      const brief = (await input.next()).value as Frame;
+      feed.initialized(steerInit(), false);
+      feed.lifecycle(lifecycle(brief, "started"), () => {});
+      feed.background(tasksNow(shell));
+      feed.answered();
+      return feed;
+    };
+
+    const worker = await answeredWithTask(WORKER_BACKGROUND_HOLD_MS);
+    assert.equal(worker.ended, false);
+    const workerHold = stalls.at(-1);
+    assert.equal(workerHold?.ms, WORKER_BACKGROUND_HOLD_MS);
+    workerHold?.fire();
+    assert.equal(worker.ended, true, "a task that outruns the worker's hold still ends its input");
+
+    const chat = await answeredWithTask();
+    assert.equal(chat.ended, false);
+    assert.equal(stalls.at(-1)?.ms, BACKGROUND_HOLD_MS, "a chat or a lead is resumed by its own loop");
   });
 
   it("a frame about background work before a result leaves an unread brief's stall standing", async () => {

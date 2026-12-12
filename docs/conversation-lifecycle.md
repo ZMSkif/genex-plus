@@ -208,7 +208,8 @@ chat turn; messages go to the run's lead ([live chat](#live-chat-during-a-build)
   input before the brief's own turn, whose Genex tool calls answer over it. Every Claude Code
   session, steered or not, is fed this way, and its input also stays open past a result while it
   still works in the background (`background_tasks_changed`, the CLI's housekeeping left out): a
-  running task at most `BACKGROUND_HOLD_MS`, and a finished one's notice, which the CLI runs as a
+  running task at most `BACKGROUND_HOLD_MS` (a worker's `WORKER_BACKGROUND_HOLD_MS`, ten minutes, as
+  long as one foreground command may run), and a finished one's notice, which the CLI runs as a
   turn of its own once the turn it ended in has no tool result left to join, up to
   `STEER_STALL_MS` for that turn to start. A Genex tool called once the input has ended gets the
   CLI's own "interrupted before a result was received", so the woken turn's calls would otherwise

@@ -34,12 +34,22 @@ export const STEER_STALL_MS = 30 * SECOND_MS;
 
 /**
  * How long a session that answered while a task of its own still runs in the background keeps its
- * input open for it: the CLI's own wait on such a shell once its input has ended
- * (`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS`). The CLI's wait starts only then, so a shell that outruns
- * this hold may still wake the session, its Genex calls cut (`claude-code.ts` `wokeAfterEnd`); a
- * server the CLI would not wait on (a dev server left running) holds it this long too.
+ * input open for it (a worker's: `WORKER_BACKGROUND_HOLD_MS`), as long as the CLI's own wait on
+ * such a shell once its input has ended (`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS`). The CLI's wait
+ * starts only then, so a shell that outruns this hold may still wake the session, its Genex calls
+ * cut (`claude-code.ts` `wokeAfterEnd`); a server the CLI would not wait on (a dev server left
+ * running) holds it this long too. A chat or a lead woken that way is resumed by its own loop.
  */
 export const BACKGROUND_HOLD_MS = MINUTE_MS;
+
+/**
+ * The hold for a worker's session (`request.worker`): a worker's turn is its whole job, and one that
+ * a task wakes after its input ended fails (`claude-code.ts` `failWokenWorker`). It may wait on a
+ * background task (a long test run) as long as one foreground command could run
+ * (`claude-code.ts` `SHELL_MAX_TIMEOUT_MS`). A worker that leaves a server running reports this
+ * much later.
+ */
+export const WORKER_BACKGROUND_HOLD_MS = 10 * MINUTE_MS;
 
 /** The init capability of a CLI that reports each pushed message's lifecycle (2.1.281 does). */
 const MESSAGE_LIFECYCLES = "msg_lifecycle_v1";
@@ -243,8 +253,9 @@ function userTasks(message: Record<string, unknown>): unknown[] {
  * The session's background tasks, as its `background_tasks_changed` frames list them, and the
  * notice a task that ended owes it: the CLI puts the notice in at its next tool-result boundary
  * (priority `next`), or, when the turn has none left, runs it as a turn of its own after the result.
+ * `backgroundHoldMs` is how long a task still running holds the input.
  */
-function backgroundWork() {
+function backgroundWork(backgroundHoldMs: number) {
   let running = 0;
   let wakeOwed = false;
   let wakeJoins = false;
@@ -268,11 +279,12 @@ function backgroundWork() {
     },
     /**
      * How long the input waits past a result: for a message the CLI took (`unread`) or a task's
-     * notice to start a turn, and for a task still running. Zero when nothing is owed.
+     * notice to start a turn, and for a task still running (`backgroundHoldMs`). Zero when nothing
+     * is owed.
      */
     holdMs(unread: boolean): number {
       const startOwed = unread || wakeOwed ? STEER_STALL_MS : 0;
-      return Math.max(startOwed, running > 0 ? BACKGROUND_HOLD_MS : 0);
+      return Math.max(startOwed, running > 0 ? backgroundHoldMs : 0);
     },
   };
 }
@@ -286,7 +298,9 @@ function backgroundWork() {
  * the turn's own do (CLI 2.1.318 answers a call made past the input's end "interrupted before a
  * result was received").
  * `sessionId` names the session each message goes to;
- * `schedule` is the clock the stall runs on; `ended` hears once that the input has ended.
+ * `schedule` is the clock the stall runs on; `ended` hears once that the input has ended;
+ * `backgroundHoldMs` is how long a task still running at a result holds it (a worker's is
+ * `WORKER_BACKGROUND_HOLD_MS`).
  */
 export function steerFeed(
   steer: SteerSession,
@@ -295,6 +309,7 @@ export function steerFeed(
   sessionId: () => string | undefined,
   schedule: StallSchedule = realSchedule,
   ended: () => void = () => {},
+  backgroundHoldMs: number = BACKGROUND_HOLD_MS,
 ): SteerFeed {
   // The brief carries a uuid so the session says when it reads it: a resumed session first
   // answers what it had queued (a background task's notice), and that result is not the brief's.
@@ -307,7 +322,7 @@ export function steerFeed(
   const pending = new Map<string, string>();
   let resultSinceSteer = false;
   let cancelStall: (() => void) | null = null;
-  const work = backgroundWork();
+  const work = backgroundWork(backgroundHoldMs);
   const close = (): void => {
     if (input.ended) return;
     input.end();

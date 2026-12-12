@@ -132,9 +132,10 @@ tool list follows. Which shell a Windows turn has is its tool list's to say.
 No session gets Claude Code's own sub-agents (`Agent`, `Task`), in any mode or seat: Genex runs the
 workers, under the person's ceiling and the chat's mode (`disallowedToolsFor`).
 
-A session's own background shells end a minute after its turn goes idle
-(`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS`); something that must keep running (a long build, a server,
-a headless run) is a job (see Jobs below).
+A session's own background shells end a minute after its input ends
+(`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS`), which Genex holds open past the turn's answer while they
+run: a minute, ten for a worker (conversation lifecycle); something that must keep running (a long
+build, a server, a headless run) is a job (see Jobs below).
 
 A lead with `leadAsks` (`leadAskingOptions`) starts in its chat's Auto, Accept edits
 or Bypass (what Claude Code asks in any mode, such as a dangerous `rm`, is carded as for the chat's

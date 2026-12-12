@@ -39,12 +39,14 @@ import type { Usage } from "../types.ts";
 import type { ModelTokenUsage } from "../../shared/event-log.ts";
 import { claudeAuthStatus, type ClaudeAuthStatus } from "./claude-cli.ts";
 import {
+  BACKGROUND_HOLD_MS,
   briefFrame,
   type StallSchedule,
   steerFeed,
   steerSession,
   type SteerFeed,
   type SteerSession,
+  WORKER_BACKGROUND_HOLD_MS,
 } from "./claude-steer.ts";
 import { autoModeRules } from "./claude-auto-mode.ts";
 import {
@@ -236,8 +238,11 @@ const USAGE_FRESH_MS = MINUTE_MS;
 /** How often a running session's telemetry (context, models) is read again. */
 const TELEMETRY_INTERVAL_MS = 30 * SECOND_MS;
 /**
- * How long a finished session waits on shells it left in the background, as the CLI's env reads
- * it. 0 would mean wait forever: a dev server left running would hold the build to its deadline.
+ * How long a finished session waits on shells it left in the background once its input has ended,
+ * as the CLI's env reads it; Genex holds the input open past the result while they run first
+ * (claude-steer.ts `BACKGROUND_HOLD_MS`, a worker's `WORKER_BACKGROUND_HOLD_MS`). 0 would mean wait
+ * forever: a dev server left running would hold the build to its deadline. A worker's is not raised:
+ * a task that ends in this wait wakes the session past its input, which fails a worker.
  */
 const BG_WAIT_CEILING_MS = String(MINUTE_MS);
 /** The variable that tells Claude Code on Windows which Git Bash to run its Bash tool in. */
@@ -1504,9 +1509,9 @@ export class ClaudeCodeEngine implements Engine {
       // its own, so an existing sign-in on this Mac just works. The SDK env REPLACES the
       // subprocess environment, so the process.env spread must come first. The bg-wait
       // ceiling: a dev server the contractor left in a background shell would otherwise hold
-      // the finished build open until the deadline — a minute after the main thread goes
-      // idle, background shells get 5s of grace and the run ends. (0 means wait forever,
-      // never that.)
+      // the finished build open until the deadline — a minute after the session's input ends
+      // (Genex's hold past the result, claude-steer.ts), background shells get 5s of grace and
+      // the run ends. (0 means wait forever, never that.)
       // On Windows the CLI is handed Genex's Git Bash (`#gitBashEnv`).
       env: this.#sessionEnv(cliInstallation.env, login, {
         ...(await this.#gitBashEnv(cliInstallation.env)),
@@ -2383,7 +2388,8 @@ function sessionPrompt(
   if (request.compact) return COMPACT_COMMAND;
   // Every session is fed through an input Genex holds (claude-steer.ts `steerFeed`): a resumed one
   // may first answer what it had queued, and any may leave work in the background whose calls of
-  // Genex's tools need it open.
+  // Genex's tools need it open. A worker's holds longer for that work: its turn is its whole job,
+  // where a chat or a lead woken later is resumed by its own loop.
   const session = steer ?? steerSession(() => {});
   run.feed = steerFeed(
     session,
@@ -2392,6 +2398,7 @@ function sessionPrompt(
     () => run.sessionId,
     clock,
     () => closeInput(run),
+    request.worker ? WORKER_BACKGROUND_HOLD_MS : BACKGROUND_HOLD_MS,
   );
   return run.feed.prompt;
 }

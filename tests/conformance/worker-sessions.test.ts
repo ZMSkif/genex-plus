@@ -14,9 +14,11 @@ import { mkdir, realpath, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { MINUTE_MS } from "../../src/shared/duration.ts";
 import { PermissionMode } from "../../src/shared/permissions.ts";
 import { AUTO_MODE_BUDGET } from "../../src/substrate/engines/claude-auto-mode.ts";
 import { ClaudeCodeEngine } from "../../src/substrate/engines/claude-code.ts";
+import { BACKGROUND_HOLD_MS } from "../../src/substrate/engines/claude-steer.ts";
 import { claudeProjectDirName } from "../../src/substrate/engines/claude-permissions.ts";
 import { NeverTouchKind, type NeverTouchList } from "../../src/substrate/engines/never-touch.ts";
 import type {
@@ -391,6 +393,24 @@ describe("a worker's session follows the chat's mode", () => {
   });
 });
 
+/** The clock the engine's input holds run on: `advance` moves it, firing each hold that falls due. */
+function testClock() {
+  const stalls: Array<{ fire: () => void; at: number; cancelled: boolean }> = [];
+  let now = 0;
+  const inputClock = (fire: () => void, ms: number) => {
+    const stall = { fire, at: now + ms, cancelled: false };
+    stalls.push(stall);
+    return () => {
+      stall.cancelled = true;
+    };
+  };
+  const advance = (ms: number) => {
+    now += ms;
+    for (const stall of stalls) if (!stall.cancelled && stall.at <= now) stall.fire();
+  };
+  return { inputClock, advance };
+}
+
 describe("a worker whose session goes on after its turn ended", () => {
   it("a background task woke it after its last result, when no tool call could be answered: it ends not ok, saying so, with what it said as its turn ended", async () => {
     const f = await fixture();
@@ -485,5 +505,66 @@ describe("a worker whose session goes on after its turn ended", () => {
     const answer = await engine.delegate({ prompt: "Lead the Loop.", cwd: f.copy } as never);
     assert.equal(answer.ok, true);
     assert.deepEqual(answer.cutAfterTurn, [{ tool: "genex__asset", args: '{"command":"sleep 180"}' }]);
+  });
+});
+
+describe("a worker waiting on its own background task", () => {
+  it("a worker's background test run that outlasts a minute but not its hold wakes it with the input open: it finishes in that turn, ok", async () => {
+    const f = await fixture();
+    const reached: boolean[] = [];
+    const { inputClock, advance } = testClock();
+    const call = (id: string, name: string, command: string) => ({
+      type: "assistant",
+      message: { content: [{ type: "tool_use", name, id, input: { command } }] },
+    });
+    const answer = (id: string, content: string, isError = false) => ({
+      type: "user",
+      message: { content: [{ type: "tool_result", tool_use_id: id, is_error: isError, content }] },
+    });
+    const result = (text: string) => ({ type: "result", subtype: "success", is_error: false, result: text, usage: {} });
+    const tasks = (...types: string[]) => ({
+      type: "system",
+      subtype: "background_tasks_changed",
+      tasks: types.map((task_type, i) => ({ task_id: `t${i}`, task_type, description: "tests" })),
+    });
+    const { fn } = stdinClaude(async function* (cli) {
+      yield {
+        type: "system",
+        subtype: "init",
+        model: "claude-opus-5",
+        session_id: "ses_w",
+        capabilities: ["msg_lifecycle_v1"],
+      };
+      const read = await cli.briefRead();
+      if (read) yield read;
+      yield call("tu_tests", "Bash", "npm test");
+      yield tasks("local_bash");
+      yield answer("tu_tests", "Command running in background");
+      yield result("Waiting for the tests.");
+      // The tests run past the one-minute hold any other session gets.
+      advance(BACKGROUND_HOLD_MS + 4 * MINUTE_MS);
+      yield tasks();
+      yield {
+        type: "user",
+        message: { content: [{ type: "text", text: "<task-notification>tests passed</task-notification>" }] },
+      };
+      yield call("tu_check", "mcp__studio__unreal-editor__call_tool", "status");
+      reached.push(await cli.inputOpen());
+      yield answer("tu_check", reached.at(-1) ? "clean" : CUT_OFF_ANSWER, !reached.at(-1));
+      yield result("Tests green, committed.");
+    });
+    const engine = new ClaudeCodeEngine({
+      resolveCli: fixtureCodingCli,
+      engineHome: f.engineHome,
+      systemHome: path.join(f.root, "no-system-login"),
+      queryFn: fn,
+      protectedPaths: [path.dirname(f.engineHome)],
+      inputClock,
+    });
+    const worker = seat(f, PermissionMode.AcceptEdits);
+    const done = await engine.delegate({ prompt: "Fix the test and commit.", cwd: f.copy, worker } as never);
+    assert.deepEqual(reached, [true], "the input stayed open for the test run");
+    assert.equal(done.ok, true);
+    assert.equal(done.summary, "Tests green, committed.");
   });
 });
