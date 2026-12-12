@@ -14,7 +14,7 @@ import { LicensesDialog } from "./LicensesDialog.tsx";
 /** Where About's links go. */
 const LINKS = {
   website: "https://genex.games",
-  source: "https://github.com/genex-games/genex-desktop",
+  source: "https://github.com/ZMSkif/genex-plus",
 } as const;
 /** How long "Copied" stands in for Copy version info. */
 const COPIED_MS = 1_500;

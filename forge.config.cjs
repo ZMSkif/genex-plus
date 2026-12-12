@@ -41,7 +41,7 @@ const PRODUCT_NAME = "Genex Plus";
 const EXECUTABLE_NAME = "genexplus";
 /** The URL scheme the app answers: `GAME_LINK_SCHEME` in src/main/play/game-links.ts (forge-config.test.ts holds them equal). */
 const GAME_LINK_SCHEME = "genex-plus";
-const HOMEPAGE = "https://github.com/genex-games/genex-desktop";
+const HOMEPAGE = "https://github.com/ZMSkif/genex-plus";
 const SUMMARY = "Self-improving AI game studio";
 /** The Linux desktop entry's generic name, beside the product name. */
 const GENERIC_NAME = "Game studio";
@@ -292,7 +292,7 @@ module.exports = {
       name: "@electron-forge/publisher-github",
       config: {
         // The public repository, as UPDATE_REPO in src/main/auto-update.ts names it.
-        repository: { owner: "genex-games", name: "genex-desktop" },
+        repository: { owner: "ZMSkif", name: "genex-plus" },
         draft: true,
         // The tag is v<version>; a pre-release version (0.2.0-rc.1) makes a GitHub pre-release.
         prerelease: version.includes("-"),

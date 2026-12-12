@@ -1,13 +1,13 @@
 {
   "name": "ai-game-studio",
   "productName": "Genex Plus",
-  "version": "0.2.14",
+  "version": "0.2.1401",
   "private": true,
   "license": "MIT",
   "description": "Self-improving AI game studio for macOS on Apple Silicon",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/genex-games/genex-desktop.git"
+    "url": "git+https://github.com/ZMSkif/genex-plus.git"
   },
   "type": "module",
   "main": "dist/main/main.mjs",

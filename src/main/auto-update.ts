@@ -52,7 +52,7 @@ export const AUTO_UPDATE_ENABLED = true;
  * The GitHub repository whose releases update.electronjs.org serves. `forge.config.cjs`
  * publishes to it and `package.json` names it (`auto-update.test.ts` holds the three together).
  */
-export const UPDATE_REPO = "genex-games/genex-desktop";
+export const UPDATE_REPO = "ZMSkif/genex-plus";
 /** The service update-electron-app asks; Genex asks it too when the installer fails. */
 const UPDATE_SERVICE = "https://update.electronjs.org";
 /** How long Genex's own request to the feed may take after a failure. */

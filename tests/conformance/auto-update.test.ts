@@ -619,6 +619,11 @@ test("Genex asks the feed at the address the installer reads", () => {
   );
 });
 
+test("Genex Plus updates from its own releases, never from the original Genex's, whose build would replace it", () => {
+  assert.equal(UPDATE_REPO, "ZMSkif/genex-plus");
+  assert.match(updateFeedUrl("win32", "x64", "0.2.1401"), /^https:\/\/update\.electronjs\.org\/ZMSkif\/genex-plus\//);
+});
+
 test("asking the feed after a failure tells a blocked feed from a broken installer, and never throws", async () => {
   const answering = (status: number) => async () => new Response(status === 204 ? null : "x", { status });
   const throwing = (error: unknown) => async () => {
