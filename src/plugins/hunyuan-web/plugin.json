@@ -1,7 +1,7 @@
 {
   "apiVersion": 3,
   "id": "hunyuan-web",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "name": "Hunyuan 3D (web studio)",
   "publisher": "ZMSkif (local)",
   "description": "Makes 3D models in Tencent HY 3D Global's web studio through your own signed-in Chrome, and brings the finished GLB into the game with a provenance record. Ships its own browser connection (chrome-devtools-mcp); in Chrome, turn on remote debugging once at chrome://inspect/#remote-debugging.",
@@ -13,7 +13,7 @@
   "tools": [
     {
       "name": "fetch-model",
-      "description": "Download one finished file of a Tencent HY 3D web-studio work (its glbUrl, fbxUrl or a PBR map URL from the studio's works list) and deliver it into this game's assets with a provenance.json beside it. Only the studio's own storage host is accepted. Returns the game-relative paths. Call it once per finished work; it never starts a generation.",
+      "description": "Download one finished file of a Tencent HY 3D web-studio work (its glbUrl, fbxUrl or a PBR map URL from the studio's works list) and deliver it into this game's assets with a provenance.json beside it. Only the studio's own storage host is accepted, and the file must be the kind its name says. Returns the game-relative paths. Call it once per finished work; it never starts a generation.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -48,7 +48,8 @@
         "kind": "model",
         "prompt": "prompt",
         "tool": "Hunyuan 3D"
-      }
+      },
+      "timeoutMs": 540000
     }
   ],
   "skills": [

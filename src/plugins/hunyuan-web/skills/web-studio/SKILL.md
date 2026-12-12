@@ -20,8 +20,8 @@ the game.
 - Before starting a generation, read the works list (below): if a work for the same request is
   already running or done, use it instead of starting another.
 - A browser tool that cannot reach Chrome (it times out or says it could not connect): tell the
-  person to open `chrome://inspect/#remote-debugging` in Chrome, turn remote debugging on, and
-  allow the connection when Chrome asks. Then try again. The Browser section on the plugin's page
+  person to open `chrome://inspect/#remote-debugging` in Chrome (version 144 or later), turn remote
+  debugging on, and allow the connection when Chrome asks. Then try again. The Browser section on the plugin's page
   checks Chrome and the person's sign-in in one press.
 
 ## The studio's modules
@@ -87,7 +87,10 @@ async () => {
    for the new pipeline-6 work the same way.
 6. Bring it in: `hunyuan-web__fetch-model` with the textured work's `glbUrl`, a short file name
    (`knight.glb`), its `worksId`, `stage: "texture"`, the prompt and `modelVersion`. The PBR maps
-   are inside the GLB; fetch them separately only if the person asks.
+   are inside the GLB; fetch them separately only if the person asks. The tool checks the bytes are
+   the kind of file the name says: `not-glb` or `wrong-content` means the URL is not that file, and
+   `download-failed` naming a 403 or 404 means the link expired: read the works list again for a
+   fresh URL. A busy or cut-short download is tried again by the tool itself.
 7. Tell the person where the file landed, that a `provenance.json` sits beside it, and that the
    studio's file URLs are public links (anyone with the link can download them).
 

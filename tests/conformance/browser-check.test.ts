@@ -2,19 +2,24 @@
  * The web-studio plugins' Browser check (hunyuan-web/browser-check.mjs, built into hunyuan-web and
  * elevenlabs): Chrome's endpoint is taken only in the plain shape Chrome writes and only on
  * 127.0.0.1, the account is signed in only when the page stayed on the site's own host and off its
- * sign-in paths, and the panel's actions keep and show the last answer.
+ * sign-in paths, the panel's actions keep and show the last answer (a damaged saved answer reads as
+ * none), a stray frame from Chrome is passed over, and the browser link starts chrome-devtools-mcp
+ * with Google's reporting off and cookies kept out of what it answers.
  */
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
 import {
   AccountState,
   accountFrom,
   BrowserAction,
+  BrowserCheckFailure,
   browserAction,
   ChromeState,
+  checkBrowser,
   chromeEndpoint,
+  chromeLinkArgs,
   chromeUserData,
 } from "../../src/plugins/hunyuan-web/browser-check.mjs";
 import { tmpDir } from "../helpers/tmp.ts";
@@ -27,6 +32,44 @@ async function chromeFolder(text: string | null) {
   const dir = await tmpDir("studio-chrome-");
   if (text !== null) await writeFile(path.join(dir, "DevToolsActivePort"), text);
   return dir;
+}
+
+/** What the fake Chrome answers each DevTools command with. */
+const ANSWERS: Record<string, unknown> = {
+  "Browser.getVersion": { product: "Chrome/146" },
+  "Target.createTarget": { targetId: "t1" },
+  "Target.getTargetInfo": { targetInfo: { url: "https://elevenlabs.io/app/home" } },
+  "Target.closeTarget": {},
+};
+
+/** A fake DevTools socket: it opens, and answers each command after a frame that is not JSON. */
+class FakeChromeSocket {
+  onopen: (() => void) | null = null;
+  onmessage: ((event: { data: string }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  onclose: (() => void) | null = null;
+  sent: string[] = [];
+  constructor() {
+    setImmediate(() => this.onopen?.());
+  }
+  send(text: string) {
+    this.sent.push(text);
+    const { id, method } = JSON.parse(text);
+    setImmediate(() => {
+      this.onmessage?.({ data: "\u0000 not json" });
+      this.onmessage?.({ data: JSON.stringify({ id, result: ANSWERS[method] }) });
+    });
+  }
+  close() {
+    setImmediate(() => this.onclose?.());
+  }
+}
+
+/** A panel action's context over a storage folder of its own. */
+async function storageContext() {
+  const storage = await tmpDir("studio-browser-storage-");
+  await mkdir(storage, { recursive: true });
+  return { storage, ctx: { host: async (method: string) => (method === "storage.root" ? storage : undefined) } };
 }
 
 describe("the Browser check", () => {
@@ -106,8 +149,44 @@ describe("the Browser check", () => {
     );
   });
 
-  it("refuses an action it does not know", async () => {
+  it("refuses an action it does not know, with a code", async () => {
     const ctx = { host: async () => undefined };
-    await assert.rejects(browserAction("open-anything", ELEVEN, ctx), /No action named/);
+    await assert.rejects(browserAction("open-anything", ELEVEN, ctx), {
+      code: BrowserCheckFailure.UnknownAction,
+      message: /No action named/,
+    });
+  });
+
+  it("reads a damaged saved answer as none, and replaces it whole on the next check", async () => {
+    const { storage, ctx } = await storageContext();
+    await writeFile(path.join(storage, "browser-check.json"), '{"chrome":');
+    const userData = await chromeFolder(null);
+    const state = await browserAction(BrowserAction.State, ELEVEN, ctx, { userData });
+    assert.equal(state.last, null);
+    await browserAction(BrowserAction.Check, ELEVEN, ctx, { userData });
+    assert.deepEqual(await readdir(storage), ["browser-check.json"], "no half-written file is left beside it");
+    const again = await browserAction(BrowserAction.State, ELEVEN, ctx, { userData });
+    assert.equal(again.last.chrome, ChromeState.Off);
+  });
+
+  it("passes over a frame from Chrome that is not JSON and still reads the account", async () => {
+    const userData = await chromeFolder(`9222\n${BROWSER}\n`);
+    const waits = { allow: 1000, page: 500, pageMin: 0, settle: 0, poll: 1 };
+    const checked = await checkBrowser(ELEVEN, { userData, waits, WebSocket: FakeChromeSocket });
+    assert.equal(checked.chrome, ChromeState.Connected);
+    assert.equal(checked.account, AccountState.SignedIn);
+  });
+
+  it("starts the browser link on the person's Chrome with reporting off and cookies kept out of answers", () => {
+    const args = chromeLinkArgs("C:\\Users\\a\\Chrome");
+    assert.deepEqual(args.slice(0, 3), ["--autoConnect", "--userDataDir", "C:\\Users\\a\\Chrome"]);
+    for (const flag of [
+      "--no-usage-statistics",
+      "--no-performance-crux",
+      "--redactNetworkHeaders",
+      "--devtoolsComments=false",
+      "--fileNavigations=false",
+    ])
+      assert.ok(args.includes(flag), flag);
   });
 });

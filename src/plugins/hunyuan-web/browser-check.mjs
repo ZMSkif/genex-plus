@@ -3,7 +3,7 @@
 // computer connect, and is the person signed in to the studio's site. One source for every
 // web-studio plugin: scripts/build-plugins.mjs copies it beside each one's chrome-link.mjs.
 // It reads where a page lands (host and path, never its query), never the page itself or cookies.
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { userInfo } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -24,6 +24,29 @@ export const AccountState = {
   /** The page did not settle on the site, or the check did not get that far. */
   Unknown: "unknown",
 };
+
+/** The codes a refusal of the Browser panel's actions carries. */
+export const BrowserCheckFailure = { UnknownAction: "unknown-action" };
+
+/**
+ * How the browser link (chrome-link.mjs) starts chrome-devtools-mcp on the person's own Chrome:
+ * auto-connect to the profile in `userData` (Chrome 144+, remote debugging on at
+ * chrome://inspect/#remote-debugging), nothing sent to Google (usage statistics, CrUX lookups), the
+ * DevTools comments tools off, sensitive network headers (cookies among them) redacted from what it
+ * answers, and no navigation to file: addresses. Each flag is one chrome-devtools-mcp 1.16.0 parses.
+ */
+export function chromeLinkArgs(userData = chromeUserData()) {
+  return [
+    "--autoConnect",
+    "--userDataDir",
+    userData,
+    "--no-usage-statistics",
+    "--no-performance-crux",
+    "--redactNetworkHeaders",
+    "--devtoolsComments=false",
+    "--fileNavigations=false",
+  ];
+}
 
 /** The longest wait for Chrome's own "Allow remote debugging?" answer. */
 const ALLOW_WAIT_MS = 90_000;
@@ -68,9 +91,9 @@ export async function chromeEndpoint(userData = chromeUserData()) {
 }
 
 /** A DevTools connection: send a command, wait for its answer; null when the socket never opened. */
-function connect(endpoint, waitMs) {
+function connect(endpoint, waitMs, Socket = WebSocket) {
   return new Promise((resolve) => {
-    const socket = new WebSocket(endpoint);
+    const socket = new Socket(endpoint);
     const waiting = new Map();
     let next = 0;
     let opened = false;
@@ -106,14 +129,7 @@ function connect(endpoint, waitMs) {
         close: () => socket.close(),
       });
     };
-    socket.onmessage = (event) => {
-      const message = JSON.parse(String(event.data));
-      const entry = waiting.get(message.id);
-      if (!entry) return;
-      waiting.delete(message.id);
-      if (message.error) entry.reject(new Error(message.error.message));
-      else entry.resolve(message.result);
-    };
+    socket.onmessage = (event) => answerFrame(waiting, event.data);
     socket.onerror = () => {
       if (!opened) {
         clearTimeout(timer);
@@ -122,6 +138,21 @@ function connect(endpoint, waitMs) {
     };
     socket.onclose = () => fail(new Error("Chrome closed the connection"));
   });
+}
+
+/** Settle the command one frame from Chrome answers; a frame that is not a command's answer is passed over. */
+function answerFrame(waiting, data) {
+  let message;
+  try {
+    message = JSON.parse(String(data));
+  } catch {
+    return;
+  }
+  const entry = waiting.get(message?.id);
+  if (!entry) return;
+  waiting.delete(message.id);
+  if (message.error) entry.reject(new Error(String(message.error.message ?? "Chrome refused the command")));
+  else entry.resolve(message.result);
 }
 
 /** Where a page settles: its URL once it has stopped moving, or the last one seen. */
@@ -169,7 +200,7 @@ export async function checkBrowser(site, options = {}) {
   const result = { chrome: ChromeState.Off, account: AccountState.Unknown, page: null };
   const endpoint = await chromeEndpoint(options.userData);
   if (!endpoint) return result;
-  const browser = await connect(endpoint, waits.allow);
+  const browser = await connect(endpoint, waits.allow, options.WebSocket);
   if (!browser) return result;
   if (browser.refused) return { ...result, chrome: ChromeState.NotAllowed };
   try {
@@ -200,10 +231,23 @@ export async function checkBrowser(site, options = {}) {
 export const BrowserAction = { State: "browser-state", Check: "check-browser" };
 const SAVED = "browser-check.json";
 
-/** The last check's answer as saved in the plugin's storage, or null. */
+/** The last check's answer as saved in the plugin's storage, or null when there is none or it is damaged. */
 async function lastCheck(ctx) {
   const file = path.join(await ctx.host("storage.root"), SAVED);
-  return JSON.parse(await readFile(file, "utf8").catch(() => "null"));
+  try {
+    const saved = JSON.parse(await readFile(file, "utf8"));
+    return saved && typeof saved === "object" ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Keep a check's answer: written beside the last one and renamed over it, so a cut-short write never leaves half a file. */
+async function saveCheck(ctx, checked) {
+  const file = path.join(await ctx.host("storage.root"), SAVED);
+  const partial = `${file}.${process.pid}.tmp`;
+  await writeFile(partial, `${JSON.stringify(checked)}\n`);
+  await rename(partial, file);
 }
 
 /**
@@ -215,8 +259,9 @@ export async function browserAction(name, site, ctx, options = {}) {
     const debugging = (await chromeEndpoint(options.userData)) !== null;
     return { debugging, site: new URL(site.url).host, last: await lastCheck(ctx) };
   }
-  if (name !== BrowserAction.Check) throw new Error(`No action named ${name}.`);
+  if (name !== BrowserAction.Check)
+    throw Object.assign(new Error(`No action named ${name}.`), { code: BrowserCheckFailure.UnknownAction });
   const checked = { ...(await checkBrowser(site, options)), checkedAt: new Date().toISOString() };
-  await writeFile(path.join(await ctx.host("storage.root"), SAVED), `${JSON.stringify(checked)}\n`);
+  await saveCheck(ctx, checked);
   return { debugging: checked.chrome !== ChromeState.Off, site: new URL(site.url).host, last: checked };
 }
