@@ -47,6 +47,8 @@ folder listing wins. Rules for tests are in [tests/AGENTS.md](../AGENTS.md).
   checked by the real `PluginSandboxJobs`, and the pinned Godot.
 - `godot-neutral-game.ts`: a small made-up Godot game (title, level, coin, shop, saves), and the
   plugin open in it with a real Godot whose sandbox jobs run as plain processes (`liveGame`).
+- `godot-meeting-game.ts`: a small made-up Godot game several copies play together over loopback, and
+  the scenario with players that goes with it.
 - `godot-assets.ts`: Godot's imported files in small (an `.import`, a `.ctex` header, a GLB of nothing
   but counts, a WAV), for the Godot plugin's asset tools.
 - `unity-editor-stand-in.ts`: a Unity project folder, the descriptor Unity's Pipeline package

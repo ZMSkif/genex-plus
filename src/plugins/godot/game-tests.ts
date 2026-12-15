@@ -23,6 +23,7 @@ import {
   StepKind,
   USUAL_SIZE,
 } from "./scenario-file.ts";
+import { type PlayedTogether, playTogether } from "./scenario-players.ts";
 import { LEAST_START_MS, type Played, playScenario, ScenarioEnd } from "./scenario-run.ts";
 import { Finding, Priority, RULES } from "./test-priority.ts";
 import { type Found, type Report, reportText, writeReport } from "./test-report-file.ts";
@@ -66,8 +67,9 @@ const MESSAGE = {
     Pad: "No scenario uses a gamepad",
     Pictures: "How it looks: it names no pictures to compare (playtests/visual.json)",
     Baseline: (view: string) => `The look of ${view}: it has no baseline to compare with`,
+    Players: "Play between several players: no scenario has players",
     Always:
-      "Never part of this report: play between several players (the game's own multiplayer tests cover it), speed and memory, real phones, sound, and whether it is fun",
+      "Never part of this report: play over the internet or through an online service, lag and lost packets, speed and memory, real phones, sound, and whether it is fun",
   },
 } as const;
 
@@ -75,6 +77,8 @@ const MESSAGE = {
 export type GameTestsBase = {
   run: GodotRunner;
   scripts: string;
+  /** Whether this is a Windows computer, the only one where copies of a game reach each other (`scenario-players.ts`). */
+  windows: boolean;
   now: () => number;
   /** The open game's project, its Godot, the scope its jobs run under and the plugin's storage. */
   open(
@@ -108,13 +112,26 @@ const textArg = (args: Args, key: string): string => (typeof args[key] === "stri
 async function playAll(call: Call, scenarios: readonly Scenario[], size: string | null) {
   const played: Played[] = [];
   const notPlayed: string[] = [];
-  const deps = { run: call.base.run, scripts: call.base.scripts, left: call.left };
   for (const scenario of scenarios)
     for (const at of size ? [size] : scenario.sizes) {
-      if (call.left() < LEAST_START_MS) notPlayed.push(MESSAGE.TimeUp(`${scenario.name} at ${at}`));
-      else played.push(await playScenario(deps, call.install, call.project, { scenario, size: at }, call.job));
+      const name = `${scenario.name} at ${at}`;
+      if (call.left() < LEAST_START_MS) {
+        notPlayed.push(MESSAGE.TimeUp(name));
+        continue;
+      }
+      const result = await playOne(call, scenario, at);
+      if ("played" in result) played.push(result.played);
+      else notPlayed.push(`${name}: ${result.notPlayed}`);
     }
   return { played, notPlayed };
+}
+
+/** One scenario at one size: a single copy of the game, or its players' copies together. */
+async function playOne(call: Call, scenario: Scenario, size: string): Promise<PlayedTogether> {
+  const deps = { run: call.base.run, scripts: call.base.scripts, left: call.left, windows: call.base.windows };
+  const asked = { scenario, size };
+  if (scenario.players.length > 0) return playTogether(deps, call.install, call.project, asked, call.job);
+  return { played: await playScenario(deps, call.install, call.project, asked, call.job) };
 }
 
 const isPassed = (played: Played): boolean => played.end === ScenarioEnd.Passed;
@@ -274,6 +291,7 @@ const START: Scenario = {
   allowErrors: false,
   steps: [{ do: StepKind.Wait, seconds: START_SECONDS }],
   checks: [],
+  players: [],
 };
 
 /** What playing found: the main scene's start, then every scenario, and what none of them covers. */
@@ -290,7 +308,12 @@ async function scenariosPart(call: Call): Promise<PartResult> {
   return {
     findings: [...findings, ...played.flatMap((one) => playFindings(one, playRepeat(one))), ...broken],
     ran: [MESSAGE.StartRan, ...played.map((one) => MESSAGE.ScenarioRan(one.scenario.name, one.size, one.end))],
-    notTested: [...start.notPlayed, ...notPlayed, ...uncovered(scenarios)],
+    notTested: [
+      ...start.notPlayed,
+      ...notPlayed,
+      ...uncovered(scenarios),
+      ...(scenarios.some(({ players }) => players.length > 0) ? [] : [MESSAGE.Not.Players]),
+    ],
   };
 }
 
@@ -300,10 +323,12 @@ function isUpright(size: string): boolean {
   return height > width;
 }
 
-/** What no scenario does: kinds of play, an upright window, touch and a gamepad. */
+/** What no scenario does: kinds of play (several players are told of on their own), an upright window, touch and a gamepad. */
 export function uncovered(scenarios: readonly Scenario[]): string[] {
-  const missing = Object.values(Covers).filter((kind) => !scenarios.some((one) => one.covers === kind));
-  const steps = scenarios.flatMap((one) => one.steps);
+  const missing = Object.values(Covers).filter(
+    (kind) => kind !== Covers.Multiplayer && !scenarios.some((one) => one.covers === kind),
+  );
+  const steps = scenarios.flatMap((one) => [one, ...one.players]).flatMap((one) => one.steps);
   const touches = steps.some((step) => step.do === StepKind.Tap || (step.do === StepKind.Drag && step.touch));
   const pads = steps.some((step) => "keys" in step && step.keys.some((key) => /^(pad|r?stick)_/.test(key)));
   return [

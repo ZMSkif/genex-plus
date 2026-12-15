@@ -293,7 +293,7 @@
     {
       "name": "play-scenario",
       "timeoutMs": 540000,
-      "description": "Play this game's own scenarios (playtests/<name>.json: steps with keys, pointer, touch or a gamepad, waits, restarts with the game's saves, and checks on node properties) headless, and answer each step and check with its moment, a failure naming the node and the value found. A scenario starts with no saves and the same random numbers each time, so a result repeats. Use it after a change to rules, menus, saves, economy or progression; read the godot-testing skill to write one. Without name it plays them all. Changes nothing in the game but Godot's .godot cache.",
+      "description": "Play this game's own scenarios (playtests/<name>.json: steps with keys, pointer, touch or a gamepad, waits, restarts with the game's saves, and checks on node properties) headless, and answer each step and check with its moment, a failure naming the node and the value found. On Windows a scenario may start two to four copies of the game that play together over this computer alone (players, each with its start arguments, steps and checks). A scenario starts with no saves and the same random numbers each time, so a result repeats. Use it after a change to rules, menus, saves, economy or progression; read the godot-testing skill to write one. Without name it plays them all. Changes nothing in the game but Godot's .godot cache.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -499,7 +499,7 @@
       "name": "godot-testing",
       "facts": ["godot-project"],
       "tools": ["play-scenario", "compare-stills", "test-report"],
-      "summary": "How to test this Godot game by playing it the same way every time: its rules, menus, saves and shop, its pictures against ones you kept, and one report with the worst problems first. Read it before writing a file in playtests/.",
+      "summary": "How to test this Godot game by playing it the same way every time: its rules, menus, saves and shop, several players together, its pictures against ones you kept, and one report with the worst problems first. Read it before writing a file in playtests/.",
       "file": "skills/godot-testing.md"
     },
     {

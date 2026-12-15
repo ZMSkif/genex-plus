@@ -127,6 +127,8 @@ applies the damage to its own state, so every client agrees.
 
 - Call `godot__check` after each change. In Genex's preview the game has no Genex page, so online
   play can't run there: the online button should say why and leave the offline mode working.
+  Scenarios with several players (`godot__skill` godot-testing) have no network either: they test a
+  game that hosts itself, not Genex's rooms.
 - The web build plays online on its Genex page. Publish a draft (`genex__publish`), then open its
   `draftPlayUrl` (from `genex__publish-status`) as two *different* players: a normal and a private
   window, or a friend; a guest plays there, and `draftUrl` is the owner's page, behind sign-in. Two

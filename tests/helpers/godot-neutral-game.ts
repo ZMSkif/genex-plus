@@ -12,6 +12,7 @@ import type { PluginContext, PluginScalar } from "../../src/plugin-sdk/index.d.t
 import { createGodotBackend } from "../../src/plugins/godot/backend.ts";
 import { windowsCmd, windowsRunner } from "../../src/plugins/godot/godot-run.ts";
 import type { PluginSandboxJob, PluginSandboxRunArgs } from "../../src/shared/plugins.ts";
+import { killProcessTree } from "../../src/substrate/process-tree.ts";
 import {
   ADDON,
   fakeWindows,
@@ -182,11 +183,11 @@ export async function writeFiles(project: string, files: Record<string, string |
 export const writeNeutralGame = (project: string): Promise<void> => writeFiles(project, FILES);
 
 /** A started job: its process's end, and its record while it runs. */
-type Running = { ended: Promise<void>; record: PluginSandboxJob; stop: () => void };
+type Running = { ended: Promise<void>; record: PluginSandboxJob; stop: () => Promise<void> };
 
 /**
  * The host's sandbox services as plain processes: each job started as asked, its output kept, killed
- * at its deadline. `home` stands in for the sandbox user's own folders, so nothing a job writes
+ * at its deadline with whatever it started. `home` stands in for the sandbox user's own folders, so nothing a job writes
  * there reaches the person's.
  */
 export function plainSandboxHost(home: string, also: Record<string, (args: never) => unknown> = {}) {
@@ -210,7 +211,7 @@ export function plainSandboxHost(home: string, also: Record<string, (args: never
     let timedOut = false;
     const deadline = setTimeout(() => {
       timedOut = true;
-      child.kill();
+      void killProcessTree(child.pid);
     }, request.timeoutMs);
     const ended = new Promise<void>((resolve) => {
       child.once("close", (code) => {
@@ -220,7 +221,7 @@ export function plainSandboxHost(home: string, also: Record<string, (args: never
         resolve();
       });
     });
-    jobs.set(id, { ended, record, stop: () => child.kill() });
+    jobs.set(id, { ended, record, stop: () => killProcessTree(child.pid) });
     return { id };
   };
   const host = (async (method: string, args: never) => {
@@ -235,19 +236,30 @@ export function plainSandboxHost(home: string, also: Record<string, (args: never
   return { host, requests };
 }
 
-/** A made-up game open in a Genex that runs a real Godot: the project's folder and the plugin's tools. */
-export async function liveGame(root: string, godot: string) {
+/**
+ * A made-up game open in a Genex that runs a real Godot: the project's folder and the plugin's
+ * tools. Its jobs are plain processes unless `sandbox` answers the host's `sandbox.*` calls.
+ */
+export async function liveGame(
+  root: string,
+  godot: string,
+  sandbox?: (method: string, args: unknown) => Promise<unknown>,
+) {
   const game = path.join(root, "Game & Co");
   const project = path.join(game, "godot");
   const storage = path.join(root, "storage");
   for (const folder of [project, storage]) await mkdir(folder, { recursive: true });
   /** Where the job's user keeps its data: Godot's `user://` folders are below it. */
   const userData = path.join(root, "home", "Roaming");
-  const { host } = plainSandboxHost(path.join(root, "home"), {
+  const plain = plainSandboxHost(path.join(root, "home"), {
     "storage.root": () => storage,
     "game.engine.read": () => null,
     "runtime.detect": () => ({ state: "ready", path: godot }),
   });
+  const host = (async (method: string, args: never) =>
+    sandbox && method.startsWith("sandbox.")
+      ? sandbox(method, args)
+      : (plain.host as (method: string, args: never) => Promise<unknown>)(method, args)) as PluginContext["host"];
   const { env } = await fakeWindows();
   const backend = createGodotBackend({
     env: { ...env, version: async () => GODOT_472 },
@@ -260,7 +272,7 @@ export async function liveGame(root: string, godot: string) {
   });
   const signal = new AbortController().signal;
   const context: PluginContext = { project: "coins", directory: game, signal, callId: 1, host };
-  const call = async (name: string, args: Record<string, PluginScalar> = {}) =>
-    (await backend.tool?.(name, args, context)) as Record<string, unknown>;
+  const call = async (name: string, args: Record<string, PluginScalar> = {}, more: Partial<PluginContext> = {}) =>
+    (await backend.tool?.(name, args, { ...context, ...more })) as Record<string, unknown>;
   return { game, project, userData, context, call };
 }

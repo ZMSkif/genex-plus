@@ -9,17 +9,21 @@ import { access, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:f
 import path from "node:path";
 import { describe, it } from "node:test";
 import { GodotTool } from "../../src/plugins/godot/backend.ts";
-import { uncovered } from "../../src/plugins/godot/game-tests.ts";
+import { type GameTestsBase, playScenarios, testReport, uncovered } from "../../src/plugins/godot/game-tests.ts";
+import type { GodotInstall } from "../../src/plugins/godot/find-godot.ts";
 import { GodotJob, type GodotCall } from "../../src/plugins/godot/godot-run.ts";
 import { readScenario } from "../../src/plugins/godot/scenario-file.ts";
 import { encodePng, type RgbImage } from "../../src/substrate/png.ts";
-import type { PluginScalar } from "../../src/plugin-sdk/index.d.ts";
+import type { PluginContext, PluginScalar } from "../../src/plugin-sdk/index.d.ts";
 import {
   godotBackendFixture,
   godotOutput,
   godotWindowsFixture,
   type JobAnswers,
   playArg,
+  GODOT_472,
+  recordingRunner,
+  SCRIPTS,
 } from "../helpers/godot-fake-engine.ts";
 import { tmpDir } from "../helpers/tmp.ts";
 
@@ -39,6 +43,9 @@ type Plan = {
 type Play = (plan: Plan, part: number) => Line[];
 
 const CHECK = { node: "HUD/Score", property: "text", equals: "3" };
+const HOST = { name: "host", args: ["--host", "--port={port}"] };
+const ANNA = { name: "anna", args: ["--join", "--port={port}"] };
+const withArg = (arg: unknown) => ({ ...ANNA, args: [arg] });
 const resPath = (project: string, res: string) => path.join(project, res.replace(/^res:\/\//, ""));
 const done = (frame: number): Line => ({ type: "done", frame });
 const good: Play = (plan) => [
@@ -112,6 +119,32 @@ describe("a scenario file", () => {
       ["a scene not there", { scene: "res://no.tscn", checks: [CHECK] }, /scene: /],
       ["luck with a fraction", { dice: 1.5, checks: [CHECK] }, /whole number/],
       ["no such priority", { priority: "P9", checks: [CHECK] }, /one of P0, P1, P2, P3/],
+      ["a leaving player alone", one({ restart: true, away: 1 }), /only for a scenario with players/],
+      ["ready for no one", one({ ready: true }), /only for a scenario with players/],
+      ["one player", { players: [HOST] }, /2 to 4 copies/],
+      ["five players", { players: Array(5).fill(HOST) }, /at most 4/],
+      ["steps beside the players", { steps: [{ wait: 1 }], players: [HOST, ANNA] }, /keeps steps in each player/],
+      ["two players of one name", { players: [HOST, HOST] }, /players\[1\].name must be a name of its own/],
+      ["a player named as a path", { players: [HOST, { ...ANNA, name: "../x" }] }, /players\[1\].name/],
+      ["no port", { players: [HOST, { ...ANNA, args: ["--join"] }] }, /players\[1\].args must hold \{port\}/],
+      ["no arguments", { players: [HOST, { name: "anna" }] }, /must hold \{port\}/],
+      ["an argument with a quote", { players: [HOST, withArg('{port}" --editor')] }, /without " or a backslash/],
+      ["an argument on two lines", { players: [HOST, withArg("{port}\n--editor")] }, /on one line/],
+      ["an argument that ends in a backslash", { players: [HOST, withArg("{port}\\")] }, /without " or a backslash/],
+      ["an argument that is no text", { players: [HOST, withArg(7)] }, /must be text/],
+      ["a program for a player", { players: [HOST, { ...ANNA, program: "cmd.exe" }] }, /no field "program"/],
+      ["players that look at nothing", { players: [HOST, ANNA] }, /checks nothing/],
+      ["a player too long away", { players: [HOST, { ...ANNA, steps: [{ restart: true, away: 99 }] }] }, /at most 30/],
+      [
+        "a player's value kept by another",
+        {
+          players: [
+            { ...HOST, steps: [{ remember: "A", property: "b", as: "gold" }] },
+            { ...ANNA, checks: [{ ...CHECK, equals: { remembered: "gold" } }] },
+          ],
+        },
+        /players\[1\].checks\[0\].equals uses "gold"/,
+      ],
     ];
     for (const [name, value, why] of table) await assert.rejects(readScenario(project, "one", value), why, name);
   });
@@ -243,6 +276,155 @@ describe("play-scenario", () => {
     assert.equal(answer.ok, true, JSON.stringify(answer));
     for (const file of asked.flat()) assert.ok(file.startsWith(path.join(project, ".godot", "genex-jobs")), file);
     assert.equal(asked.length, 1);
+  });
+});
+
+/** What the launcher is handed, and what the test's copies say and log by their number. */
+type Launched = {
+  limit: number;
+  ports: number[];
+  copies: Array<{ args: string[]; away: number[]; waits: boolean }>;
+  plans: Array<Plan & { dice: number; limit: number }>;
+};
+type Copies = {
+  said?: (plan: Plan, at: number) => Line[] | null;
+  logs?: string[];
+  ended?: object | string | null;
+};
+
+/** The launcher played by the test: it reads its list and the first plans, and each copy says what `copies` gives. */
+const launching = (project: () => string, copies: Copies, seen: Launched[] = []) => {
+  const { said = (plan) => good(plan, 0), logs = [], ended = { port: 60085, stopped: [], never: [] } } = copies;
+  return async (call: GodotCall) => {
+    const folder = resPath(project(), playArg(call, "run"));
+    assert.equal(path.resolve(String(call.args[call.args.indexOf("--path") + 1])), path.resolve(folder));
+    const list = JSON.parse(await readFile(path.join(folder, "players.json"), "utf8"));
+    const plans = [];
+    for (const at of list.copies.keys()) {
+      const plan = JSON.parse(await readFile(path.join(folder, String(at), "plan-0.json"), "utf8"));
+      plans.push(plan);
+      const lines = said({ ...plan, frame: 60 }, at);
+      if (!lines) continue;
+      const all = [{ type: "start", frame: 60, timesErrors: true }, ...lines];
+      await writeFile(
+        path.join(folder, String(at), "said-0.jsonl"),
+        all.map((line) => JSON.stringify(line)).join("\n"),
+      );
+      await writeFile(path.join(folder, String(at), "log-0.txt"), logs[at] ?? "");
+    }
+    seen.push({ ...list, plans });
+    if (ended !== null)
+      await writeFile(path.join(folder, "ended.json"), typeof ended === "string" ? ended : JSON.stringify(ended));
+    return "";
+  };
+};
+
+describe("a scenario with players", () => {
+  const score = { players: [HOST, { ...ANNA, checks: [CHECK] }] };
+  /** The scenario on a Windows computer, or a Mac, whose Godot the test plays. */
+  const play = async (file: object, copies: Copies = {}, seen: Launched[] = [], windows = true) => {
+    const project = await tmpDir("godot-players-");
+    await mkdir(path.join(project, "playtests"));
+    await writeFile(path.join(project, "project.godot"), "config_version=5\n");
+    await writeFile(path.join(project, "playtests", "meet.json"), JSON.stringify(file));
+    const { run, jobs } = recordingRunner({
+      [GodotJob.Players]: launching(() => project, copies, seen),
+      [GodotJob.Scenario]: playing(() => project, good),
+    });
+    const signal = new AbortController().signal;
+    const host = async () => assert.fail("the host is asked for nothing here");
+    const context: PluginContext = { project: "meet", directory: project, signal, callId: 1, host };
+    const version = { text: GODOT_472, major: 4, minor: 7, patch: 2, status: "stable", mono: false };
+    const install: GodotInstall = { binary: "godot", app: null, version, supported: true };
+    const base: GameTestsBase = {
+      run,
+      scripts: SCRIPTS,
+      windows,
+      now: Date.now,
+      open: async () => ({
+        project,
+        install,
+        job: { signal, host, game: project, project },
+        storage: project,
+      }),
+      importProject: async () => undefined,
+      check: async () => assert.fail("no check is asked for"),
+      test: async () => assert.fail("no tests are asked for"),
+    };
+    const answer: Answer = await playScenarios(base, { name: "meet" }, context);
+    assert.deepEqual(await readdir(path.join(project, ".godot", "genex-scenarios")).catch(() => []), []);
+    const report = (): Promise<Answer> => testReport(base, { only: "scenarios" }, context);
+    return { answer, jobs, report, only: (answer.plays as Answer[])[0] };
+  };
+
+  it("hands one job every copy's arguments, saves, luck and plan, with one limit over all", async () => {
+    const seen: Launched[] = [];
+    const steps = [{ ready: true }, { wait: 5 }, { restart: true, away: 2 }, { wait: 1 }];
+    const { jobs, only } = await play({ dice: 7, players: [{ ...HOST, steps }, score.players[1]] }, {}, seen);
+    assert.deepEqual(ran(jobs), [GodotJob.Players]);
+    const [launched = assert.fail()] = seen;
+    assert.deepEqual(launched.ports, [60080, 60089]);
+    assert.deepEqual(launched.copies, [
+      { args: HOST.args, away: [0, 2], waits: true },
+      { args: ANNA.args, away: [0], waits: false },
+    ]);
+    assert.deepEqual(
+      launched.plans.map(({ dice, last, steps: own }) => [dice, last, own.length]),
+      [
+        [7, false, 2],
+        [8, true, 0],
+      ],
+    );
+    assert.equal(new Set(launched.plans.map(({ saves }) => saves)).size, 2);
+    const timeoutMs = jobs[0]?.call.timeoutMs ?? 0;
+    assert.ok(launched.limit < 60 && timeoutMs > launched.limit * 1000 && timeoutMs < 90_000, String(timeoutMs));
+    assert.equal(only?.result, "passed");
+  });
+
+  it("names the player in every line, and tells the worst copy first", async () => {
+    const value = { ok: false, why: "value", node: "HUD/Score", property: "text", found: '"2"' };
+    const { only } = await play(score, {
+      said: (_plan, at) =>
+        at === 0
+          ? [{ type: "gate", gate: "steps", frame: 70 }]
+          : [{ type: "check", index: 0, ...value, frame: 90 }, done(90)],
+      logs: ["", "ERROR: the room broke\n   at: push_error (core/variant/variant_utility.cpp:1023)\n"],
+    });
+    assert.equal(only?.result, "closed");
+    assert.deepEqual(only?.failures, [
+      "host: The game closed itself after its last step: it called quit(), or it crashed.",
+      'anna: 1.5s HUD/Score:text equals "3": FAILED: HUD/Score:text is "2"',
+    ]);
+    assert.match(String(only?.errors), /^anna: .*the room broke/);
+  });
+
+  it("tells a copy stopped at the limit, one never started, and a launcher that was stopped itself", async () => {
+    const hung = await play(score, {
+      said: (_plan, at) => (at === 0 ? [{ type: "begin", index: 0, frame: 70 }] : null),
+      ended: { port: 60080, stopped: [0], never: [1] },
+    });
+    assert.equal(hung.only?.result, "hung");
+    assert.match(
+      String(hung.only?.failures),
+      /^host: .*stopped answering.*anna: It was never started: host did not get far/,
+    );
+    for (const ended of [null, "{", "[]"]) {
+      const lost = await play(score, { said: () => [], ended });
+      assert.equal(lost.only?.result, "hung", String(ended));
+    }
+  });
+
+  it("is named as not played, not as failed, with no free port and on a Mac", async () => {
+    const busy = await play(score, { said: () => null, ended: { port: 0, stopped: [], never: [] } });
+    assert.deepEqual([busy.answer.ok, busy.answer.plays], [false, []]);
+    assert.match(String(busy.answer.notPlayed), /none of the ports 60080 to 60089/);
+    const mac = await play(score, {}, [], false);
+    assert.match(String(mac.answer.notPlayed), /only on Windows: on a Mac Genex runs Godot with no network/);
+    assert.deepEqual(ran(mac.jobs), []);
+    const report = await mac.report();
+    assert.ok(!(report.findings as Answer[]).some(({ what }) => String(what).startsWith("meet")));
+    assert.match(String(report.notTested), /meet at 1280x720: copies of a game can reach each other only on Windows/);
+    assert.doesNotMatch(String(report.notTested), /no scenario has players/);
   });
 });
 

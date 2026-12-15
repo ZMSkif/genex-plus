@@ -745,6 +745,7 @@ async function importSettings(deps: GodotBackendDeps, args: Record<string, unkno
 const testsBase = (deps: GodotBackendDeps): GameTestsBase => ({
   run: deps.run,
   scripts: deps.scripts,
+  windows: deps.env.platform === "win32",
   now: deps.now ?? Date.now,
   open: async (context) => {
     const project = await requireProject(context);
