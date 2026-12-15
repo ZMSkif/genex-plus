@@ -13,4 +13,5 @@ done. Say in one line which ran and what each found; never claim a check you did
    text or buttons on top of each other).
 5. When the game is meant for the web, `godot__web-export`, then look at it in Live.
 
-A QA worker (`qa` type) can run steps 1 to 4 for you while you keep building; it changes nothing.
+A QA worker (`qa` type) can run steps 1 to 4 for you while you keep building. It works in its own
+copy of the game as it was when it started, hands back only what it kept in `playtests/`, and fixes nothing.

@@ -3,8 +3,11 @@
  * root as a table with one row per outside file, replaces a file's row on a second call, keeps every
  * row when calls come at once, never overwrites a file of the same name it did not write, and refuses
  * a hostile path, link or argument without writing anything. A fake host holds the game's files.
+ * And no bundled plugin seats a worker that needs plugin tools as a reader.
  */
 import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
 import { describe, it } from "node:test";
 import { activate, GodotStudioFailure, logAsset } from "../../src/plugins/godot-studio/backend.mjs";
 
@@ -139,4 +142,17 @@ describe("godot studio: log-asset", () => {
       assert.deepEqual(writes, []);
     });
   }
+});
+
+describe("the bundled plugins' worker types", () => {
+  it("never seat a worker that calls plugin tools as a reader, who is given none", async () => {
+    const plugins = path.join(import.meta.dirname, "../../src/plugins");
+    const readers: string[] = [];
+    for (const id of await readdir(plugins)) {
+      const text = await readFile(path.join(plugins, id, "plugin.json"), "utf8").catch(() => "{}");
+      const types: Array<{ id: string; isolation: string }> = JSON.parse(text).workerTypes ?? [];
+      readers.push(...types.filter((type) => type.isolation === "read").map((type) => `${id}: ${type.id}`));
+    }
+    assert.deepEqual(readers, []);
+  });
 });

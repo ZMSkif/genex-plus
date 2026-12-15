@@ -2428,7 +2428,8 @@ start while the plugin is on (`shared/workers.ts`): `id` a slug (`^[a-z][a-z0-9_
 in the manifest), `description` 1–200 characters, `tools` 1–8 distinct names and `isolation`.
 A tool is the plugin's own agent tool by its name (`check-part`), or another plugin's by prefix
 (`blender__`, every tool of it) or agent name (`genex__asset`). `isolation` says how the worker
-stands in the project: `read` works in place and writes nothing, `copy` writes in a copy of its own
+stands in the project: `read` works in place, writes nothing and is given no plugin tools
+(`hostToolsEligible`), `copy` writes in a copy of its own
 and hands its work back for the lead to merge (a copy follows the [workspace rules](#workspace-rules);
 a copy too large to make is refused, and the lead is told to start it in place or as a reader), `lock` writes in place,
 one such worker at a time per game. The registry's `workerTypes(scope)` lists the enabled plugins'

@@ -81,7 +81,7 @@
     },
     {
       "id": "qa",
-      "description": "Plays the Godot game and reports what is broken: check, tests, runs, scenarios (several players too), pictures at each screen size and one report; changes nothing else",
+      "description": "Plays the Godot game and reports what is broken: check, tests, runs, scenarios (several players too), pictures at each screen size and one report; fixes nothing",
       "tools": [
         "godot__check",
         "godot__test",
@@ -91,7 +91,7 @@
         "godot__compare-stills",
         "godot__test-report"
       ],
-      "isolation": "read"
+      "isolation": "copy"
     }
   ],
   "panels": [],

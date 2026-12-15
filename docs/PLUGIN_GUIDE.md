@@ -229,7 +229,8 @@ Genex's own files (`studio.json`, `.gitignore`, `.git`, `.studio`, `references`)
 The kinds of worker a lead may start with your tools are yours to declare:
 `"workerTypes": [{ "id": "scene", "description": "Edits one scene", "tools": ["build"], "isolation": "copy" }]`.
 `tools` names your own agent tools, or another plugin's by prefix (`"blender__"`) or agent name
-(`"genex__asset"`); `isolation` is `read` (in place, writes nothing), `copy` (its own copy, handed
+(`"genex__asset"`); `isolation` is `read` (in place, writes
+nothing and gets no plugin tools, so never for a kind that needs yours), `copy` (its own copy, handed
 back for the lead to merge) or `lock` (in place, one at a time per game). A kind is offered only
 while one of its tools reaches the game. Folders outside the game your engine's programs write to
 go in `"folders": [{ "path": "~/Library/Application Support/ToyEngine", "why": "The toy engine's settings" }]`:
