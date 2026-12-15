@@ -7,7 +7,7 @@ attempt, failed ones included, newest first. The entry shown belongs to an inven
 
 # Wooden chest
 
-**Now:** stage 4 (materials). Newest version: `assets/src/chest/chest-v003.blend`.
+**Now:** the materials stage. Newest version: `assets/src/chest/chest-v003.blend`.
 **Next step:** bake the lid again with a larger extrusion, then compare with v003.
 **Open defects:** a dark line along the lid's front edge.
 **Approved by the person:** shape, at v002.

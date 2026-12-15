@@ -104,7 +104,7 @@ covers the auto-rigger for the game's own humanoid and retargeting in Godot with
 SkeletonProfileHumanoid, or `FBXLoader` in three.js), and `import-download` takes one fresh FBX
 (binary or ASCII, by its first bytes) from Downloads, read through one checked handle, delivered as
 `<name>.fbx` with provenance naming the Mixamo FAQ's terms.
-`blender-production` runs 49 scripts of two vendored skill collections and two of its own (`tools/`) on a
+`blender-production` runs 49 scripts of two vendored skill collections and three of its own (`tools/`) on a
 Godot game's models: checks, review pictures, retopology, UVs, baking, rigs, clips, clothing, `.glb`
 export and loading it back. It uses the Blender (5.2 or newer) Local Blender finds or downloaded, and
 starts it only through `native.run`, one job at a time, `--factory-startup` with stored scripts off and
@@ -115,7 +115,11 @@ or write elsewhere is refused (`export_asset --set`, text and file nodes of `gn_
 delivers `<name>-vNNN` files with a provenance record and overwrites nothing; `retrieve` reads a
 finished job again. `PROVEN` in `policy.ts` names the 45 tools whose result somebody looked at after a
 run in a real Blender (5.3.0, 2026-12-15), not merely saw finish; `list-tools` gives that date, with the part that was looked at when it was not the whole tool, and the
-other 6 are marked untested there and in their answers. `blender-production-live.test.ts`
+other 7 are marked untested there and in their answers. `genex/clip_check` measures one clip on whole and half
+frames: named parts going through each other or the floor, foot slide, twist, jumps and a held item's edge.
+`clip_measure.py` does the measuring without Blender (`blender-clip-check.test.ts` runs it on made-up
+scenes, with a Python when there is one), `clip_check.py` reads the scene. It names every bone and mesh no part
+holds, and answers `pass: false` or no verdict, never a pass. `blender-production-live.test.ts`
 (`STUDIO_BLENDER_TESTS=1`) runs the main path. `wrapper.py` mends what the shared scripts leave: it
 drops the bone shape the glTF importer adds, clears a file's stored selection, and gives skinned LODs
 their armature back. The vendored texts stay unmodified and are

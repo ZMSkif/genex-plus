@@ -116,6 +116,7 @@ const look: ToolPolicy = { scene: SceneNeed.Needed };
 /** Every tool an agent may run. */
 export const POLICY: Readonly<Record<string, ToolPolicy>> = {
   "genex/assemble": { scene: SceneNeed.None, saves: true, files: { models: FileKind.Model } },
+  "genex/clip_check": look,
   "genex/compare": {
     scene: SceneNeed.None,
     files: { first: FileKind.Picture, second: FileKind.Picture },
@@ -329,6 +330,7 @@ export const NUMBER_LIMITS: Readonly<Record<string, readonly [number, number]>> 
   tolerance: [0, 255],
   drape: [0, 250],
   children: [0, 1_000_000],
+  seconds: [1, 240],
 };
 /** Every other number. */
 export const ANY_NUMBER = [-1e9, 1e9] as const;

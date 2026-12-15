@@ -17,6 +17,12 @@ The stages and the way to judge are those of `character-production`; skip what t
 The prop's gates, and:
 
 - The grip sits at the origin and the axis follows the profile's hand socket.
+- **Which way the working edge faces is agreed before any clip.** An axis name settles nothing, and neither does
+  your own eye: show the person the item in the hand from the side and from above, ask which way the blade, the
+  muzzle or the striking face looks, and turn it until they say yes. Then call `genex/clip_check` with the edge but no direction
+  (`sword:-X=hand.R`) and write the direction from `edge_in_hand` into the profile.
+- With the edge in the profile, every clip that uses the item is checked with it, and every blow with its
+  `strike` frames: an edge that trails the swing is a blow with the back of the blade.
 - Pictures of it **in the hand**, at the first, middle and last frame of each clip that uses it. Bring the
   character and the weapon into one scene with `genex/assemble`.
 - The far end does not cut through the body or the ground in the widest swing.

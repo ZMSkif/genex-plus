@@ -23,8 +23,9 @@ PACKS = (
 )
 
 
-# Runs a game's own script, so it is never one of run-tool's: that would be any Python under a tool's name.
-NOT_TOOLS = {"run_script.py"}
+# run_script runs a game's own script, so it is never one of run-tool's: that would be any Python under a tool's
+# name. clip_measure is the part of clip_check that has no command line.
+NOT_TOOLS = {"run_script.py", "clip_measure.py"}
 
 
 class Described(Exception):

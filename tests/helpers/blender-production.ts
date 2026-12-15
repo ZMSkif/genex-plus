@@ -16,10 +16,11 @@ import { tmpDir } from "./tmp.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const PLUGIN = "blender-production";
-/** The fixtures' scripts and the files each makes: the neutral figure, and the walking pair. */
+/** The fixtures' scripts and the files each makes: the neutral figure, the walking pair, and the pair with a sword and faulty clips. */
 const FIXTURES = [
   { id: "neutral", script: "neutral.py", outputs: ["figure.blend", "script.blend"] },
   { id: "walker", script: "walker.py", outputs: ["walker.blend"] },
+  { id: "clips", script: "clips.py", outputs: ["clips.blend"] },
 ] as const;
 const JOB_METHODS = /^(native|runtime)\./;
 
@@ -74,9 +75,9 @@ function withFixtureJobs(manifest: PluginManifest): PluginManifest {
 
 /**
  * Build the plugin, start the sandbox and make the neutral game: assets/figure.blend and
- * assets/script.blend, and with `walker` assets/walker.blend.
+ * assets/script.blend, and those of `also`: assets/walker.blend, assets/clips.blend.
  */
-export async function liveProduction({ walker = false } = {}): Promise<LiveProduction> {
+export async function liveProduction({ also = [] as string[] } = {}): Promise<LiveProduction> {
   const root = await tmpDir("bprod-");
   const folder = (name: string) => path.join(root, name);
   const game = folder("game");
@@ -110,7 +111,7 @@ export async function liveProduction({ walker = false } = {}): Promise<LiveProdu
   };
   const dispose = () => sandbox.dispose();
   try {
-    for (const { id } of FIXTURES.filter((fixture) => walker || fixture.id !== "walker")) {
+    for (const { id } of FIXTURES.filter((fixture) => fixture.id === "neutral" || also.includes(fixture.id))) {
       const made = (await host("native.run", { job: id, inputs: {}, values: {} })) as PluginNativeResult;
       if (made.state !== "completed") throw new Error(made.stderr || made.stdout || made.reason);
       for (const file of made.files) await copyFile(path.join(made.output, file), path.join(game, "assets", file));

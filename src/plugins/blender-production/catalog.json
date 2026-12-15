@@ -2359,6 +2359,106 @@
       }
     }
   },
+  "genex/clip_check": {
+    "script": "tools/clip_check.py",
+    "purpose": "Measure one clip, half frames too: named parts going through each other or the floor, foot slide, limb twist, jumps, and where a held item's edge faces. Answers the worst frames and what was not covered, never how the motion looks.",
+    "options": {
+      "object": {
+        "type": "str",
+        "required": true,
+        "help": "the armature"
+      },
+      "action": {
+        "type": "str",
+        "required": true,
+        "help": "the clip; one in each call"
+      },
+      "parts": {
+        "type": "str",
+        "nargs": "+",
+        "required": true,
+        "help": "name=Object for a whole object, name=Object:bone,bone* for the surface those bones move (a star adds all bones below). Name every part: both hands, head, body, limbs, feet, clothes, held items"
+      },
+      "items": {
+        "type": "str",
+        "nargs": "+",
+        "help": "the parts held in a hand"
+      },
+      "feet": {
+        "type": "str",
+        "nargs": "+",
+        "help": "the parts that stand on the floor, for foot slide"
+      },
+      "limbs": {
+        "type": "str",
+        "nargs": "+",
+        "help": "name=bone,bone,bone from the body outwards, for twist"
+      },
+      "floor": {
+        "type": "float",
+        "help": "the floor's height in metres, usually 0"
+      },
+      "move": {
+        "type": "float",
+        "nargs": 2,
+        "help": "metres a second along X and Y at which the game moves the character through a clip that walks on the spot"
+      },
+      "edge": {
+        "type": "str",
+        "help": "a held item's working edge as the profile records it, such as sword:-X=hand.R:0,0,1: the part, the edge in the object's own axes, the bone that holds it and the agreed direction in that bone's axes. Without the direction the answer says where it points now"
+      },
+      "strike": {
+        "type": "int",
+        "nargs": 2,
+        "help": "first and last frame of the blow: the edge must lead there"
+      },
+      "frames": {
+        "type": "int",
+        "nargs": 2,
+        "help": "first and last frame; the whole clip when left out"
+      },
+      "step": {
+        "type": "float",
+        "default": 0.5,
+        "help": "frames between two looks; 0.5 sees half frames"
+      },
+      "seconds": {
+        "type": "float",
+        "default": 200.0,
+        "help": "stop looking after this long and say where"
+      },
+      "tol-m": {
+        "type": "float",
+        "default": 0.005,
+        "help": "metres under the floor, or deeper than at rest, that still pass"
+      },
+      "slide-m": {
+        "type": "float",
+        "default": 0.02,
+        "help": "metres a standing foot may drift"
+      },
+      "max-twist": {
+        "type": "float",
+        "default": 60.0,
+        "help": "degrees one bone may turn about its length: a place to look, not anatomy"
+      },
+      "jump-deg": {
+        "type": "float",
+        "default": 15.0,
+        "help": "degrees in one frame that can be a jump"
+      },
+      "jump-m": {
+        "type": "float",
+        "default": 0.05,
+        "help": "metres in one frame that can be a jump"
+      },
+      "edge-deg": {
+        "type": "float",
+        "default": 15.0,
+        "help": "degrees the edge may stray from the agreed direction"
+      }
+    }
+  },
   "genex/compare": {
     "script": "tools/compare.py",
     "purpose": "Set pictures side by side, reference or earlier version against render, and measure how far the outlines differ.",

@@ -23,6 +23,7 @@ import _bpyx as bx  # noqa: E402
 REPOSITORY = "blender_org"   # the official repository's module, present in factory settings
 MANIFEST = "blender_manifest.toml"
 MAX_TRACE_CHARS = 1500
+MAX_ANSWER_CHARS = 100_000
 
 
 class GameFiles(dict):
@@ -95,6 +96,32 @@ def switch_on(module):
         raise RuntimeError(f"the add-on {module.rsplit('.', 1)[-1]} did not start in the background: {why}")
 
 
+def plain(value):
+    """Blender's vectors, sets and numpy's values as JSON has them; anything else is refused by its type."""
+    if isinstance(value, (set, frozenset)):
+        return sorted(value)
+    if hasattr(value, "__len__") and hasattr(value, "__getitem__"):
+        return list(value)
+    if hasattr(value, "item"):
+        return value.item()
+    raise TypeError(f"a {type(value).__name__} is in it")
+
+
+def answer_of(space):
+    """The script's `result` for the answer, or why it can't be in one. Never dropped without a word."""
+    if "result" not in space:
+        return {}
+    try:
+        text = json.dumps(space["result"], allow_nan=False, default=plain)
+    except (TypeError, ValueError, RecursionError) as error:
+        return {"answer_refused": f"the script ran, but its result can't be answered: {error}. "
+                                  "Make it of dicts with text keys, lists, text, finite numbers, true, false and None"}
+    if len(text) > MAX_ANSWER_CHARS:
+        return {"answer_refused": f"the script ran, but its result is too long to answer ({len(text)} characters, at most "
+                                  f"{MAX_ANSWER_CHARS}): write it to a .json in OUTPUT"}
+    return {"answer": json.loads(text)}
+
+
 def run(script, label, out, pack=None, addons=None, builtins=None):
     extensions = bpy.utils.user_resource("EXTENSIONS")
     if pack:
@@ -114,10 +141,9 @@ def run(script, label, out, pack=None, addons=None, builtins=None):
     if bpy.context.object and bpy.context.object.mode != "OBJECT":
         bpy.ops.object.mode_set(mode="OBJECT")
     meshes = [ob for ob in bpy.context.scene.objects if ob.type == "MESH"]
-    answer = space.get("result")
     return {"ok": True, "addons": addons or [], "builtins": builtins or [],
             "meshes": [{"name": ob.name, "tris": bx.mesh_tris(ob), "size_m": bx.r(ob.dimensions)} for ob in meshes],
-            **({"answer": answer} if isinstance(answer, dict) else {})}
+            **answer_of(space)}
 
 
 if __name__ == "__main__":

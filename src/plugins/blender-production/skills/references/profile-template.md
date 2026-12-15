@@ -35,6 +35,20 @@ The values shown belong to an invented example. Write `unknown` where nobody has
 - At most 4 bones per vertex
 - Sockets: `socket_hand_r` (bone `hand.R`), `socket_back` (bone `chest`)
 
+## Held items
+
+| Item | Grip | Working edge, as `genex/clip_check` takes it | Agreed |
+|---|---|---|---|
+| `Sword` | `socket_hand_r`, blade along the socket's Y | `sword:-X=hand.R:0,0,1` | person, from side and top views, version 3 |
+
+## Motion
+
+- Parts every clip is checked with: `head=Body:neck,head`, `torso=Body:hips,spine,chest`, `hand.R=Body:hand.R*`, …, `sword=Sword`
+- Feet: `foot.L`, `foot.R`; floor at 0; limbs: `arm.R=upper_arm.R,forearm.R,hand.R`, …
+- Speed the game gives the character, in metres a second: `walk-loop` 1.5
+- Limits that differ from the tool's own, with the reason: none
+- Accepted from the game's camera: clip, version, date
+
 ## Names
 
 - Files `<kind>_<name>`; meshes `SM_` fixed, `SK_` skinned; materials `M_`; textures `T_<name>_<map>`

@@ -80,7 +80,7 @@
     },
     {
       "name": "run-script",
-      "description": "Run your own bpy script on a model of this game in Blender on this computer, with Blender add-ons it names switched on, and deliver what it makes as new files named <name>-v001, -v002 and so on. The add-ons are copies in the job's own folder; the person's Blender is never changed. No network, at most 5 minutes, one job at a time. The script gets bpy, ASSET_INPUTS (each staged file by its path in the game) and OUTPUT (the folder for files to keep), and may set result to a dict it wants answered. Use run-tool first when one of its tools does the step. Read the plugin's overview skill first.",
+      "description": "Run your own bpy script on a model of this game in Blender on this computer, with Blender add-ons it names switched on, and deliver what it makes as new files named <name>-v001, -v002 and so on. The add-ons are copies in the job's own folder; the person's Blender is never changed. No network, at most 5 minutes, one job at a time. The script gets bpy, ASSET_INPUTS (each staged file by its path in the game) and OUTPUT (the folder for files to keep), and what it leaves in result (numbers, text, lists, dicts) is answered. Use run-tool first when one of its tools does the step. Read the plugin's overview skill first.",
       "parameters": {
         "type": "object",
         "properties": {

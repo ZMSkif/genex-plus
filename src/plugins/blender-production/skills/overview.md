@@ -38,7 +38,7 @@ project profile names before you put them together.
 `blender-production__run-script {"script": "assets/src/unwrap.py", "file": "assets/crate.blend", "addons": "zeeks_auto_uv_unwrap"}`
 
 Write the script into the game first. It gets the opened scene in `bpy`, the game's staged files in
-`ASSET_INPUTS` and a folder in `OUTPUT`; a dict in `result` is answered back. Afterwards the plugin draws
+`ASSET_INPUTS` and a folder in `OUTPUT`; what it leaves in `result` (numbers, text, lists, dicts) is answered back, or `answer_refused` says why not. Afterwards the plugin draws
 the scene from four sides (`review: false` leaves that out) and keeps it as a new `.blend`
 (`save: false`). `addons` takes ids from `list-tools {"pack": "addons"}`. Read `skills/references/add-ons.md` for
 which one helps with what, what to call, and the way without it.

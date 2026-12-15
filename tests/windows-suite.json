@@ -30,6 +30,7 @@
   "tests/conformance/auto-update.test.ts",
   "tests/conformance/blender-addons.test.ts",
   "tests/conformance/blender-backend.test.ts",
+  "tests/conformance/blender-clip-check.test.ts",
   "tests/conformance/blender-own-profile.test.ts",
   "tests/conformance/blender-production-plugin.test.ts",
   "tests/conformance/blender-production-vendor.test.ts",
