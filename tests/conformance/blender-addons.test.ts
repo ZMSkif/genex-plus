@@ -95,7 +95,8 @@ describe("Blender Production's add-ons", () => {
 
   it("claim to run in the background only once that was shown", () => {
     for (const id of BUILT_IN_ADDONS) assert.ok(!Object.hasOwn(ADDONS, id), id);
-    assert.equal(addonRuns(LOD).runs, AddonRuns.Unknown);
+    assert.equal(addonRuns(LOD).runs, AddonRuns.Background);
+    assert.equal(addonRuns("bool_tool").runs, AddonRuns.Unknown);
     assert.ok(addonRuns("goblend").why);
   });
 

@@ -152,10 +152,14 @@ def without_bone_shapes(import_asset):
                 if bone.custom_shape and bone.custom_shape in shapes:
                     bone.custom_shape = None
         for shape in shapes:
+            for holder in list(shape.users_collection):
+                holder.objects.unlink(shape)
+        bpy.context.view_layer.update()   # a shape removed while the view layer holds it stays listed there, as None
+        for shape in shapes:
             bpy.data.objects.remove(shape)
         if kept and not kept.objects:
             bpy.data.collections.remove(kept)
-        bpy.context.view_layer.update()   # until then the view layer still lists the removed shape, as None
+        bpy.context.view_layer.update()
         return finished
 
     return clean
@@ -235,6 +239,12 @@ def colliders_in_ao():
     return [f"{', '.join(shading)} renders, so an AO map made here is dark where it covers the model: bake AO with skills/bake_maps, which leaves other meshes out"]
 
 
+def place(error):
+    """Where an error arose, as " (file.py:12)"."""
+    frames = traceback.extract_tb(error.__traceback__)
+    return f" ({os.path.basename(frames[-1].filename)}:{frames[-1].lineno})" if frames else ""
+
+
 def run_tool(script, argv):
     """Run the script as its own command line would; answers its exit code, its result line and its printing."""
     printed = Printed(sys.stdout)
@@ -248,7 +258,7 @@ def run_tool(script, argv):
             printed.write(f"\n{stopped.code}\n")
     except Exception as error:
         traceback.print_exc()
-        printed.write(f"\n{MARK}{json.dumps({'ok': False, 'error': f'{type(error).__name__}: {error}'})}\n")
+        printed.write(f"\n{MARK}{json.dumps({'ok': False, 'error': f'{type(error).__name__}: {error}{place(error)}'})}\n")
         code = 1
     finally:
         sys.stdout = printed.through
@@ -402,7 +412,7 @@ def main():
         answer = work(request, toolbox, staged, os.path.dirname(result))
     except Exception as error:
         traceback.print_exc()
-        answer = {"exit": 1, "result": {"ok": False, "error": f"{type(error).__name__}: {error}"},
+        answer = {"exit": 1, "result": {"ok": False, "error": f"{type(error).__name__}: {error}{place(error)}"},
                   "log": [], "reports": {}, "files": [], "warnings": [], "missing": []}
     answer.update(request=request["echo"], blender=bpy.app.version_string, seconds=round(time.time() - started, 1))
     with open(result, "w", encoding="utf-8", newline="\n") as out:

@@ -403,9 +403,15 @@ describe("Blender Production's run-script", () => {
       assert.deepEqual(files, copy ? [`${LOD}.zip`] : [`${LOD}/__init__.py`, `${LOD}/blender_manifest.toml`]);
       assert.equal(rest.join("\n").startsWith(copy ? "checked archive" : "persons = True"), true);
       assert.deepEqual((answer as unknown as { addons: object }).addons, { [LOD]: copy ? "1.2.0" : "1.0.0" });
-      assert.match(answer.notes.join(" "), /Nobody has run LODGen in a job yet/);
+      assert.doesNotMatch(answer.notes.join(" "), /in a job yet/);
       assert.deepEqual(await readdir(path.join(storage, "packs")), []);
     }
+  });
+
+  it("says so when nobody has run an add-on in a job yet", async () => {
+    const { runScript } = await scripted({ installed: ["bool_tool"] });
+    const answer = await runScript({ script: SCRIPT, file: CHAIR, addons: "bool_tool" });
+    assert.match(answer.notes.join(" "), /Nobody has run Bool Tool in a job yet/);
   });
 
   it("uses only jobs and inputs the manifest declares, the pack from the plugin's storage", async () => {
