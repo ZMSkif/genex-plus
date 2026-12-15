@@ -7288,6 +7288,10 @@ export default {
   "You don’t have enough Genex credits for this budget.": "На этот бюджет не хватает кредитов Genex.",
   "{n, plural, one {{shown} credit} other {{shown} credits}}":
     "{n, plural, one {{shown} кредит} few {{shown} кредита} many {{shown} кредитов} other {{shown} кредита}}",
+  "{name} {latest} is out with the newest models. The ChatGPT app has {version}.":
+    "Вышел {name} {latest} с новейшими моделями. В приложении ChatGPT — {version}.",
+  "{name} {latest} is out with the newest models. You have {version}.":
+    "Вышел {name} {latest} с новейшими моделями. У тебя {version}.",
   "A new version is downloading. Genex Plus offers the relaunch when it's ready.":
     "Новая версия скачивается. Genex Plus предложит перезапуск, когда она будет готова.",
   "A new version of Genex Plus is downloaded. Click to restart now, or it installs the next time you quit.":
@@ -7318,6 +7322,7 @@ export default {
   "Genex Plus updates with your system: Software Updater, apt or dnf.":
     "Genex Plus обновляется вместе с системой: через Software Updater, apt или dnf.",
   "Genex Plus updates with your system.": "Genex Plus обновляется вместе с системой.",
+  "Install {name} {latest}": "Установить {name} {latest}",
   "It installs when you relaunch; Genex Plus tells you when it's ready.":
     "Она установится при перезапуске; Genex Plus скажет, когда всё будет готово.",
   "Original Genex": "Оригинальный Genex",

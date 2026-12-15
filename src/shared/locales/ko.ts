@@ -7077,6 +7077,10 @@ export default {
     "크레딧으로 결제하려면 Genex 계정의 이메일을 인증한 뒤 다시 시도해 주세요.",
   "You don’t have enough Genex credits for this budget.": "이 예산에 쓸 Genex 크레딧이 부족해요.",
   "{n, plural, one {{shown} credit} other {{shown} credits}}": "{n, plural, other {{shown} 크레딧}}",
+  "{name} {latest} is out with the newest models. The ChatGPT app has {version}.":
+    "최신 모델이 들어간 {name} {latest}가 나왔어요. ChatGPT 앱에는 {version}이 있어요.",
+  "{name} {latest} is out with the newest models. You have {version}.":
+    "최신 모델이 들어간 {name} {latest}가 나왔어요. 지금은 {version}이에요.",
   "A new version is downloading. Genex Plus offers the relaunch when it's ready.":
     "새 버전을 다운로드하고 있어요. 준비되면 Genex Plus가 다시 시작을 안내해요.",
   "A new version of Genex Plus is downloaded. Click to restart now, or it installs the next time you quit.":
@@ -7109,6 +7113,7 @@ export default {
   "Genex Plus updates with your system: Software Updater, apt or dnf.":
     "Genex Plus는 시스템과 함께 업데이트돼요: Software Updater, apt, dnf.",
   "Genex Plus updates with your system.": "Genex Plus는 시스템과 함께 업데이트돼요.",
+  "Install {name} {latest}": "{name} {latest} 설치",
   "It installs when you relaunch; Genex Plus tells you when it's ready.":
     "다시 시작하면 설치돼요. 준비되면 Genex Plus가 알려 줄게요.",
   "Original Genex": "원본 Genex",

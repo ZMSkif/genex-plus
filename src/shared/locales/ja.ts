@@ -7240,6 +7240,10 @@ export default {
     "クレジットで支払うにはGenexアカウントのメールを確認して、もう一度試してください。",
   "You don’t have enough Genex credits for this budget.": "この予算にはGenexのクレジットが足りません。",
   "{n, plural, one {{shown} credit} other {{shown} credits}}": "{n, plural, other {{shown}クレジット}}",
+  "{name} {latest} is out with the newest models. The ChatGPT app has {version}.":
+    "最新モデル入りの {name} {latest} が出ました。ChatGPT アプリのものは {version} です。",
+  "{name} {latest} is out with the newest models. You have {version}.":
+    "最新モデル入りの {name} {latest} が出ました。今は {version} です。",
   "A new version is downloading. Genex Plus offers the relaunch when it's ready.":
     "新しいバージョンをダウンロード中です。準備ができたら、Genex Plusが再起動を案内します。",
   "A new version of Genex Plus is downloaded. Click to restart now, or it installs the next time you quit.":
@@ -7273,6 +7277,7 @@ export default {
   "Genex Plus updates with your system: Software Updater, apt or dnf.":
     "Genex Plusはシステム経由でアップデートされます（Software Updater、apt、dnf）。",
   "Genex Plus updates with your system.": "Genex Plusはシステムと一緒にアップデートされます。",
+  "Install {name} {latest}": "{name} {latest} をインストール",
   "It installs when you relaunch; Genex Plus tells you when it's ready.":
     "再起動するとインストールされます。準備ができたらGenex Plusがお知らせします。",
   "Original Genex": "元のGenex",

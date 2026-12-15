@@ -6843,6 +6843,10 @@ export default {
     "请先验证 Genex 账号的邮箱才能用积分支付，然后重试。",
   "You don’t have enough Genex credits for this budget.": "你的 Genex 积分不够设置这个预算。",
   "{n, plural, one {{shown} credit} other {{shown} credits}}": "{n, plural, other {{shown} 积分}}",
+  "{name} {latest} is out with the newest models. The ChatGPT app has {version}.":
+    "{name} {latest} 已发布，带来最新模型。ChatGPT 应用里的是 {version}。",
+  "{name} {latest} is out with the newest models. You have {version}.":
+    "{name} {latest} 已发布，带来最新模型。你现在是 {version}。",
   "A new version is downloading. Genex Plus offers the relaunch when it's ready.":
     "正在下载新版本。准备好后 Genex Plus 会提示你重启。",
   "A new version of Genex Plus is downloaded. Click to restart now, or it installs the next time you quit.":
@@ -6873,6 +6877,7 @@ export default {
   "Genex Plus updates with your system: Software Updater, apt or dnf.":
     "Genex Plus 随系统更新：Software Updater、apt 或 dnf。",
   "Genex Plus updates with your system.": "Genex Plus 会随系统一起更新。",
+  "Install {name} {latest}": "安装 {name} {latest}",
   "It installs when you relaunch; Genex Plus tells you when it's ready.":
     "重新启动时会自动安装；准备好后 Genex Plus 会通知你。",
   "Original Genex": "原版 Genex",
