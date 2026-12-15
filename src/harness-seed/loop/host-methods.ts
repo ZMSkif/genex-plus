@@ -51,6 +51,7 @@ export const HostMethod = {
   FinishReview: "finish.review",
   FinishSettle: "finish.settle",
   EngineSteer: "engine.steer",
+  EngineTakeBack: "engine.takeBack",
   RunControl: "run.control",
   EngineDelegations: "engine.delegations",
   EngineHardware: "engine.hardware",

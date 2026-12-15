@@ -192,7 +192,11 @@ test("a message sent while the turn is open goes into it with its receipt and is
     { id: ducks, text: "and ducks", images: [{ label: "duck", mimeType: "image/png", data: "synthetic" }] },
   ]);
   assert.equal(f.state(ducks)!.state, "steering");
-  await assert.rejects(queue.change("chat", ducks, "remove"), /already started/, "handed over: no longer removable");
+  await assert.rejects(
+    queue.change("chat", ducks, "remove"),
+    /already started/,
+    "a session that cannot give it back keeps it",
+  );
   release.resolve();
   await until(() => f.state(pond)?.state === "handled");
   assert.equal(f.state(ducks)!.state, "delivered");
@@ -1002,4 +1006,288 @@ test("messages a run's lead never heard come back when its run ends: Queued agai
   assert.deepEqual(seen, ["add fog", "and rain"], "the oldest first, each a turn of its own");
   await until(() => state().every((s) => s === "handled"));
   queue.stop();
+});
+
+// ── taking back a message the turn has, until its session reads it ──
+
+/** How a message ended: each of these once at most, and never a removed one read or answered. */
+const endings = (events: any[], messageId: string): string[] =>
+  events
+    .filter((event) => event.data.payload?.messageId === messageId)
+    .map((event) => event.data.event_type)
+    .filter((type) =>
+      ["coordinator_message_removed", "coordinator_message_delivered", "coordinator_message_handled"].includes(type),
+    );
+
+/**
+ * The turn answering "first", its session open until `release`: the host's `engine.steer` and
+ * `engine.takeBack` answer as given, and the session ends having read `read`.
+ */
+async function openTurnOver(steer: (p: any) => any, takeBack: (p: any) => any, read: () => string[] = () => []) {
+  const f = steerFixture(steer);
+  const open = deferred(),
+    release = deferred(),
+    seen: string[] = [],
+    returned: string[] = [],
+    asked: any[] = [];
+  const call = f.host.call;
+  f.host.call = async (method: string, p: any) => {
+    if (method !== "engine.takeBack") return call(method, p);
+    asked.push(p);
+    return takeBack(p);
+  };
+  const queue = new MessageQueue(f.host as never, async (a: any, steerHandle: any) => {
+    seen.push(a.text);
+    if (a.text !== "first") return;
+    await steerHandle.open();
+    open.resolve();
+    await release.promise;
+    const left = await steerHandle.close({ steered: read() });
+    returned.push(...left.map((item: any) => item.text));
+    await steerHandle.deliver(left, "interrupt");
+    await steerHandle.done();
+  });
+  await queue.enqueue(f.send("first"));
+  await open.promise;
+  const ended = () => until(() => f.state(f.idOf("first"))?.state === "handled");
+  return { ...f, queue, seen, returned, takeBacks: asked, release, ended };
+}
+
+const native = (p: any) => ({ how: "native", accepted: p.messages.map((m: any) => m.id) });
+const interrupt = (p: any) => ({ how: "interrupt", accepted: p.messages.map((m: any) => m.id) });
+
+for (const [how, steer] of [
+  ["read mid-turn", native],
+  ["taken by a cut that still waits", interrupt],
+] as const)
+  test(`a message ${how}, taken back before the session read it, is removed and never read or answered`, async () => {
+    const t = await openTurnOver(steer, () => ({ takenBack: true }));
+    await t.queue.enqueue(t.send("and ducks"));
+    const ducks = t.idOf("and ducks");
+    await until(() => t.asked.length === 1);
+    await t.queue.change("chat", ducks, "remove");
+    assert.equal(t.state(ducks)!.state, "removed");
+    assert.deepEqual(t.takeBacks, [{ threadId: "chat", into: t.idOf("first"), messageId: ducks }]);
+    t.release.resolve();
+    await t.ended();
+    await t.queue.enqueue(t.send("last"));
+    await until(() => t.seen.length === 2);
+    assert.deepEqual(t.seen, ["first", "last"]);
+    assert.deepEqual(t.returned, [], "the turn is not resumed with it");
+    assert.deepEqual(endings(t.events, ducks), ["coordinator_message_removed"]);
+    t.queue.stop();
+  });
+
+test("a message the session read first is not taken back: the person is told, and it is delivered once", async () => {
+  const read: string[] = [];
+  const t = await openTurnOver(
+    native,
+    (p) => {
+      read.push(p.messageId);
+      t.read(p.messageId, p.into);
+      return { takenBack: false };
+    },
+    () => read,
+  );
+  await t.queue.enqueue(t.send("and ducks"));
+  const ducks = t.idOf("and ducks");
+  const refused = assert.rejects(t.queue.change("chat", ducks, "remove"), /already started/);
+  await refused;
+  t.release.resolve();
+  await t.ended();
+  assert.deepEqual(endings(t.events, ducks), ["coordinator_message_delivered"]);
+  assert.deepEqual(t.seen, ["first"]);
+  t.queue.stop();
+});
+
+test("removed while it is being handed over: the hand-over finishes first, then it is taken back", async () => {
+  const gate = deferred();
+  const order: string[] = [];
+  const t = await openTurnOver(
+    async (p) => {
+      await gate.promise;
+      order.push("handed");
+      return native(p);
+    },
+    () => {
+      order.push("taken back");
+      return { takenBack: true };
+    },
+  );
+  await t.queue.enqueue(t.send("and ducks"));
+  const ducks = t.idOf("and ducks");
+  const removed = t.queue.change("chat", ducks, "remove");
+  gate.resolve();
+  await removed;
+  assert.deepEqual(order, ["handed", "taken back"]);
+  assert.deepEqual(endings(t.events, ducks), ["coordinator_message_removed"]);
+  t.release.resolve();
+  await t.ended();
+  assert.deepEqual(t.seen, ["first"]);
+  t.queue.stop();
+});
+
+test("removed as the session refuses it, and as the turn ends with it unread: it waits again, and is removed there", async () => {
+  const refusing = await openTurnOver(
+    () => ({ how: null, accepted: [] }),
+    () => assert.fail("a message no session has is the queue's own"),
+  );
+  await refusing.queue.enqueue(refusing.send("and ducks"));
+  const refusedId = refusing.idOf("and ducks");
+  await refusing.queue.change("chat", refusedId, "remove");
+  refusing.release.resolve();
+  await refusing.ended();
+  assert.deepEqual(endings(refusing.events, refusedId), ["coordinator_message_removed"]);
+  assert.deepEqual(refusing.seen, ["first"]);
+  refusing.queue.stop();
+
+  // The session is gone when the host looks for it: what it never read is the queue's again.
+  const ending = await openTurnOver(native, () => {
+    ending.release.resolve();
+    return { takenBack: false };
+  });
+  await ending.queue.enqueue(ending.send("and ducks"));
+  const unread = ending.idOf("and ducks");
+  await until(() => ending.asked.length === 1);
+  const change = ending.queue.change("chat", unread, "remove").then(
+    () => "removed",
+    () => "refused",
+  );
+  const said = await change;
+  await ending.ended();
+  await until(() => ["removed", "handled"].includes(ending.state(unread)!.state));
+  const ends = endings(ending.events, unread);
+  assert.deepEqual(
+    ends,
+    said === "removed" ? ["coordinator_message_removed"] : ["coordinator_message_handled"],
+    "removed, or answered once and said so: never both, never neither",
+  );
+  ending.queue.stop();
+});
+
+test("removed once the turn began closing: the session is not asked, and the message never both leaves and is answered", async () => {
+  const f = steerFixture(),
+    open = deferred(),
+    release = deferred(),
+    reading = deferred(),
+    read = deferred(),
+    seen: string[] = [],
+    takeBacks: any[] = [];
+  const call = f.host.call;
+  f.host.call = async (method: string, p: any) => {
+    if (method === "engine.takeBack") {
+      takeBacks.push(p);
+      return { takenBack: true };
+    }
+    const answer = await call(method, p);
+    if (method !== "events.list") return answer;
+    reading.resolve();
+    await read.promise;
+    return answer;
+  };
+  const queue = new MessageQueue(f.host as never, async (a: any, steer: any) => {
+    seen.push(a.text);
+    if (a.text !== "first") return;
+    await steer.open();
+    open.resolve();
+    await release.promise;
+    // The session's call threw: only the log says what it read, and reading it takes a moment.
+    await steer.close();
+    await steer.done();
+  });
+  await queue.enqueue(f.send("first"));
+  await open.promise;
+  await queue.enqueue(f.send("and ducks"));
+  const ducks = f.idOf("and ducks");
+  await until(() => f.asked.length === 1);
+  release.resolve();
+  await reading.promise;
+  const change = queue.change("chat", ducks, "remove");
+  // Time enough for the removal to have gone to the session, were it to.
+  await new Promise((resolve) => setImmediate(resolve));
+  read.resolve();
+  await change;
+  await until(() => f.state(f.idOf("first"))?.state === "handled");
+  await queue.enqueue(f.send("last"));
+  await until(() => seen.includes("last"));
+  assert.deepEqual(takeBacks, [], "its session has ended");
+  assert.deepEqual(endings(f.events, ducks), ["coordinator_message_removed"]);
+  assert.deepEqual(seen, ["first", "last"]);
+  queue.stop();
+});
+
+test("a message that joined between two sessions of one turn is taken back before the next one's prompt", async () => {
+  const f = steerFixture(),
+    closed = deferred(),
+    resume = deferred(),
+    prompts: string[][] = [];
+  const queue = new MessageQueue(f.host as never, async (a: any, steer: any) => {
+    if (a.text !== "first") return;
+    await steer.open();
+    await steer.close({ steered: [] });
+    closed.resolve();
+    await resume.promise;
+    prompts.push((await steer.open()).map((item: any) => item.text));
+    await steer.close({ steered: [] });
+    await steer.done();
+  });
+  await queue.enqueue(f.send("first"));
+  await closed.promise;
+  await queue.enqueue(f.send("and ducks"));
+  const ducks = f.idOf("and ducks");
+  await queue.change("chat", ducks, "remove");
+  resume.resolve();
+  await until(() => f.state(f.idOf("first"))?.state === "handled");
+  assert.deepEqual(prompts, [[]]);
+  assert.deepEqual(endings(f.events, ducks), ["coordinator_message_removed"]);
+  queue.stop();
+});
+
+test("a message that joined a turn still being set up is taken back before its first prompt", async () => {
+  const f = steerFixture(),
+    expecting = deferred(),
+    ready = deferred();
+  const joined: string[] = [];
+  const queue = new MessageQueue(f.host as never, async (a: any, steer: any) => {
+    if (a.text !== "first") return;
+    await steer.expect();
+    expecting.resolve();
+    await ready.promise;
+    const items = await steer.open();
+    joined.push(...items.map((item: any) => item.text));
+    await steer.deliver(items, "prompt");
+    await steer.close({});
+    await steer.done();
+  });
+  await queue.enqueue(f.send("first"));
+  await expecting.promise;
+  await queue.enqueue(f.send("and ducks"));
+  await queue.enqueue(f.send("and geese"));
+  const ducks = f.idOf("and ducks");
+  assert.equal(f.state(ducks)!.state, "steering");
+  await queue.change("chat", ducks, "remove");
+  ready.resolve();
+  await until(() => f.state(f.idOf("first"))?.state === "handled");
+  assert.deepEqual(joined, ["and geese"]);
+  assert.deepEqual(endings(f.events, ducks), ["coordinator_message_removed"]);
+  assert.deepEqual(endings(f.events, f.idOf("and geese")), ["coordinator_message_delivered"]);
+  queue.stop();
+});
+
+test("a removal that could not be written leaves the message waiting, never lost", async () => {
+  const t = await openTurnOver(native, () => ({ takenBack: true }));
+  await t.queue.enqueue(t.send("and ducks"));
+  const ducks = t.idOf("and ducks");
+  const call = t.host.call;
+  t.host.call = async (method: string, p: any) => {
+    const removal = p?.batch?.some((data: any) => data.event_type === "coordinator_message_removed");
+    if (removal) throw new Error("the log is full");
+    return call(method, p);
+  };
+  await assert.rejects(t.queue.change("chat", ducks, "remove"), /the log is full/);
+  t.host.call = call;
+  t.release.resolve();
+  await until(() => t.state(ducks)?.state === "handled");
+  assert.deepEqual(t.seen, ["first", "and ducks"]);
+  t.queue.stop();
 });

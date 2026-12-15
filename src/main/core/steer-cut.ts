@@ -128,12 +128,15 @@ export interface CutTarget {
   settled?: AbortSignal;
   tools?: ToolsInFlight;
   cutPending?: boolean;
+  /** Calls off the cut that waits; unset while none does. */
+  callOffCut?: () => void;
 }
 
 /**
  * Cut the session at its next step: now when no tool is in flight, else the moment the last one
  * ends, or once `STEER_CUT_MAX_WAIT_MS` passed on `wait`. A cut already waiting is the same cut. A
- * session that ended meanwhile is never aborted after: its jobs and calls end with its own end.
+ * session that ended meanwhile is never aborted after: its jobs and calls end with its own end. Until
+ * it lands, `callOffCut` calls it off: the messages it was for were all taken back.
  */
 export function cutAtNextStep(session: CutTarget, wait: CutWait): void {
   if (session.cutPending || session.abort.signal.aborted) return;
@@ -146,15 +149,21 @@ export function cutAtNextStep(session: CutTarget, wait: CutWait): void {
   const landed = new AbortController();
   const land = () => {
     if (landed.signal.aborted) return;
+    callOff();
+    if (!hasEnded(session)) session.abort.abort();
+  };
+  const callOff = () => {
     landed.abort();
     tools.idle.delete(onIdle);
     session.cutPending = false;
-    if (!hasEnded(session)) session.abort.abort();
+    delete session.callOffCut;
   };
+  session.callOffCut = callOff;
   // A microtask later, so the row that ended the call is mirrored first; a call that started in the
   // same moment keeps the cut waiting for it.
   const onIdle = () =>
     queueMicrotask(() => {
+      if (landed.signal.aborted) return;
       if (toolsRunning(tools)) tools.idle.add(onIdle);
       else land();
     });

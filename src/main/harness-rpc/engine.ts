@@ -3,7 +3,7 @@ import path from "node:path";
 import { HostMethod, type HarnessHostHandlers } from "../../shared/harness-api.ts";
 import { ToolPermissionBy } from "../../shared/permissions.ts";
 import { workerLockKey } from "../../shared/workers.ts";
-import { steerIntoChat } from "../core/chat-steer.ts";
+import { steerIntoChat, takeBackFromChat } from "../core/chat-steer.ts";
 import { CompletionService } from "../core/completion.ts";
 import { hardwareReport } from "../core/hardware-report.ts";
 import type { ActiveDelegation } from "../core/internals.ts";
@@ -120,6 +120,7 @@ export function engineRpc(core: StudioCore, x: CoreInternals) {
      * never carries `chatTurn`: only the lead answers the chat during a build.
      */
     [HostMethod.EngineSteer]: async (p) => steerIntoChat(x.activeDelegations, p),
+    [HostMethod.EngineTakeBack]: async (p) => takeBackFromChat(x.activeDelegations, p),
     [HostMethod.RunControl]: async (p) =>
       x.conversation.runControl(p.threadId, p.runId, p.name, p.args ?? {}, p.messageId),
     [HostMethod.EngineDelegations]: async () =>

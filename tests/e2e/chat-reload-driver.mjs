@@ -47,9 +47,9 @@ const sendWaiting = (text) =>
   js(
     `(async()=>{const sent=(await window.studio.events()).events.find(e=>e.data.type==='custom'&&e.data.event_type==='coordinator_message_queued'&&e.data.payload?.action?.text==='Add a purple cube');await window.studio.send(${JSON.stringify(text)},{thread:sent.thread_id});})()`,
   );
-/** The waiting message with these words, Send now in place of Sending… and Edit and Remove, below the live status. */
+/** The waiting message with these words, its status, Send now, Edit and Remove, below the live status. */
 const waitsWithActions = (text) =>
-  `(()=>{const q=document.querySelector('[data-queued-message]');const status=document.querySelector('[data-chat-status]');return !!q?.textContent.includes(${JSON.stringify(text)}) && !q.querySelector('[role="status"]') && q.querySelector('[aria-label="Stop and send now"]')?.textContent === 'Send now' && !!q.querySelector('[aria-label="Remove queued message"]') && !!q.querySelector('[aria-label="Edit queued message"]') && !!status && !!(status.compareDocumentPosition(q)&Node.DOCUMENT_POSITION_FOLLOWING);})()`;
+  `(()=>{const q=document.querySelector('[data-queued-message]');const status=document.querySelector('[data-chat-status]');return !!q?.textContent.includes(${JSON.stringify(text)}) && !!q.querySelector('[role="status"]') && q.querySelector('[aria-label="Stop and send now"]')?.textContent === 'Send now' && !!q.querySelector('[aria-label="Remove queued message"]') && !!q.querySelector('[aria-label="Edit queued message"]') && !!status && !!(status.compareDocumentPosition(q)&Node.DOCUMENT_POSITION_FOLLOWING);})()`;
 await import(pathToFileURL(main).href);
 async function acceptance() {
   try {
@@ -113,7 +113,7 @@ async function acceptance() {
     await wait(200);
     fs.writeFileSync(path.join(out, "steered-in-place.png"), (await wc.capturePage()).toPNG());
     // A message that cannot join the turn (a slash command waits for a turn of its own) waits below
-    // the work with Send now in place of Sending…, and Edit and Remove.
+    // the work with Send now, Edit and Remove.
     await sendWaiting("/note Add a red sphere");
     check(
       "a follow-up the turn cannot take waits below the current work with Send now, Edit and Remove",

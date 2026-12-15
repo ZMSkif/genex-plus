@@ -967,6 +967,8 @@ export interface StudioSettingsView {
   autoResume?: boolean;
   /** Let agents control your computer (Settings → Permissions, macOS and Windows); on by default. */
   computerControl?: boolean;
+  /** Let your own tools on this computer control Genex (`shared/genex-control.ts`); off by default. */
+  externalControl?: boolean;
   /** The app's language for main's menus, dialogs and notifications; System by default. */
   language?: LanguageChoice;
 }
@@ -1969,6 +1971,15 @@ export interface HarnessHostApi {
   "engine.steer": {
     params: { threadId: string; into: string; messages: SteerMessage[]; interrupt?: boolean; native?: boolean };
     result: { how: SteerDelivery | null; accepted: string[] };
+  };
+  /**
+   * Take back a message `engine.steer` handed to the session answering `into`: the person removed it
+   * or is editing it. `takenBack` is true only when the session will never read it; a session that
+   * read it, is reading it, has ended or cannot say keeps it.
+   */
+  "engine.takeBack": {
+    params: { threadId: string; into: string; messageId: string };
+    result: { takenBack: boolean };
   };
   /**
    * One of the run's controls, or the resume a chat's own session recorded, for this run and the

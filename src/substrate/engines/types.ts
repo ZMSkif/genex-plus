@@ -317,9 +317,10 @@ export interface DelegateRequest {
    * whether this session takes input mid-turn: with `send`, which hands one message in and says
    * whether the session took it, or with null. A message taken is either read by the session —
    * reported the moment it is (`onEvent` type `steer_delivered`, payload `{id}`) and listed in
-   * `steered` — or not delivered, and the caller queues it again.
+   * `steered` — or not delivered, and the caller queues it again. `takeBack` comes with a `send`
+   * whose messages can be taken back until they are read.
    */
-  steer?: { ready(send: SteerSend | null): void };
+  steer?: { ready(send: SteerSend | null, takeBack?: SteerTakeBack): void };
   /**
    * A person is answering this chat and chose how it may act (Claude Code's permission modes).
    * Present only for a game chat's own session answering a message the person sent: the host
@@ -478,6 +479,12 @@ export interface DelegatePermissions extends DelegateAsks {
 
 /** Hands one steered message into a running session; false when the session will not take it. */
 export type SteerSend = (message: SteerMessage) => boolean;
+
+/**
+ * Takes a steered message back out of a running session, by its id: true only when the session will
+ * never read it, false when it read it, is reading it now, or cannot say.
+ */
+export type SteerTakeBack = (id: string) => Promise<boolean>;
 
 /** The failure kinds (and `isContextFailure`) live in `shared/engine-requests.ts`, beside the results they end. */
 export { EngineFailureKind, isContextFailure } from "../../shared/engine-requests.ts";

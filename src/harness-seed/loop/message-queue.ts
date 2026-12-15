@@ -74,6 +74,11 @@ interface Turn {
   /** Its session runs: what is sent is handed to it (`engine.steer`). */
   open: boolean;
   closed: boolean;
+  /**
+   * Null while a session runs or is being set up. From its close on: done once what it took and
+   * never read waits in the queue again.
+   */
+  settling: Promise<unknown> | null;
   /** The hand-overs to its session, in order; closing the turn waits for them. */
   handing: Promise<unknown>;
   /** Handed over and not settled yet, by message id, with how the session took it. */
@@ -129,6 +134,12 @@ export interface LeadDoor {
    */
   handed(item: QueueAction, giveBack: (items: QueueAction[]) => Promise<void>): void;
 }
+
+/** The chat's word when a message can no longer be changed: what answers it has it. */
+const STARTED = "This message has already started. Send a follow-up to change it.";
+
+/** The operation that takes a message back: the person removed it, or is editing it in the composer. */
+const REMOVE = "remove";
 
 /** A value `beforeProcess` answered with: the lead's door for the next message, or anything else. */
 const isLeadDoor = (value: unknown): value is LeadDoor =>
@@ -275,6 +286,7 @@ function newTurn(action: QueueAction, after: number, carried: QueueAction[]): Tu
     accepts: null,
     open: false,
     closed: false,
+    settling: null,
     handing: Promise.resolve(),
     taken: new Map(),
     pending: [],
@@ -588,16 +600,28 @@ export class MessageQueue {
     });
     this.#pump(threadId);
   }
+  /**
+   * Change a message no session has read yet: one that waits here, or, to take it back, one the
+   * running turn has (`#takeBack`).
+   */
   async change(threadId: string, messageId: string, operation: string, text?: string): Promise<void> {
     const thread = this.#thread(threadId);
-    await this.#serial(thread, async () => {
+    const waited = await this.#changeWaiting(threadId, messageId, operation, text);
+    if (!waited && !(operation === REMOVE && (await this.#takeBack(threadId, thread, messageId))))
+      throw new Error(STARTED);
+    this.#pump(threadId);
+  }
+  /** Change a message that waits in the queue; false when none does under this id. */
+  async #changeWaiting(threadId: string, messageId: string, operation: string, text?: string): Promise<boolean> {
+    const thread = this.#thread(threadId);
+    return this.#serial(thread, async () => {
       const item = thread.items.find((item) => item.messageId === messageId);
-      if (!item) throw new Error("This message has already started. Send a follow-up to change it.");
+      if (!item) return false;
       if (operation === "edit") {
         if (!text?.trim()) throw new Error("Write a message before sending.");
         await this.#event(threadId, RunEvent.CoordinatorMessageUpdated, { messageId, text: text.trim() });
         item.text = text.trim();
-      } else if (operation === "remove") {
+      } else if (operation === REMOVE) {
         await this.#remove(threadId, thread, item);
       } else if (operation !== "hold") throw new Error("Unknown queue action");
       if (operation === "hold") {
@@ -607,8 +631,59 @@ export class MessageQueue {
         await this.#event(threadId, RunEvent.CoordinatorQueueResumed);
         thread.paused = false;
       }
+      return true;
     });
-    this.#pump(threadId);
+  }
+  /**
+   * Take back a message the running turn has and its session has not read: out of the turn's next
+   * prompt, or out of the session, whose word it is whether it was still unread. Chained on the
+   * hand-overs, so one under way finishes first and a close begun later waits for this. A session
+   * already closing is not asked: what it never read goes back to the queue, and is removed there.
+   * False once it was read.
+   */
+  async #takeBack(threadId: string, thread: ThreadQueue, messageId: string): Promise<boolean> {
+    const { turn } = thread;
+    if (!turn) return false;
+    if (!turn.settling) {
+      const taken = turn.handing.then(() => this.#takeFromSession(threadId, thread, turn, messageId));
+      turn.handing = taken.catch(() => {});
+      if (await taken) return true;
+    }
+    await turn.settling;
+    const joined = await this.#takeJoined(threadId, thread, turn, messageId);
+    return joined || this.#changeWaiting(threadId, messageId, REMOVE);
+  }
+  async #takeFromSession(threadId: string, thread: ThreadQueue, turn: Turn, messageId: string): Promise<boolean> {
+    const took = turn.taken.get(messageId);
+    if (!took || !(await this.#sessionGaveBack(threadId, turn, messageId))) return false;
+    await this.#serial(thread, async () => {
+      turn.taken.delete(messageId);
+      await this.#removeJoined(threadId, thread, took.item);
+    });
+    return true;
+  }
+  /** Take a message out of those that joined the turn while no session ran: the next one's prompt has them. */
+  #takeJoined(threadId: string, thread: ThreadQueue, turn: Turn, messageId: string): Promise<boolean> {
+    return this.#serial(thread, async () => {
+      const item = turn.pending.find((pending) => pending.messageId === messageId);
+      if (!item) return false;
+      turn.pending = turn.pending.filter((pending) => pending !== item);
+      await this.#removeJoined(threadId, thread, item);
+      return true;
+    });
+  }
+  /** Out of the turn: the queue's own again first, so a removal that cannot be written leaves it waiting, never lost. */
+  async #removeJoined(threadId: string, thread: ThreadQueue, item: QueueAction): Promise<void> {
+    thread.items.push(item);
+    this.#sort(thread);
+    await this.#remove(threadId, thread, item);
+  }
+  /** Did the turn's session give this message back unread? One that cannot say keeps it. */
+  async #sessionGaveBack(threadId: string, turn: Turn, messageId: string): Promise<boolean> {
+    const answer = await this.host
+      .call(HostMethod.EngineTakeBack, { threadId, into: turn.messageId, messageId })
+      .catch(() => null);
+    return answer?.takenBack === true;
   }
   /** Take a waiting message back. A turn a restart cut short, removed before its replay: what it had read gets its own turns. */
   async #remove(threadId: string, thread: ThreadQueue, item: QueueAction): Promise<void> {
@@ -680,6 +755,7 @@ export class MessageQueue {
     return this.#serial(thread, async () => {
       if (!isCurrent(thread, turn)) return [];
       turn.open = true;
+      turn.settling = null;
       turn.expecting = true;
       // Each session says what it takes as it opens: a later leg of the turn may take no switches.
       turn.switches = Boolean(options?.switches);
@@ -717,7 +793,7 @@ export class MessageQueue {
     const takesInput = turn.open && this.#takesMessages(thread, threadId, turn);
     if (!takesInput) return this.#requeue(threadId, thread, turn, items);
     // Pictures that cannot be read stay behind: the words still reach the session, and the
-    // message never waits as Sending… until a restart.
+    // message never waits unread until a restart.
     for (const item of items)
       if (item.attachmentsArtifact && !item.stills) await attachStills(this.host, threadId, item).catch(() => {});
     // A switch is never read as words mid-turn: the session is cut at its next step and goes on with it.
@@ -768,11 +844,21 @@ export class MessageQueue {
    * What it took by being interrupted, or for a prompt, is returned (in the order sent) for the
    * runner to settle.
    */
-  async #close(
+  #close(
     threadId: string,
     thread: ThreadQueue,
     turn: Turn,
     result?: { steered?: string[] } | null,
+  ): Promise<QueueAction[]> {
+    const closed = this.#settle(threadId, thread, turn, result);
+    turn.settling = closed.catch(() => {});
+    return closed;
+  }
+  async #settle(
+    threadId: string,
+    thread: ThreadQueue,
+    turn: Turn,
+    result: { steered?: string[] } | null | undefined,
   ): Promise<QueueAction[]> {
     turn.open = false;
     await turn.handing;

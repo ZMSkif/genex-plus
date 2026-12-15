@@ -553,6 +553,15 @@ export interface HarnessHostApi {
     result: { how: SteerDelivery | null; accepted: string[] };
   };
   /**
+   * Take back a message `engine.steer` handed to the session answering `into`: the person removed it
+   * or is editing it. `takenBack` is true only when the session will never read it; a session that
+   * read it, is reading it, has ended or cannot say keeps it.
+   */
+  "engine.takeBack": {
+    params: { threadId: string; into: string; messageId: string };
+    result: { takenBack: boolean };
+  };
+  /**
    * One of the run's controls, or the resume a chat's own session recorded, for this run and the
    * message asking (shared/chat-run.ts `HostRunTool`): recorded in the chat, answered with words.
    */
@@ -788,6 +797,7 @@ export const HostMethod = {
   FinishReview: "finish.review",
   FinishSettle: "finish.settle",
   EngineSteer: "engine.steer",
+  EngineTakeBack: "engine.takeBack",
   RunControl: "run.control",
   EngineDelegations: "engine.delegations",
   EngineHardware: "engine.hardware",

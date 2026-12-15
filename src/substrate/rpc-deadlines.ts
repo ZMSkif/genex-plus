@@ -82,6 +82,7 @@ export const RPC_CLASSES = {
   "finish.review": RpcClass.Work,
   "finish.settle": RpcClass.Record,
   "engine.steer": RpcClass.Work,
+  "engine.takeBack": RpcClass.Work,
   "run.control": RpcClass.Work,
   "engine.delegations": RpcClass.Record,
   "engine.hardware": RpcClass.Record,

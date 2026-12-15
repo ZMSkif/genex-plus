@@ -42,6 +42,7 @@ import {
   BACKGROUND_HOLD_MS,
   briefFrame,
   type StallSchedule,
+  type CancelWritten,
   steerFeed,
   steerSession,
   type SteerFeed,
@@ -1418,6 +1419,7 @@ export class ClaudeCodeEngine implements Engine {
     } as never);
     this.#catalogEpoch.set(stream, this.#catalog.epoch());
     running.stream = stream as RunningSession["stream"];
+    run.feed?.cancelWith(cancelOf(stream));
     // The mode picker reaches a running turn of a session that asks (the chat's own, a lead's, a
     // worker's): the host holds this until the session takes no more control
     // requests (its input ended at a result) or its end, whichever comes first.
@@ -2391,6 +2393,16 @@ function judgePrompt(request: CompleteRequest): unknown {
       parent_tool_use_id: null,
     };
   })();
+}
+
+/**
+ * The session's `cancel_async_message`, which the SDK sends (0.3.257) and its types leave out: the
+ * CLI drops a message it has not read and says so. A stream without it takes nothing back.
+ */
+function cancelOf(stream: unknown): CancelWritten {
+  const { cancelAsyncMessage } = stream as { cancelAsyncMessage?: (uuid: string) => Promise<unknown> };
+  if (typeof cancelAsyncMessage !== "function") return async () => false;
+  return async (uuid) => (await cancelAsyncMessage.call(stream, uuid)) === true;
 }
 
 /**

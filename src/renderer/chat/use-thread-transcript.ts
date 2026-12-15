@@ -25,7 +25,7 @@ const asksTheUser = (entry: ConversationEntry): boolean =>
 const queuedEntryId = (message: QueuedMessage): string => `${message.eventId}-0:user`;
 
 /**
- * A message that waits below the work, reading Sending… until that work reads it. One queued to
+ * A message that waits below the work until that work reads it. One queued to
  * an idle chat keeps its place at the end of the conversation for a moment instead
  * (`holdsInPlace`), unless the queue is paused; a steered one is never held: it reads where that
  * turn reads it.

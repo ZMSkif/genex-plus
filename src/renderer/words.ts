@@ -4399,8 +4399,12 @@ export const CHAT_WORDS = {
   stopping: t("Stopping"),
   /** A message on its way, until its row arrives. */
   sending: t("Sending"),
-  /** A follow-up on its way, or waiting below the work until that work reads it. */
+  /** A follow-up on its way: Genex has not saved it yet. */
   sendingMessage: t("Sending…"),
+  /** Saved, and waiting behind the work for a turn of its own. */
+  messageWaits: t("Received, waiting its turn"),
+  /** Saved and with the running turn, which reads it once the step it is in ends. */
+  messageReadNext: t("Received, the agent reads it after this step"),
   waitingForAnswer: t("Waiting for your answer"),
   describeChanges: t("Describe the changes you’d like to make"),
   /** A build's generic busy label reads as its next step instead. */

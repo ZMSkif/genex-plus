@@ -1724,6 +1724,62 @@ describe("steering a running Claude Code turn", () => {
     assert.equal(result.summary, "Done.");
   });
 
+  it("a message taken and not read yet is taken back: from Genex's own input, or by the CLI's word, and never by a guess", async () => {
+    type Doors = [Send, ((id: string) => Promise<boolean>) | undefined];
+    const opened = async () => {
+      const doors: Doors[] = [];
+      const steer = steerSession((send, takeBack) => doors.push([send, takeBack]));
+      const feed = steerFeed(steer, userFrame("Run the command", []), new AbortController().signal, () => "ses_steer");
+      const input = feed.prompt[Symbol.asyncIterator]();
+      const next = async () => (await input.next()) as IteratorResult<Frame>;
+      const brief = (await next()).value;
+      feed.initialized(steerInit(), false);
+      feed.lifecycle(lifecycle(brief, "started"), () => {});
+      const [send, takeBack] = doors[0]!;
+      return { steer, feed, next, send: send!, takeBack: takeBack! };
+    };
+
+    // Not written to the CLI yet: Genex's own input drops it, and the CLI never hears of it.
+    const unwritten = await opened();
+    unwritten.feed.cancelWith(() => assert.fail("the CLI was never handed it"));
+    unwritten.send({ id: "m1", text: "and X" });
+    unwritten.send({ id: "m2", text: "and Y" });
+    assert.equal(await unwritten.takeBack("m1"), true);
+    assert.equal((await unwritten.next()).value.message.content[0].text, "and Y");
+    assert.equal(await unwritten.takeBack("m1"), false, "taken back once");
+
+    // Written: only the CLI's yes takes it back, and a session that owes nothing more ends its input.
+    const written = await opened();
+    const asked: string[] = [];
+    let answer = false;
+    written.feed.cancelWith(async (uuid) => {
+      asked.push(uuid);
+      return answer;
+    });
+    written.send({ id: "m1", text: "and X" });
+    const frame = (await written.next()).value;
+    assert.equal(await written.takeBack("m1"), false, "the CLI is reading it now");
+    written.feed.answered();
+    assert.equal(written.feed.ended, false, "still to be read: the input stays open for it");
+    answer = true;
+    assert.equal(await written.takeBack("m1"), true);
+    assert.deepEqual(asked, [frame.uuid, frame.uuid]);
+    assert.equal(written.feed.ended, true, "answered, and nothing is left to read");
+    written.feed.lifecycle(lifecycle(frame, "cancelled"), () => {});
+    assert.deepEqual(written.steer.steered, []);
+
+    // Read, or with no word from the CLI: refused.
+    const read = await opened();
+    read.feed.cancelWith(() => Promise.reject(new Error("Query closed before response received")));
+    read.send({ id: "m1", text: "and X" });
+    const taken = (await read.next()).value;
+    assert.equal(await read.takeBack("m1"), false, "a CLI that does not answer may still read it");
+    read.feed.lifecycle(lifecycle(taken, "started"), () => {});
+    assert.equal(await read.takeBack("m1"), false);
+    assert.deepEqual(read.steer.steered, ["m1"]);
+    for (const { feed } of [unwritten, written, read]) feed.dispose();
+  });
+
   it("a message taken but never read holds the input open only until the stall passes, on the clock it is given", async () => {
     const stalls: Array<{ fire: () => void; ms: number; cancelled: boolean }> = [];
     const schedule = (fire: () => void, ms: number) => {

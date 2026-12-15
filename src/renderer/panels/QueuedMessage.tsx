@@ -11,19 +11,23 @@ import { elapsedMs } from "../analytics/properties.ts";
 import { track } from "../analytics/client.ts";
 import { AnalyticsEvent } from "../analytics/events.ts";
 
-/** The line under a follow-up until the work reads it, always 24px tall (its buttons' height), so nothing moves. */
-function WaitingLine({ children }: { children: ReactNode }) {
-  return <div className="flex min-h-6 items-center gap-0.5 text-xs text-ink-3">{children}</div>;
-}
-
-/** What the line says while the message has nothing to offer in its place. */
-function Sending() {
-  return <span role="status">{CHAT_WORDS.sendingMessage}</span>;
+/**
+ * The line under a follow-up until the work reads it: where the message is, then what can be done
+ * with it. 24px tall (its buttons' height) from the start, so nothing moves as they appear; words too
+ * long to leave them room put them on a line of their own.
+ */
+function WaitingLine({ status, children }: { status: string; children?: ReactNode }) {
+  return (
+    <div className="flex min-h-6 max-w-full flex-wrap items-center justify-end gap-x-1 text-xs text-ink-3">
+      <span role="status">{status}</span>
+      {children && <span className="flex items-center gap-0.5">{children}</span>}
+    </div>
+  );
 }
 
 /**
- * Send now, in Sending…'s place: it says the message is on its way and lets it go at once. Its
- * name and tooltip say the work it waits for stops first; the tooltip opens below, off the bubble.
+ * Send now: it lets the message go at once. Its name and tooltip say the work it waits for stops
+ * first; the tooltip opens below, off the bubble.
  */
 function SendNow({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
   const label = t("Stop and send now");
@@ -52,25 +56,24 @@ export function SendingMessage({ text, frames }: { text: string; frames?: Refere
   return (
     <div data-sending-message className="flex min-w-0 flex-col items-end gap-0.5">
       <UserMessage text={text} pending frames={frames} />
-      <WaitingLine>
-        <Sending />
-      </WaitingLine>
+      <WaitingLine status={CHAT_WORDS.sendingMessage} />
     </div>
   );
 }
 
 /**
- * A saved follow-up waiting below the current work until the work reads it. One the running turn
- * has not taken (it waits for a turn of its own: a slash command, Studio's chat, a picture not saved
- * in the game) offers Send now in place of Sending… while there is work to stop, goes back to the
- * composer with Edit and is withdrawn with Remove; one handed to the running turn reads Sending…
- * and no longer can. How it arrives and leaves is the conversation's (`Presence`).
+ * A saved follow-up waiting below the current work until the work reads it: one the running turn has
+ * (`withTurn`) says it is read after the step the turn is in, any other (a slash command, Studio's
+ * chat, a message behind a build) that it waits its turn. Until it is read, either goes at once with
+ * Send now while there is work to stop, back to the composer with Edit, and away with Remove; one
+ * read a moment before is refused, and says so. How it arrives and leaves is the conversation's
+ * (`Presence`).
  */
 export function QueuedMessage({
   threadId,
   messageId,
   text,
-  sending = false,
+  withTurn = false,
   images,
   onNotice,
   onEdit,
@@ -79,8 +82,8 @@ export function QueuedMessage({
   threadId: string;
   messageId: string;
   text: string;
-  /** Handed to the running turn and not read yet: it can no longer be withdrawn. */
-  sending?: boolean;
+  /** The running turn has it and has not read it yet. */
+  withTurn?: boolean;
   /** Pictures sent with it: how many, when the log knows. */
   images?: { count?: number };
   onNotice: Notify;
@@ -113,30 +116,26 @@ export function QueuedMessage({
         pending
         {...(images ? { threadId, imagesOf: messageId, imageCount: images.count } : {})}
       />
-      <WaitingLine>
-        {onSendNow && !sending ? <SendNow disabled={changing} onClick={onSendNow} /> : <Sending />}
-        {!sending && (
-          <>
-            <IconButton
-              icon="rename"
-              label={t("Edit queued message")}
-              size={12}
-              className="chat-queued-action"
-              tooltipSide="bottom"
-              disabled={changing}
-              onClick={() => void change(onEdit)}
-            />
-            <IconButton
-              icon="trash"
-              label={t("Remove queued message")}
-              size={12}
-              className="chat-queued-action"
-              tooltipSide="bottom"
-              disabled={changing}
-              onClick={() => void remove()}
-            />
-          </>
-        )}
+      <WaitingLine status={withTurn ? CHAT_WORDS.messageReadNext : CHAT_WORDS.messageWaits}>
+        {onSendNow && <SendNow disabled={changing} onClick={onSendNow} />}
+        <IconButton
+          icon="rename"
+          label={t("Edit queued message")}
+          size={12}
+          className="chat-queued-action"
+          tooltipSide="bottom"
+          disabled={changing}
+          onClick={() => void change(onEdit)}
+        />
+        <IconButton
+          icon="trash"
+          label={t("Remove queued message")}
+          size={12}
+          className="chat-queued-action"
+          tooltipSide="bottom"
+          disabled={changing}
+          onClick={() => void remove()}
+        />
       </WaitingLine>
     </div>
   );

@@ -136,6 +136,11 @@ export function personWroteBeforeCut(watch: PersonWrote): void {
   watch.current.abort();
 }
 
+/** They took it all back and the cut is called off: a call made from now on waits as usual. */
+export function personTookBack(watch: PersonWrote): void {
+  if (watch.current.signal.aborted) watch.current = new AbortController();
+}
+
 /** What the chat hears while a call waits for the person (`UiEvent.PersonFirst`). */
 export interface PersonFirstNotice {
   project: string;

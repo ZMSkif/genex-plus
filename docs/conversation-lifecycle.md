@@ -23,12 +23,14 @@ project, and graph: a request to wait for the remaining workers could start a se
   while a run's lead works goes to that lead ([live chat](#live-chat-during-a-build)); any other,
   or one that cannot join, waits for the current response and for the build to close — the run
   itself, never the learning pass after it; other chats remain independent. The transcript
-  shows follow-ups in muted bubbles below the current work, reading Sending… until they are read,
-  whether handed over or waiting: there is no Queued label, and only one still waiting (not
-  handed over) offers Send now in that label's place (the composer's Stop, offered while there is
-  work to stop: the queue then answers what waits, oldest first), Edit (removed from the queue first, then its words and
+  shows follow-ups in muted bubbles below the current work until they are read, each
+  saying where it is: Sending… until it is saved (nothing to press yet), then Received — handed to
+  the running turn, which reads it after the step it is in, or waiting its turn. A saved one offers
+  Send now (the composer's Stop, offered while there is work to stop: the queue then answers what
+  waits, oldest first), Edit (removed from the queue first, then its words and
   the pictures the composer attached go back before the draft, as a rewound message's do;
-  `renderer/chat/put-back.ts`) and Remove. The harness keeps in-place edit/hold for older clients.
+  `renderer/chat/put-back.ts`) and Remove, handed over or not
+  ([taken back](#steering-the-chats-turn)); one an answer already has is refused, and a notice says so. The harness keeps in-place edit/hold for older clients.
   Receipt, processing, completion, edit and removal have separate append-only events. Editing
   holds dispatch until saved or cancelled; that hold survives restart. Unanswered messages replay
   on boot, including updated text and attachments. A message cut off mid-answer is retried once
@@ -174,7 +176,7 @@ chat turn; messages go to the run's lead ([live chat](#live-chat-during-a-build)
   that turn cannot go on with (one without sessions, or another engine than the lead's after its
   run, `turn-switch.ts` `endsTurnFor`) waits for a turn of its own; one that cannot join holds back
   nothing sent after it. Its receipt then carries `coordinator_message_steering {messageId, into}`,
-  so it shows as Sending…. What joins before the session starts goes into its first prompt
+  so it shows as read after this step. What joins before the session starts goes into its first prompt
   (`steer.open`; `coordinator_message_delivered`, `how: "prompt"`); what joins while it runs is
   handed to it. Studio's chat and local models without sessions take nothing mid-turn; a runner that
   never starts a session returns what joined to the queue.
@@ -243,6 +245,17 @@ chat turn; messages go to the run's lead ([live chat](#live-chat-during-a-build)
   starts a new one with the turn's words, everything the turn was told and the chat so far as one
   Genex notice. A launch or question the cut leg recorded is kept, on the new settings. Messages
   reach it in the order they were sent.
+- **Taken back.** Edit and Remove reach a message the turn has and its session has not read, which
+  can be minutes: a long call holds up both ways of reading. `MessageQueue.change` waits for a
+  hand-over under way, drops a message that only joined the turn's first prompt, and asks the host
+  for the rest (`engine.takeBack {threadId, into, messageId}` → `{takenBack}`), true only when the
+  session will never read it. Claude Code drops a frame Genex has not written, else asks the CLI
+  (`cancel_async_message`), whose answer says whether it was still unread; a local session takes it
+  out of its own inbox; a session to be cut has not been given it, so the host forgets it and, when
+  no other message waits for that cut, calls the cut off. Then it is queued again and removed, so a
+  removal that cannot be written leaves it waiting. A no, a CLI that does not answer, or a cut that
+  landed refuses the change and the message is delivered once; when the turn was ending, the queue
+  looks once more among what the turn gave back unread.
 - **Not read.** Whatever a session took but did not read — a Stop (checked again before every
   resumed leg), a turn that ended first, a turn that had already asked its question or
   launched, a leg that failed or was stopped before it read its prompt (with anything an earlier

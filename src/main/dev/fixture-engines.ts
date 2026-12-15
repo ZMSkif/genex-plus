@@ -150,6 +150,8 @@ const MESSAGE = {
 const LONG_STREAM_MARKER = "fixture:stream-long";
 /** The marker that keeps a fixture session working until a real Stop. */
 const PENDING_MARKER = "fixture:pending";
+/** The marker whose session never reaches its next step: with `fixture:pending`, what is sent meanwhile stays unread. */
+const LONG_STEP_MARKER = "fixture:long-step";
 /** The marker whose model runs out of the computer's memory, as a local model too big for it does. */
 const OUT_OF_MEMORY_MARKER = "fixture:out-of-memory";
 /** The marker whose reply offers the user a command to run, as a reply the sandbox blocked does. */
@@ -439,17 +441,27 @@ async function delegateFixture(id: EngineId, request: DelegateRequest, pendingSe
 
 /**
  * Steer: a message sent while this session works is read at once, where the turn is; the result
- * lists what was read, and nothing is taken once the session has answered.
+ * lists what was read, and nothing is taken once the session has answered. A session in a step that
+ * does not end (`LONG_STEP_MARKER`) holds what it takes unread, and gives it back when asked.
  */
 function steerReads(request: DelegateRequest) {
   const steered: string[] = [];
+  const held = new Set<string>();
+  const inLongStep = request.prompt.includes(LONG_STEP_MARKER);
   let answered = false;
-  request.steer?.ready((message) => {
-    if (answered) return false;
-    steered.push(message.id);
-    queueMicrotask(() => request.onEvent?.({ type: DelegateEventType.SteerDelivered, payload: { id: message.id } }));
-    return true;
-  });
+  request.steer?.ready(
+    (message) => {
+      if (answered) return false;
+      if (inLongStep) {
+        held.add(message.id);
+        return true;
+      }
+      steered.push(message.id);
+      queueMicrotask(() => request.onEvent?.({ type: DelegateEventType.SteerDelivered, payload: { id: message.id } }));
+      return true;
+    },
+    async (id) => held.delete(id),
+  );
   return {
     answer: <T extends object>(result: T) => {
       answered = true;
@@ -473,6 +485,9 @@ async function pendingSession(
   if (!asked && !resumed) return null;
   const sessionId = resumed ?? `fixture-pending-${pendingSessions.size + 1}`;
   pendingSessions.add(sessionId);
+  // A call that never ends: an engine read from its activity is not cut inside it.
+  if (request.prompt.includes(LONG_STEP_MARKER))
+    request.onEvent?.({ type: DelegateEventType.Activity, payload: { phase: ChatActivityPhase.Tool, engine: id } });
   try {
     await pending(request.signal, id);
     return null;
