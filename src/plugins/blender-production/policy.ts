@@ -247,7 +247,11 @@ const CHECKED = "Blender 5.3.0, 2026-12-15";
 /** The tools of which only a part was looked at, with that part. */
 const CHECKED_IN_PART: Readonly<Record<string, string>> = {
   "image-to-3d/bake_maps": "the normal map matched by name; an AO map comes out dark where a collider covers the model",
-  "image-to-3d/review_render": "the clay view of a .blend",
+  "genex/clip_check":
+    "defects of a known size on a made-up figure of boxes; nobody has tried it on a finished character, nor how long it takes there",
+  "genex/compare": "two outlines of one model",
+  "image-to-3d/review_render": "the clay and silhouette views",
+  "image-to-3d/world_gate": "one view against an outline",
   "skills/bind_mesh":
     "the method auto on a fitted skeleton; on a Rigify one it fell back to proxy and left 60 of 340 corners without a bone, so run skills/rig_check after it",
   "skills/build_pbr_material": "a preset, not texture files",
