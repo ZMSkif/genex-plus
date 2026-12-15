@@ -113,9 +113,9 @@ closed list: a tool runs with the arguments its own parser declares (`catalog.js
 game by real path, numbers within limits, and output paths the plugin sets; what could run other code
 or write elsewhere is refused (`export_asset --set`, text and file nodes of `gn_builder`). `run-tool`
 delivers `<name>-vNNN` files with a provenance record and overwrites nothing; `retrieve` reads a
-finished job again. `PROVEN` in `policy.ts` names the 20 tools whose result somebody looked at after a
-run in a real Blender (5.3.0, 2026-12-15), not merely saw finish; `list-tools` gives that date, and the
-other 31 are marked untested there and in their answers. `blender-production-live.test.ts`
+finished job again. `PROVEN` in `policy.ts` names the 44 tools whose result somebody looked at after a
+run in a real Blender (5.3.0, 2026-12-15), not merely saw finish; `list-tools` gives that date, with the part that was looked at when it was not the whole tool, and the
+other 7 are marked untested there and in their answers. `blender-production-live.test.ts`
 (`STUDIO_BLENDER_TESTS=1`) runs the main path. `wrapper.py` mends what the shared scripts leave: it
 drops the bone shape the glTF importer adds, clears a file's stored selection, and gives skinned LODs
 their armature back. The vendored texts stay unmodified and are
@@ -143,7 +143,10 @@ it never starts with factory settings (that deletes the packages of every add-on
 refused while any Blender runs, asked before the confirmation and again before each start; the settings
 file and Blender's compatibility note are copied to `blender-before/` first. Blender's exit code proves
 nothing here, so the add-ons and Python packages in the folder are compared with before, and a loss stops
-the work with words on how to mend it. An add-on is installed without being switched on, and the Blender
+the work with words on how to mend it. The page's box switches the add-ons on as they are installed (`--enable` in place of
+`--no-prefs`, so Blender saves its settings); it leaves the ones in `TAKES_KEYS`, which take over keys, to
+a second box that starts empty. On or off is read from `userpref.blend`; an add-on that did not switch
+on without a window, and one that was on before and is off now, are said. The Blender
 Genex downloaded for itself is never taken for the person's.
 The web-studio plugins share one Browser section on their page (`browser-check.mjs`,
 `browser-panel.html` in `hunyuan-web`): remote debugging on, Chrome's Allow answered, signed in to

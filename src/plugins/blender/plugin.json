@@ -1,7 +1,7 @@
 {
   "apiVersion": 3,
   "id": "blender",
-  "version": "1.9.4",
+  "version": "1.9.5",
   "name": "Local Blender",
   "publisher": "Studio",
   "description": "Model 3D assets with Blender on this computer. No account or credits.",
@@ -20,7 +20,7 @@
     },
     {
       "name": "model",
-      "description": "Run a bpy script from assets/src in local Blender; export a GLB and two colour renders. The script builds the scene in metres with +Z up and the front along +X, and must not export or render. Returns exact asset paths and mesh, material, armature and action stats, with each material slot's faces and triangles. To transform an existing GLB, pass model and use bpy.ops.import_scene.gltf(filepath=ASSET_INPUTS[\"model\"]). Name other game files the script reads in inputs. Pass rig to export armatures with their actions too. In an Unreal game: one mesh per file (join the parts), the pivot at the base, and Blender metres become Unreal centimetres. Load or import the returned GLB and verify visible use in the game. Run Blender through this tool: in a worker's sandbox, Blender started from a shell cannot reach the GPU and crashes at startup.",
+      "description": "Run a bpy script from assets/src in local Blender; export a GLB and two colour renders. The script builds the scene in metres with +Z up and the front along +X, and must not export or render. Returns exact asset paths and mesh, material, armature and action stats, with each material slot's faces and triangles. To transform an existing GLB, pass model and use bpy.ops.import_scene.gltf(filepath=ASSET_INPUTS[\"model\"]). Name other game files the script reads in inputs. Pass rig to export armatures with their actions too. In an Unreal game: one mesh per file (join the parts), the pivot at the base, and Blender metres become Unreal centimetres. Load or import the returned GLB and verify visible use in the game. This is the tool for a new model from your own script, in plain Blender. When blender-production's tools are here too, use blender-production__run-script for a script that needs Blender add-ons or opens a .blend, .fbx or .obj, and blender-production__run-tool to check, unwrap, bake, rig, light or export a model that exists. Run Blender through this tool: in a worker's sandbox, Blender started from a shell cannot reach the GPU and crashes at startup.",
       "parameters": {
         "type": "object",
         "properties": {

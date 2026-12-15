@@ -7,8 +7,9 @@ this computer. Its tools measure, look and convert; you decide, and a person app
 
 | You want to | Use |
 |---|---|
-| Model something new from your own `bpy` script, plain Blender only | `blender__model` (Local Blender) |
-| Run your own script with Blender add-ons, or on a `.blend`, `.fbx` or `.obj` of the game | this plugin, `run-script` |
+| Model something new from your own `bpy` script, plain Blender only, and get a `.glb` with two renders at once | `blender__model` (Local Blender) |
+| Change a `.glb` with a short script of your own, plain Blender only | `blender__model`, its `model` argument |
+| Run your own script with Blender add-ons, or on a `.blend`, `.fbx` or `.obj` of the game, or keep the `.blend` | this plugin, `run-script` |
 | Check, clean, unwrap, bake, rig, dress, animate, light, render or export a model that exists | this plugin |
 | Work from a reference picture in gated steps | this plugin, skill `image-to-3d` |
 | Take one asset through every stage with a log | this plugin, skill `character-production` |
@@ -30,7 +31,7 @@ project profile names before you put them together.
 - A job may take 5 minutes and makes at most 31 files. Long clips go in parts (`frames`).
 - Name the `objects`. Left out, a tool takes every visible object of its kind, colliders and detailed meshes too.
 - `pass` is the tool's verdict. `notes` says when something was not covered: that is not a pass.
-- `list-tools` gives each tool `proven`, the Blender and the day somebody checked its result inside Genex, or `untested`: check what an untested tool made with particular care, and say so in your report.
+- `list-tools` gives each tool `proven`, the Blender and the day somebody checked its result inside Genex (`only …` names the part that was checked), or `untested`: check what an untested tool made with particular care, and say so in your report.
 
 ## Your own script, with add-ons
 

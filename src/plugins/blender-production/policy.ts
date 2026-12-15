@@ -241,37 +241,69 @@ export const POLICY: Readonly<Record<string, ToolPolicy>> = {
 };
 
 /** The runs inside Genex whose results were looked at. */
-const SWEEP = "Blender 5.3.0, 2026-12-15";
+const CHECKED = "Blender 5.3.0, 2026-12-15";
+
+/** The tools of which only a part was looked at, with that part. */
+const CHECKED_IN_PART: Readonly<Record<string, string>> = {
+  "image-to-3d/bake_maps": "the normal map matched by name; an AO map comes out dark where a collider covers the model",
+  "image-to-3d/review_render": "the clay view of a .blend",
+  "skills/bind_mesh":
+    "the method auto; proxy left corners without a bone on a figure made of separate pieces, so run skills/rig_check after it",
+  "skills/build_pbr_material": "a preset, not texture files",
+  "skills/composite": "bloom",
+  "skills/decal": "a plain colour, not a picture",
+  "skills/precipitation": "snow",
+  "skills/shapekeys": "making the set of ARKit keys, whose shapes are still to be made",
+  "skills/splat": "a made-up scan of 600 points",
+  "skills/toon_setup": "the colour bands; the outline was hard to see",
+};
 
 /**
  * The tools whose result someone looked at after a run in a real Blender through the app's own sandbox:
  * the pictures, or what the saved scene or model holds, against what the call asked. A run that only
  * finished is no proof. Every other tool is listed as untested.
  */
-export const PROVEN: Readonly<Record<string, string>> = Object.fromEntries(
-  [
-    "image-to-3d/export_delivery",
-    "image-to-3d/init_master",
-    "image-to-3d/roundtrip",
-    "image-to-3d/validate",
-    "skills/bake_maps",
-    "skills/camera_frame",
-    "skills/check_export",
-    "skills/env_report",
-    "skills/export_asset",
-    "skills/kit_check",
-    "skills/mesh_stats",
-    "skills/qa_check",
-    "skills/render_batch",
-    "skills/review_shots",
-    "skills/rig_check",
-    "skills/scatter",
-    "skills/scene_mood",
-    "skills/terrain",
-    "skills/texel_density",
-    "skills/uv_pack",
-  ].map((id) => [id, SWEEP]),
-);
+export const PROVEN: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(
+    [
+      "genex/assemble",
+      "image-to-3d/export_delivery",
+      "image-to-3d/init_master",
+      "image-to-3d/roundtrip",
+      "image-to-3d/validate",
+      "skills/apply_stack",
+      "skills/auto_retopo",
+      "skills/bake_maps",
+      "skills/camera_frame",
+      "skills/check_export",
+      "skills/env_report",
+      "skills/export_asset",
+      "skills/garment",
+      "skills/groom",
+      "skills/kit_check",
+      "skills/make_lods",
+      "skills/mesh_stats",
+      "skills/qa_check",
+      "skills/render_batch",
+      "skills/retarget",
+      "skills/review_shots",
+      "skills/rig_check",
+      "skills/rigify_build",
+      "skills/scatter",
+      "skills/scene_audit",
+      "skills/scene_mood",
+      "skills/sculpt_ops",
+      "skills/smart_material",
+      "skills/stress_poses",
+      "skills/surface_weather",
+      "skills/terrain",
+      "skills/texel_density",
+      "skills/turntable",
+      "skills/uv_pack",
+    ].map((id) => [id, CHECKED]),
+  ),
+  ...Object.fromEntries(Object.entries(CHECKED_IN_PART).map(([id, part]) => [id, `${CHECKED}, only ${part}`])),
+};
 
 /** The argument that names the .blend for the scripts that open it themselves. */
 export const SCENE_FLAG = "blend";

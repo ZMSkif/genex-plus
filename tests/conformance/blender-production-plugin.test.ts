@@ -195,13 +195,14 @@ describe("Blender Production's run-tool", () => {
   it("says which tools' results nobody has checked in a real Blender", async () => {
     const { run, call } = await game();
     const notes = async (tool: string) => (await run({ tool, file: CHAIR })).notes.join(" ");
-    assert.match(await notes("skills/scene_audit"), /Nobody has checked/);
+    assert.match(await notes("skills/lightning"), /Nobody has checked/);
     assert.doesNotMatch(await notes("skills/qa_check"), /Nobody has checked/);
     const { tools } = (await call("list-tools")) as unknown as {
       tools: Array<{ id: string; untested?: string; proven?: string }>;
     };
-    assert.ok(tools.find(({ id }) => id === "skills/scene_audit")?.untested);
+    assert.ok(tools.find(({ id }) => id === "skills/lightning")?.untested);
     assert.match(tools.find(({ id }) => id === "skills/qa_check")?.proven ?? "", /^Blender \d.*\d{4}-\d\d-\d\d$/);
+    assert.match(tools.find(({ id }) => id === "skills/composite")?.proven ?? "", /, only bloom$/);
     assert.ok(tools.every(({ untested, proven }) => Boolean(untested) !== Boolean(proven)));
   });
 
