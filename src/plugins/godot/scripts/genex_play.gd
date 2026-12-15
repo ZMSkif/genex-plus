@@ -75,9 +75,11 @@ static func start_clean(saves: String, dice: int) -> void:
 	ProjectSettings.set_setting("application/config/use_custom_user_dir", true)
 	ProjectSettings.set_setting("application/config/custom_user_dir_name", saves)
 	var folder := OS.get_user_data_dir()
+	# Made first: on a computer's first play the folder the sweep reads isn't there, and Godot's error
+	# about that would count as the game's.
+	DirAccess.make_dir_recursive_absolute(folder)
 	if saves.contains("/") and folder.ends_with("/" + saves):
 		_sweep(folder.get_base_dir())
-	DirAccess.make_dir_recursive_absolute(folder)
 
 
 # A play that crashed or was stopped left its folder: each name starts with the second it was made,

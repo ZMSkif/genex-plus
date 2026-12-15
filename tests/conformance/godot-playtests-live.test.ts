@@ -73,6 +73,13 @@ describe("playtests on a real Godot", { skip: SKIP, timeout: LIVE_TIMEOUT_MS }, 
     await writeNeutralGame(game.project);
   });
 
+  it("plays on a computer where no play ran before", async () => {
+    const checks = [{ node: "/root/Purse", property: "starts", equals: 1 }];
+    const first = { about: "A new player", covers: "saves", scene: "res://level.tscn", steps: [{ wait: 0.2 }], checks };
+    const { result, errors } = await play("first", first);
+    assert.deepEqual([result, errors ?? []], ["passed", []]);
+  });
+
   it("plays a scenario at two sizes, over a restart that reads the game's own saves", async () => {
     await writeFiles(game.project, { "playtests/coin-run.json": JSON.stringify(COIN_RUN) });
     const other = `${Math.floor(Date.now() / 1000)}-another-play`;

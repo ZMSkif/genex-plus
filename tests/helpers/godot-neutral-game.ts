@@ -1,5 +1,5 @@
 /**
- * A small made-up Godot game for the live tests of the Godot and level-map plugins: a title screen
+ * A small made-up Godot game for the live tests of the Godot plugin: a title screen
  * whose Start button opens a level, a square that walks and picks up a coin, an autoload that keeps
  * the coins and saves them, a shop, and a door to a second level. And the real Windows runner over a
  * host that starts each sandbox job as a plain process, so a live test goes the way the product does
