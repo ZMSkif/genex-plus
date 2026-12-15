@@ -41,7 +41,7 @@ const entry = (id: string, more: Record<string, unknown> = {}) => ({
 
 interface State {
   blender: { version: string; folder: string } | null;
-  addons: Array<{ id: string; copy?: string; mine?: { version: string; on: boolean; byGenex: boolean } }>;
+  addons: Array<{ id: string; copy?: string; mine?: { version: string; on?: boolean; byGenex: boolean } }>;
   work: { active: boolean; done: string[]; failures: Array<{ id?: string; code: string; facts: object }> } | null;
   refusal: { code: string } | null;
 }
@@ -251,7 +251,7 @@ describe("installing in the person's own Blender", () => {
     ]);
     assert.equal(start?.program, c.program);
     assert.equal(start?.env.BLENDER_USER_RESOURCES, c.folder);
-    assert.deepEqual(stateOf(state, LOD).mine, { version: "1.2.0", on: false, byGenex: true });
+    assert.deepEqual(stateOf(state, LOD).mine, { version: "1.2.0", byGenex: true });
     const [kept = ""] = await readdir(path.join(c.storage, "blender-before"));
     const before = path.join(c.storage, "blender-before", kept);
     assert.deepEqual((await readdir(before)).sort(), ["compat.dat", "userpref.blend"]);
@@ -307,6 +307,15 @@ describe("installing in the person's own Blender", () => {
     assert.equal(failure?.code, "packages-lost");
     assert.match(JSON.stringify(failure?.facts), /pillow.*blender-before/);
     assert.equal(c.starts.length, 1);
+  });
+
+  it("shows which add-ons are switched on, and says nothing of it when Blender's note names none", async () => {
+    const c = await computer();
+    for (const id of [LOD, UV]) await c.put(id);
+    assert.equal(stateOf(await c.act(AddonAction.State), LOD).mine?.on, undefined);
+    await c.write(path.join(c.folder, "extensions/.cache/compat.dat"), compatWith([UV]));
+    const state = await c.act(AddonAction.State);
+    assert.deepEqual([stateOf(state, LOD).mine?.on, stateOf(state, UV).mine?.on], [false, true]);
   });
 
   it("leaves an add-on the person already has to Blender", async () => {

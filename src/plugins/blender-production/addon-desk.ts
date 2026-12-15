@@ -96,13 +96,15 @@ async function addonStates(context: DeskContext, deps: OwnBlenderDeps) {
   const installed = own ? await installedAddons(officialAddons(own.folder)) : {};
   const on = own ? await switchedOn(own.folder, Object.keys(installed)) : new Set<string>();
   const ours = own ? await readInstalledByGenex(context.storage, own.folder) : {};
+  // A note that names none of them may only be out of date, so then nothing is said about on and off.
+  const isOn = (id: string) => (on.size ? { on: on.has(id) } : {});
   const addons = Object.entries(ADDONS).map(([id, addon]) => ({
     id,
     ...addon,
     ...addonRuns(id),
     recommended: RECOMMENDED.includes(id),
     ...(copies[id] ? { copy: copies[id].version } : {}),
-    ...(installed[id] ? { mine: { version: installed[id], on: on.has(id), byGenex: id in ours } } : {}),
+    ...(installed[id] ? { mine: { version: installed[id], ...isOn(id), byGenex: id in ours } } : {}),
   }));
   return { blender: own ? { version: own.version, folder: own.folder } : null, addons };
 }

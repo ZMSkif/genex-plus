@@ -18,18 +18,18 @@
   details:first-child > summary{border-radius:13px 13px 0 0}
   summary .counts{margin-inline-start:auto;text-align:end}
   details ul{margin:0;padding:0 0 8px;list-style:none}
-  .addon{display:grid;grid-template-columns:auto minmax(0,1fr) 92px 92px;column-gap:12px;align-items:start;padding:7px 16px;cursor:pointer}
+  .addon{display:grid;grid-template-columns:auto minmax(0,1fr) 88px 128px;column-gap:12px;align-items:start;padding:7px 16px;cursor:pointer}
   .addon:hover{background:var(--row-hover)}
   .addon input{margin:3px 0 0;accent-color:var(--accent-fill);cursor:inherit}
   .addon .what{display:grid;min-width:0;overflow-wrap:anywhere}
   .addon .has{font-size:13px;line-height:20px;color:var(--quiet);overflow-wrap:anywhere}
   .addon .has[data-tone="ok"]{color:var(--ok)}
-  .columns{display:grid;grid-template-columns:13px minmax(0,1fr) 92px 92px;column-gap:12px;padding:6px 16px}
-  .all{justify-self:start;min-height:0;padding:0;font-family:var(--sans);font-size:13px;letter-spacing:0}
+  .columns{display:grid;align-items:baseline;grid-template-columns:13px minmax(0,1fr) 88px 128px;column-gap:12px;padding:6px 16px}
+  button.all{justify-self:start;min-height:0;padding:0;font-family:var(--sans);font-size:13px;letter-spacing:0}
   button.all:hover{background:none;text-decoration:underline}
   .foot.stick{position:sticky;bottom:0;background:var(--block)}
   .foot .said{flex:1 0 100%}
-  @media (max-width:480px){.addon{grid-template-columns:auto minmax(0,1fr)}.addon .has{grid-column:2}.columns{display:none}}
+  @media (max-width:480px){.addon,.columns{grid-template-columns:13px minmax(0,1fr)}.addon .has{grid-column:2}.addon .has::before{content:attr(data-label) ": ";color:var(--quiet)}.columns .head{display:none}summary{flex-wrap:wrap}summary .counts{margin-inline-start:18px;flex:1 0 100%;text-align:start}}
   @media (prefers-reduced-motion:reduce){summary::before{transition:none}}
 </style>
 </head>
@@ -210,11 +210,14 @@
       tick.type = "checkbox";
       tick.onchange = () => pick([addon.id], tick.checked);
       const what = make("span", "what");
-      what.append(make("span", "", addon.name), make("span", "quiet small", addon.line));
-      const size = t("{size} MB", { size: sizeOf([addon]) });
-      const limits = [size, canRun(addon) ? "" : t("only in Blender's window"), addon.network ? t("uses the internet") : ""];
-      what.append(make("span", "quiet small", limits.filter(Boolean).join(" · ")));
-      row.append(tick, what, make("span", "has agents"), make("span", "has own"));
+      what.append(make("span", "", addon.name));
+      const size = t("{size} MB", { size: sizeOf([addon]) }).replace(" ", "\u00a0");
+      const facts = [addon.line, size, canRun(addon) ? "" : t("only in Blender's window"), addon.network ? t("uses the internet") : ""];
+      what.append(make("span", "quiet small", facts.filter(Boolean).join(" · ")));
+      const [agents, own] = [make("span", "has agents"), make("span", "has own")];
+      agents.dataset.label = t("For agents");
+      own.dataset.label = t("In my Blender");
+      row.append(tick, what, agents, own);
       const item = make("li");
       item.append(row);
       return item;
@@ -232,7 +235,7 @@
         const ids = membersOf(group).map(({ id }) => id);
         pick(ids, !ids.every((id) => picked.has(id)));
       };
-      columns.append(make("span"), all, make("span", "", t("For agents")), make("span", "", t("In my Blender")));
+      columns.append(make("span"), all, make("span", "head", t("For agents")), make("span", "head", t("In my Blender")));
       const list = make("ul");
       list.append(...membersOf(group).map(rowOf));
       box.append(head, columns, list);
@@ -257,17 +260,28 @@
         : t("Tick the add-ons you want.");
     }
 
+    /** One of a row's two states: its short words, its tone and what a screen reader says. */
+    function showHas(cell, words, isOn, said) {
+      cell.textContent = words;
+      cell.dataset.tone = isOn ? "ok" : "";
+      cell.setAttribute("aria-label", said);
+    }
+
+    function ownWords({ version, on }) {
+      if (on === undefined) return version;
+      return on ? t("{version}, on", { version }) : t("{version}, off", { version });
+    }
+
+    function showRow(row) {
+      const { copy, mine } = addons.find(({ id }) => id === row.dataset.id) ?? {};
+      const agents = copy ? t("For agents: {version}", { version: copy }) : t("Not added for agents");
+      showHas(row.querySelector(".agents"), copy ?? "–", copy, agents);
+      const state = mine ? ownWords(mine) : "–";
+      showHas(row.querySelector(".own"), state, mine?.on, mine ? t("In my Blender: {state}", { state }) : t("Not in my Blender"));
+    }
+
     function showStates() {
-      for (const row of document.querySelectorAll(".addon")) {
-        const { copy, mine } = addons.find(({ id }) => id === row.dataset.id) ?? {};
-        const [agents, own] = [row.querySelector(".agents"), row.querySelector(".own")];
-        agents.textContent = copy ?? "–";
-        agents.dataset.tone = copy ? "ok" : "";
-        agents.setAttribute("aria-label", copy ? t("For agents: {version}", { version: copy }) : t("Not added for agents"));
-        own.textContent = mine ? (mine.on ? t("{version}, on", { version: mine.version }) : t("{version}, off", { version: mine.version })) : "–";
-        own.dataset.tone = mine?.on ? "ok" : "";
-        own.setAttribute("aria-label", mine ? t("In my Blender: {state}", { state: own.textContent }) : t("Not in my Blender"));
-      }
+      for (const row of document.querySelectorAll(".addon")) showRow(row);
       for (const box of document.querySelectorAll("details[data-group]")) {
         const members = membersOf(box.dataset.group);
         const ready = members.filter(({ copy }) => copy).length;
