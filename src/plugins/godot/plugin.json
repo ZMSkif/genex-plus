@@ -261,7 +261,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "A folder or one file to look at, as res://assets/heroes. The whole project when left out."
+            "description": "A folder or one file to look at, as res://art/props. The whole project when left out."
           },
           "top": {
             "type": "number",

@@ -34,7 +34,7 @@ const TOP = { least: 1, usual: 10, most: 50 } as const;
 const MAX_FOLDERS = 12;
 const MAX_UNREFERENCED = 40;
 const MAX_MENTIONS = 5;
-/** Folders are added up to this depth: `res://assets/heroes`. */
+/** Folders are added up to this depth: `res://art/props`. */
 const FOLDER_DEPTH = 2;
 /** A texture this wide or tall is large: four times the video memory of one half its size. */
 const LARGE_SIDE = 2048;
