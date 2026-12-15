@@ -1,0 +1,2394 @@
+{
+  "skills/bake_action": {
+    "script": "vendor/blender-skills/skills/blender-animation/scripts/bake_action.py",
+    "purpose": "Bake animation clips from a control rig onto an export skeleton (visual keying), one action per clip, optional root motion, clean curves, NLA strips for exporters; or list clips.",
+    "options": {
+      "list": {
+        "type": "switch"
+      },
+      "source": {
+        "type": "str"
+      },
+      "target": {
+        "type": "str"
+      },
+      "actions": {
+        "type": "str",
+        "nargs": "+"
+      },
+      "root-motion": {
+        "type": "str",
+        "choices": ["xy", "xyz"]
+      },
+      "hips": {
+        "type": "str"
+      },
+      "step": {
+        "type": "int",
+        "default": 1
+      },
+      "no-clean": {
+        "type": "switch"
+      },
+      "follow": {
+        "type": "switch"
+      },
+      "save": {
+        "type": "str"
+      }
+    }
+  },
+  "skills/loop_check": {
+    "script": "vendor/blender-skills/skills/blender-animation/scripts/loop_check.py",
+    "purpose": "Check that a cycle loops: the pose at the last frame equals the first (no pop), and the motion across the seam keeps its speed (no hitch). --fix keys every F-curve's first-frame value onto the last frame. Root-motion clips: --root-motion BONE ignores that bon…",
+    "options": {
+      "object": {
+        "type": "str",
+        "required": true
+      },
+      "action": {
+        "type": "str"
+      },
+      "frames": {
+        "type": "int",
+        "nargs": 2
+      },
+      "tol-deg": {
+        "type": "float",
+        "default": 0.5
+      },
+      "tol-m": {
+        "type": "float",
+        "default": 0.001
+      },
+      "root-motion": {
+        "type": "str",
+        "help": "bone whose X/Y travel is ignored"
+      },
+      "fix": {
+        "type": "switch"
+      },
+      "save": {
+        "type": "str"
+      }
+    }
+  },
+  "skills/retarget": {
+    "script": "vendor/blender-skills/skills/blender-animation/scripts/retarget.py",
+    "purpose": "Retarget an animated skeleton (mocap/BVH/Mixamo/any rig) onto another rig, constraint-free.",
+    "options": {
+      "source": {
+        "type": "str",
+        "required": true
+      },
+      "target": {
+        "type": "str",
+        "required": true
+      },
+      "map": {
+        "type": "str",
+        "default": "auto",
+        "help": "auto or JSON file {target_bone: source_bone}"
+      },
+      "frames": {
+        "type": "int",
+        "nargs": 2
+      },
+      "in-place": {
+        "type": "switch",
+        "help": "no hips translation"
+      },
+      "name": {
+        "type": "str"
+      },
+      "show-map": {
+        "type": "switch"
+      },
+      "save": {
+        "type": "str"
+      }
+    }
+  },
+  "skills/qa_check": {
+    "script": "vendor/blender-skills/skills/blender-asset-qa/scripts/qa_check.py",
+    "purpose": "Mesh/asset QA: z-fighting, detached parts, normals, topology, transforms, UVs, weights, materials (faces on empty slots, unused slots, missing texture files, data maps set to sRGB).",
+    "options": {
+      "objects": {
+        "type": "str",
+        "nargs": "+",
+        "help": "exact object names (omit for the tool's default scope)"
+      },
+      "profile": {
+        "type": "str",
+        "default": "game",
+        "choices": ["game", "render", "print", "roblox"]
+      },
+      "eps": {
+        "type": "float",
+        "default": 0.001,
+        "help": "z-fight plane distance (m)"
+      },
+      "tol": {
+        "type": "float",
+        "default": 0.002,
+        "help": "contact tolerance for detached parts (m)"
+      },
+      "no-modifiers": {
+        "type": "switch"
+      },
+      "max-tris": {
+        "type": "int",
+        "default": 300000
+      },
+      "no-uv": {
+        "type": "switch"
+      }
+    }
+  },
+  "skills/review_shots": {
+    "script": "vendor/blender-skills/skills/blender-asset-qa/scripts/review_shots.py",
+    "purpose": "Render a multi-angle review contact sheet (headless-safe Workbench) for visual QA.",
+    "options": {
+      "objects": {
+        "type": "str",
+        "nargs": "+",
+        "help": "exact object names (omit for the tool's default scope)"
+      },
+      "out": {
+        "type": "str"
+      },
+      "views": {
+        "type": "str",
+        "nargs": "*",
+        "choices": ["front", "back", "right", "left", "top", "bottom", "three_quarter"]
+      },
+      "mode": {
+        "type": "str",
+        "default": "solid",
+        "choices": ["solid", "random", "wire", "material"]
+      },
+      "res": {
+        "type": "int",
+        "default": 512
+      }
+    }
+  },
+  "skills/camera_frame": {
+    "script": "vendor/blender-skills/skills/blender-camera-framing/scripts/camera_frame.py",
+    "purpose": "Check a camera against evaluated subject bounds or fit a new static camera across sampled frames.",
+    "options": {
+      "objects": {
+        "type": "str",
+        "nargs": "+",
+        "required": true,
+        "help": "geometry to keep in shot"
+      },
+      "camera": {
+        "type": "str",
+        "help": "check this existing camera (default: scene camera)"
+      },
+      "create": {
+        "type": "str",
+        "help": "fit a new static camera with a unique name"
+      },
+      "activate": {
+        "type": "switch",
+        "help": "set the newly fitted camera as the render camera"
+      },
+      "projection": {
+        "type": "str",
+        "default": "PERSP",
+        "choices": ["PERSP", "ORTHO"]
+      },
+      "lens": {
+        "type": "float",
+        "default": 50.0,
+        "help": "perspective focal length in mm for --create"
+      },
+      "azimuth": {
+        "type": "float",
+        "default": 30.0,
+        "help": "degrees from -Y toward +X"
+      },
+      "elevation": {
+        "type": "float",
+        "default": 15.0,
+        "help": "degrees above the horizontal plane"
+      },
+      "safe": {
+        "type": "float",
+        "nargs": 4,
+        "default": [0.05, 0.05, 0.95, 0.95],
+        "help": "left bottom right top in [0,1]"
+      },
+      "frames": {
+        "type": "str",
+        "help": "e.g. 1,12,24 or 1-120:4 (include endpoints)"
+      },
+      "save": {
+        "type": "str",
+        "help": "save the resulting .blend"
+      }
+    }
+  },
+  "skills/bind_mesh": {
+    "script": "vendor/blender-skills/skills/blender-character-rigging/scripts/bind_mesh.py",
+    "purpose": "Skin meshes to an armature with robust automatic weights, then clean them for engines.",
+    "options": {
+      "armature": {
+        "type": "str",
+        "required": true
+      },
+      "meshes": {
+        "type": "str",
+        "nargs": "+"
+      },
+      "method": {
+        "type": "str",
+        "default": "auto",
+        "choices": ["auto", "proxy", "envelope", "empty"]
+      },
+      "limit": {
+        "type": "int",
+        "default": 4
+      },
+      "clean": {
+        "type": "float",
+        "default": 0.01
+      },
+      "save": {
+        "type": "str"
+      }
+    }
+  },
+  "skills/rig_check": {
+    "script": "vendor/blender-skills/skills/blender-character-rigging/scripts/rig_check.py",
+    "purpose": "Validate a skeleton + its skinned meshes for animation/engine export; optional safe fixes.",
+    "options": {
+      "armature": {
+        "type": "str",
+        "required": true
+      },
+      "meshes": {
+        "type": "str",
+        "nargs": "+"
+      },
+      "profile": {
+        "type": "str",
+        "default": "game",
+        "choices": ["game", "roblox", "unity", "unreal"]
+      },
+      "fix": {
+        "type": "switch"
+      },
+      "limit": {
+        "type": "int",
+        "default": 4
+      },
+      "save": {
+        "type": "str"
+      }
+    }
+  },
+  "skills/rigify_build": {
+    "script": "vendor/blender-skills/skills/blender-character-rigging/scripts/rigify_build.py",
+    "purpose": "Rigify pipeline: add + fit metarig, generate control rig, build an engine-ready game skeleton.",
+    "options": {
+      "add": {
+        "type": "str",
+        "choices": ["basic_human", "human", "basic_quadruped", "horse", "wolf", "cat", "bird", "shark"]
+      },
+      "metarig": {
+        "type": "str"
+      },
+      "fit": {
+        "type": "str",
+        "help": "mesh to fit the metarig to"
+      },
+      "no-face": {
+        "type": "switch"
+      },
+      "generate": {
+        "type": "switch"
+      },
+      "game-skeleton": {
+        "type": "switch"
+      },
+      "rig": {
+        "type": "str",
+        "help": "existing generated rig (for --game-skeleton)"
+      },
+      "keep-prefix": {
+        "type": "switch"
+      },
+      "save": {
+        "type": "str"
+      }
+    }
+  },
+  "skills/stress_poses": {
+    "script": "vendor/blender-skills/skills/blender-character-rigging/scripts/stress_poses.py",
+    "purpose": "Create a QA_Stress action with extreme poses to review deformation (elbows, knees, shoulders, hips, spine, neck).",
+    "options": {
+      "armature": {
+        "type": "str",
+        "required": true
+      },
+      "clear": {
+        "type": "switch"
+      },
+      "save": {
+        "type": "str"
+      }
+    }
+  },
+  "skills/garment": {
+    "script": "vendor/blender-skills/skills/blender-clothing/scripts/garment.py",
+    "purpose": "Game clothing from a body: extract a region as a garment shell (ease offset + thickness), copy the body's skin weights so it deforms with the rig, mask the body faces it hides, optionally drape it with a cloth sim for folds, copy body shape keys as matching g…",
+    "options": {
+      "body": {
+        "type": "str",
+        "required": true
+      },
+      "group": {
+        "type": "str"
+      },
+      "zmin": {
+        "type": "float"
+      },
+      "zmax": {
+        "type": "float"
+      },
+      "name": {
+        "type": "str",
+        "default": "Garment"
+      },
+      "offset": {
+        "type": "float",
+        "default": 0.008,
+        "help": "ease: gap to the skin (m)"
+      },
+      "thickness": {
+        "type": "float",
+        "default": 0.003,
+        "help": "cloth thickness (m)"
+      },
+      "subdiv": {
+        "type": "int",
+        "default": 0
+      },
+      "max-influences": {
+        "type": "int",
+        "default": 4
+      },
+      "hide-body": {
+        "type": "switch"
+      },
+      "drape": {
+        "type": "int",
+        "default": 0,
+        "help": "cloth-sim frames to settle folds (0 = off)"
+      },
+      "morphs": {
+        "type": "switch",
+        "help": "copy body shape keys as garment shape keys"
+      },
+      "check": {
+        "type": "str",
+        "help": "garment to measure against --body"
+      },
+      "frames": {
+        "type": "str",
+        "help": "check sampled poses, e.g. 1,10,20,30,40,50 or 1-50:5"
+      },
+      "save": {
+        "type": "str"
+      }
+    }
+  },
+  "skills/composite": {
+    "script": "vendor/blender-skills/skills/blender-compositing/scripts/composite.py",
+    "purpose": "Inspect scene compositing or add a reversible grade, background plate and highlight bloom.",
+    "options": {
+      "apply": {
+        "type": "switch",
+        "help": "build or update a named effect"
+      },
+      "remove": {
+        "type": "switch",
+        "help": "remove only this tool's named effect"
+      },
+      "name": {
+        "type": "str",
+        "default": "Finish"
+      },
+      "plate": {
+        "type": "str",
+        "help": "still image behind the incoming alpha"
+      },
+      "fit": {
+        "type": "str",
+        "default": "Crop",
+        "choices": ["Crop", "Fit"]
+      },
+      "exposure": {
+        "type": "float",
+        "default": 0.0,
+        "help": "scene-linear exposure in stops"
+      },
+      "saturation": {
+        "type": "float",
+        "default": 1.0
+      },
+      "bloom": {
+        "type": "float",
+        "default": 0.0,
+        "help": "glare strength, zero disables bloom"
+      },
+      "threshold": {
+        "type": "float",
+        "default": 1.0,
+        "help": "highlight threshold after grade"
+      },
+      "save": {
+        "type": "str",
+        "help": "save the resulting .blend"
+      }
+    }
+  },
+  "skills/env_report": {
+    "script": "vendor/blender-skills/skills/blender-core/scripts/env_report.py",
+    "purpose": "Report Blender version, engines, GPU, add-ons, units and scene stats as JSON.",
+    "options": {
+      "limit": {
+        "type": "int",
+        "default": 0,
+        "help": "include up to N view-layer objects, sorted by name"
+      },
+      "match": {
+        "type": "str",
+        "default": "*",
+        "help": "case-sensitive object glob (default limit 20 when filtering)"
+      }
+    }
+  },
+  "skills/kit_check": {
+    "script": "vendor/blender-skills/skills/blender-environment-kits/scripts/kit_check.py",
+    "purpose": "Validate modular kit pieces so they snap together: applied transforms, footprint on the grid, pivot convention, open edges only on the piece's outer faces (seams), consistent texel density, naming. --fix applies rotation/scale and moves each origin to the piv…",
+    "options": {
+      "objects": {
+        "type": "str",
+        "nargs": "+",
+        "help": "exact object names (omit for the tool's default scope)"
+      },
+      "save": {
+        "type": "str",
+        "help": "CLI only: save .blend after a successful run"
+      },
+      "grid": {
+        "type": "float",
+        "default": 0.5
+      },
+      "pivot": {
+        "type": "str",
+        "default": "corner",
+        "choices": ["corner", "bottom-center", "center"]
+      },
+      "texture": {
+        "type": "int",
+        "default": 2048,
+        "help": "texture px for texel density"
+      },
+      "tol": {
+        "type": "float",
+        "default": 0.001
+      },
+      "prefix": {
+        "type": "str",
+        "default": "SM_"
+      },
+      "fix": {
+        "type": "switch"
+      }
+    }
+  },
+  "skills/scatter": {
+    "script": "vendor/blender-skills/skills/blender-environment-kits/scripts/scatter.py",
+    "purpose": "Biome scatter with Geometry Nodes: Poisson-disk instances of a collection on a surface, filtered by max slope, height band and an optional density mask, with random yaw/scale and partial normal alignment. Instances stay instances (cheap, GPU-instanced in glTF…",
+    "options": {
+      "target": {
+        "type": "str",
+        "required": true
+      },
+      "collection": {
+        "type": "str",
+        "required": true
+      },
+      "density": {
+        "type": "float",
+        "default": 0.1
+      },
+      "min-distance": {
+        "type": "float",
+        "default": 1.0
+      },
+      "max-slope": {
+        "type": "float",
+        "default": 30.0
+      },
+      "height-min": {
+        "type": "float",
+        "default": -1000000000.0
+      },
+      "height-max": {
+        "type": "float",
+        "default": 1000000000.0
+      },
+      "align": {
+        "type": "float",
+        "default": 0.0
+      },
+      "mask": {
+        "type": "str",
+        "help": "vertex group / float attribute = density factor"
+      },
+      "scale": {
+        "type": "float",
+        "nargs": 2,
+        "default": [0.8, 1.2]
+      },
+      "seed": {
+        "type": "int",
+        "default": 0
+      },
+      "realize": {
+        "type": "switch"
+      },
+      "name": {
+        "type": "str"
+      },
+      "export-points": {
+        "type": "str",
+        "help": "JSON of instance world transforms"
+      },
+      "save": {
+        "type": "str"
+      }
+    }
+  },
+  "skills/terrain": {
+    "script": "vendor/blender-skills/skills/blender-environment-kits/scripts/terrain.py",
+    "purpose": "Game-ready terrain: noise (fbm, ridged mountains, rolling hills) or a heightmap image on a grid, thermal erosion, terraces, flattened play areas, slope/height attributes, an auto slope/height material, and engine exports (16-bit heightmap + RGBA splat map, sa…",
+    "options": {
+      "size": {
+        "type": "float",
+        "default": 200.0
+      },
+      "res": {
+        "type": "int",
+        "default": 257
+      },
+      "height": {
+        "type": "float",
+        "default": 30.0
+      },
+      "scale": {
+        "type": "float",
+        "default": 80.0
+      },
+      "octaves": {
+        "type": "int",
+        "default": 6
+      },
+      "seed": {
+        "type": "int",
+        "default": 0
+      },
+      "erosion": {
+        "type": "int",
+        "default": 0
+      },
+      "terrace": {
+        "type": "float",
+        "default": 0.0
+      },
+      "type": {
+        "type": "str",
+        "default": "fbm",
+        "choices": ["fbm", "ridged", "hills"]
+      },
+      "heightmap": {
+        "type": "str"
+      },
+      "flatten": {
+        "type": "float",
+        "nargs": 3
+      },
+      "material": {
+        "type": "switch"
+      },
+      "export-heightmap": {
+        "type": "str"
+      },
+      "export-splat": {
+        "type": "str"
+      },
+      "name": {
+        "type": "str",
+        "default": "Terrain"
+      },
+      "save": {
+        "type": "str"
+      }
+    }
+  },
+  "skills/export_asset": {
+    "script": "vendor/blender-skills/skills/blender-export-pipelines/scripts/export_asset.py",
+    "purpose": "Export objects/collections with engine presets, then verify the file.",
+    "options": {
+      "objects": {
+        "type": "str",
+        "nargs": "+",
+        "help": "exact object names (omit for the tool's default scope)"
+      },
+      "preset": {
+        "type": "str",
+        "default": "gltf",
+        "choices": [
+          "roblox",
+          "roblox_gltf",
+          "unity",
+          "unity_skeletal",
+          "unreal",
+          "unreal_skeletal",
+          "godot",
+          "web",
+          "gltf",
+          "usd"
+        ]
+      },
+      "collection": {
+        "type": "str"
+      },
+      "out": {
+        "type": "str"
+      },
+      "batch": {
+        "type": "switch"
+      },
+      "no-anim": {
+        "type": "switch"
+      },
+      "draco": {
+        "type": "switch"
+      },
+      "set": {
+        "type": "str",
+        "nargs": "*",
+        "help": "extra exporter kwargs key=value"
+      }
+    }
+  },
+  "skills/shapekeys": {
+    "script": "vendor/blender-skills/skills/blender-facial-shapekeys/scripts/shapekeys.py",
+    "purpose": "Shape-key toolkit for faces: create ARKit-52 / viseme sets, split symmetric keys L/R, mirror keys, report sculpt status, and wire driver controls.",
+    "options": {
+      "mesh": {
+        "type": "str",
+        "required": true
+      },
+      "create": {
+        "type": "str",
+        "choices": ["arkit", "visemes"]
+      },
+      "split": {
+        "type": "str"
+      },
+      "mirror": {
+        "type": "str"
+      },
+      "report": {
+        "type": "switch"
+      },
+      "drivers": {
+        "type": "str",
+        "help": "controller object name"
+      },
+      "falloff": {
+        "type": "float",
+        "default": 0.02,
+        "help": "blend width across X=0 (m)"
+      },
+      "style": {
+        "type": "str",
+        "default": "arkit",
+        "choices": ["arkit", "dot"]
+      },
+      "save": {
+        "type": "str"
+      }
+    }
+  },
+  "skills/make_lods": {
+    "script": "vendor/blender-skills/skills/blender-game-optimization/scripts/make_lods.py",
+    "purpose": "Generate an LOD chain (<name>_LOD1..N) with Decimate, preserving UV seams/normals/silhouette.",
+    "options": {
+      "objects": {
+        "type": "str",
+        "nargs": "+",
+        "help": "exact object names (omit for the tool's default scope)"
+      },
+      "save": {
+        "type": "str",
+        "help": "CLI only: save .blend after a successful run"
+      },
+      "ratios": {
+        "type": "float",
+        "nargs": "*"
+      },
+      "mode": {
+        "type": "str",
+        "default": "collapse",
+        "choices": ["collapse", "planar", "unsubdiv"]
+      },
+      "angles": {
+        "type": "float",
+        "nargs": "*",
+        "help": "planar mode: degrees per LOD"
+      },
+      "symmetry": {
+        "type": "switch"
+      },
+      "cleanup": {
+        "type": "switch"
+      },
+      "rename": {
+        "type": "switch"
+      },
+      "collection": {
+        "type": "str"
+      }
+    }
+  },
+  "skills/mesh_stats": {
+    "script": "vendor/blender-skills/skills/blender-game-optimization/scripts/mesh_stats.py",
+    "purpose": "Budget report: tris/verts per object, materials (draw calls), textures + VRAM, vs a platform budget.",
+    "options": {
+      "objects": {
+        "type": "str",
+        "nargs": "+",
+        "help": "exact object names (omit for the tool's default scope)"
+      },
+      "budget": {
+        "type": "str",
+        "choices": ["mobile", "roblox", "web", "vr", "console", "pc"]
+      },
+      "include-extras": {
+        "type": "switch",
+        "help": "also count LOD1+ and collision meshes in the totals"
+      }
+    }
+  },
+  "skills/splat": {
+    "script": "vendor/blender-skills/skills/blender-gaussian-splats/scripts/splat.py",
+    "purpose": "Inspect a Gaussian PLY/SPZ header, import native splats, or preview a filtered point-cloud copy.",
+    "options": {
+      "file": {
+        "type": "str",
+        "help": "Gaussian PLY or SPZ to import"
+      },
+      "object": {
+        "type": "str",
+        "help": "existing native point cloud"
+      },
+      "header-only": {
+        "type": "switch",
+        "help": "inspect file metadata without importing"
+      },
+      "max-points": {
+        "type": "int",
+        "help": "reject inputs above this point count"
+      },
+      "min-opacity": {
+        "type": "float",
+        "default": 0.0
+      },
+      "max-scale": {
+        "type": "float",
+        "help": "largest allowed local axis scale"
+      },
+      "bounds": {
+        "type": "float",
+        "nargs": 6,
+        "help": "local min XYZ then max XYZ"
+      },
+      "copy": {
+        "type": "str",
+        "help": "make a hidden filtered copy with this name"
+      },
+      "save": {
+        "type": "str",
+        "help": "save the resulting .blend"
+      }
+    }
+  },
+  "skills/gn_builder": {
+    "script": "vendor/blender-skills/skills/blender-geometry-nodes/scripts/gn_builder.py",
+    "purpose": "Build node trees (Geometry Nodes, shader, compositor) from a compact JSON spec, apply them as modifiers with input values (5.2 RNA API), and describe node types' sockets.",
+    "options": {
+      "spec": {
+        "type": "str"
+      },
+      "apply": {
+        "type": "str"
+      },
+      "set": {
+        "type": "str",
+        "nargs": "*"
+      },
+      "describe": {
+        "type": "str",
+        "nargs": "+"
+      },
+      "save": {
+        "type": "str"
+      }
+    }
+  },
+  "skills/groom": {
+    "script": "vendor/blender-skills/skills/blender-hair-grooming/scripts/groom.py",
+    "purpose": "Groom hair curves on a surface with Blender's bundled hair node assets, and turn a groom into game hair cards with a rendered strand atlas.",
+    "options": {
+      "surface": {
+        "type": "str"
+      },
+      "cards": {
+        "type": "str",
+        "help": "hair curves object to convert to cards"
+      },
+      "mask": {
+        "type": "str",
+        "help": "surface vertex group = density mask"
+      },
+      "density": {
+        "type": "float",
+        "default": 2000.0
+      },
+      "children": {
+        "type": "float",
+        "default": 100000.0
+      },
+      "viewport": {
+        "type": "float",
+        "default": 0.2
+      },
+      "length": {
+        "type": "float",
+        "default": 0.12
+      },
+      "points": {
+        "type": "int",
+        "default": 12
+      },
+      "clump": {
+        "type": "float",
+        "default": 0.5
+      },
+      "curl": {
+        "type": "float",
+        "default": 0.0
+      },
+      "droop": {
+        "type": "float",
+        "default": 0.8
+      },
+      "noise": {
+        "type": "float",
+        "default": 0.003
+      },
+      "radius": {
+        "type": "float",
+        "default": 5e-5
+      },
+      "melanin": {
+        "type": "float",
+        "default": 0.65
+      },
+      "redness": {
+        "type": "float",
+        "default": 0.1
+      },
+      "roughness": {
+        "type": "float",
+        "default": 0.3
+      },
+      "seed": {
+        "type": "int",
+        "default": 0
+      },
+      "card-count": {
+        "type": "int",
+        "default": 120
+      },
+      "card-width": {
+        "type": "float",
+        "default": 0.012
+      },
+      "atlas-columns": {
+        "type": "int",
+        "default": 8
+      },
+      "atlas-res": {
+        "type": "int",
+        "default": 1024
+      },
+      "name": {
+        "type": "str",
+        "default": "Hair"
+      },
+      "out": {
+        "type": "str",
+        "default": "//textures"
+      },
+      "save": {
+        "type": "str"
+      }
+    }
+  },
+  "skills/apply_stack": {
+    "script": "vendor/blender-skills/skills/blender-hardsurface-modeling/scripts/apply_stack.py",
+    "purpose": "Build (and optionally apply) a production hard-surface modifier stack.",
+    "options": {
+      "objects": {
+        "type": "str",
+        "nargs": "+",
+        "help": "exact object names (omit for the tool's default scope)"
+      },
+      "save": {
+        "type": "str",
+        "help": "CLI only: save .blend after a successful run"
+      },
+      "preset": {
+        "type": "str",
+        "default": "midpoly",
+        "choices": ["midpoly", "subd", "render"]
+      },
+      "width": {
+        "type": "float"
+      },
+      "segments": {
+        "type": "int"
+      },
+      "angle": {
+        "type": "float",
+        "default": 30.0
+      },
+      "cutters": {
+        "type": "str",
+        "nargs": "*"
+      },
+      "solver": {
+        "type": "str",
+        "default": "EXACT",
+        "choices": ["EXACT", "MANIFOLD", "FLOAT"]
+      },
+      "operation": {
+        "type": "str",
+        "default": "DIFFERENCE",
+        "choices": ["DIFFERENCE", "UNION", "INTERSECT"]
+      },
+      "triangulate": {
+        "type": "switch"
+      },
+      "apply": {
+        "type": "switch"
+      }
+    }
+  },
+  "skills/check_export": {
+    "script": "vendor/blender-skills/skills/blender-interchange-qa/scripts/check_export.py",
+    "purpose": "Re-import an exported asset in a clean background Blender and test the delivered geometry, UVs and rig.",
+    "options": {
+      "file": {
+        "type": "str",
+        "required": true,
+        "help": "delivered file to read in a fresh scene"
+      },
+      "source-objects": {
+        "type": "str",
+        "nargs": "+",
+        "help": "compare these exact meshes from --blend"
+      },
+      "dimensions": {
+        "type": "float",
+        "nargs": 3,
+        "help": "expected world XYZ size in meters"
+      },
+      "tolerance": {
+        "type": "float",
+        "default": 0.01,
+        "help": "relative size tolerance (0.01 = 1 percent)"
+      },
+      "max-tris": {
+        "type": "int"
+      },
+      "require": {
+        "type": "str",
+        "nargs": "+",
+        "choices": ["uv", "materials", "textures", "skin", "morphs", "animation"]
+      },
+      "names": {
+        "type": "str",
+        "nargs": "+",
+        "help": "exact required object names after import"
+      },
+      "frame": {
+        "type": "int",
+        "help": "measure static properties on this frame"
+      },
+      "frames": {
+        "type": "str",
+        "help": "compare positions at 1,12,24 or 1-48:3 with --source-objects"
+      },
+      "position-tol": {
+        "type": "float",
+        "default": 0.0001,
+        "help": "maximum vertex distance in meters"
+      },
+      "track-vertices": {
+        "type": "switch",
+        "help": "keep the first frame's unique vertex mapping"
+      }
+    }
+  },
+  "skills/turntable": {
+    "script": "vendor/blender-skills/skills/blender-lighting-lookdev/scripts/turntable.py",
+    "purpose": "Look-dev scene in one call: framed camera, light rig (studio 3-point / HDRI / both), optional cyclorama backdrop and a looping turntable (camera + lights orbit; the asset is untouched).",
+    "options": {
+      "objects": {
+        "type": "str",
+        "nargs": "+",
+        "help": "exact object names (omit for the tool's default scope)"
+      },
+      "save": {
+        "type": "str",
+        "help": "CLI only: save .blend after a successful run"
+      },
+      "rig": {
+        "type": "str",
+        "default": "studio",
+        "choices": ["studio", "hdri", "both"]
+      },
+      "hdri": {
+        "type": "str"
+      },
+      "hdri-strength": {
+        "type": "float",
+        "default": 1.0
+      },
+      "frames": {
+        "type": "int",
+        "default": 120
+      },
+      "lens": {
+        "type": "float",
+        "default": 85.0
+      },
+      "backdrop": {
+        "type": "switch"
+      },
+      "elevation": {
+        "type": "float",
+        "default": 15.0
+      }
+    }
+  },
+  "skills/build_pbr_material": {
+    "script": "vendor/blender-skills/skills/blender-pbr-materials/scripts/build_pbr_material.py",
+    "purpose": "Build a correct metal/rough PBR material from texture files or a measured preset.",
+    "options": {
+      "objects": {
+        "type": "str",
+        "nargs": "+",
+        "help": "exact object names (omit for the tool's default scope)"
+      },
+      "save": {
+        "type": "str",
+        "help": "CLI only: save .blend after a successful run"
+      },
+      "name": {
+        "type": "str",
+        "default": "M_Material"
+      },
+      "textures": {
+        "type": "str",
+        "nargs": "+"
+      },
+      "preset": {
+        "type": "str",
+        "choices": [
+          "aluminum",
+          "brass",
+          "ceramic",
+          "chrome",
+          "concrete",
+          "copper",
+          "fabric",
+          "glass",
+          "gold",
+          "iron",
+          "paint",
+          "plastic",
+          "rubber",
+          "silver",
+          "skin",
+          "titanium",
+          "water",
+          "wood"
+        ]
+      },
+      "color": {
+        "type": "float",
+        "nargs": 3,
+        "help": "sRGB 0-1 override"
+      },
+      "tile": {
+        "type": "float",
+        "default": 1.0
+      },
+      "alpha": {
+        "type": "str",
+        "choices": ["clip", "blend"]
+      },
+      "displacement": {
+        "type": "str",
+        "default": "bump",
+        "choices": ["bump", "both"]
+      },
+      "dx-normal": {
+        "type": "switch"
+      }
+    }
+  },
+  "skills/render_batch": {
+    "script": "vendor/blender-skills/skills/blender-rendering/scripts/render_batch.py",
+    "purpose": "Render stills/animations with quality presets, per-camera batches, any output format.",
+    "options": {
+      "engine": {
+        "type": "str"
+      },
+      "preset": {
+        "type": "str",
+        "default": "preview",
+        "choices": ["preview", "final", "product"]
+      },
+      "res": {
+        "type": "int",
+        "nargs": 2
+      },
+      "percent": {
+        "type": "int"
+      },
+      "samples": {
+        "type": "int"
+      },
+      "out": {
+        "type": "str",
+        "default": "//render/####"
+      },
+      "format": {
+        "type": "str",
+        "default": "PNG",
+        "choices": ["PNG", "JPEG", "EXR", "EXR_MULTI", "MP4", "WEBM"]
+      },
+      "frames": {
+        "type": "str"
+      },
+      "cameras": {
+        "type": "str",
+        "nargs": "+"
+      },
+      "view": {
+        "type": "str"
+      },
+      "look": {
+        "type": "str"
+      },
+      "transparent": {
+        "type": "switch"
+      },
+      "device": {
+        "type": "str",
+        "default": "GPU",
+        "choices": ["GPU", "CPU"]
+      }
+    }
+  },
+  "skills/auto_retopo": {
+    "script": "vendor/blender-skills/skills/blender-retopology-uv/scripts/auto_retopo.py",
+    "purpose": "Make a low-poly retopo copy of a dense mesh (sculpt/scan/AI-generated) at a triangle budget.",
+    "options": {
+      "objects": {
+        "type": "str",
+        "nargs": "+",
+        "help": "exact object names (omit for the tool's default scope)"
+      },
+      "save": {
+        "type": "str",
+        "help": "CLI only: save .blend after a successful run"
+      },
+      "method": {
+        "type": "str",
+        "default": "quadriflow",
+        "choices": ["quadriflow", "decimate", "planar"]
+      },
+      "tris": {
+        "type": "int",
+        "default": 10000
+      },
+      "voxel": {
+        "type": "float",
+        "default": 0.0
+      },
+      "symmetry": {
+        "type": "switch"
+      }
+    }
+  },
+  "skills/texel_density": {
+    "script": "vendor/blender-skills/skills/blender-retopology-uv/scripts/texel_density.py",
+    "purpose": "Measure (and optionally set) texel density in px/m for objects' active UV map.",
+    "options": {
+      "objects": {
+        "type": "str",
+        "nargs": "+",
+        "help": "exact object names (omit for the tool's default scope)"
+      },
+      "save": {
+        "type": "str",
+        "help": "CLI only: save .blend after a successful run"
+      },
+      "res": {
+        "type": "int",
+        "default": 2048
+      },
+      "set": {
+        "type": "float",
+        "help": "target px/m"
+      },
+      "margin-px": {
+        "type": "int",
+        "default": 8
+      }
+    }
+  },
+  "skills/uv_pack": {
+    "script": "vendor/blender-skills/skills/blender-retopology-uv/scripts/uv_pack.py",
+    "purpose": "Unwrap + pack UVs with production defaults; optional seams-from-sharp and lightmap UV2.",
+    "options": {
+      "objects": {
+        "type": "str",
+        "nargs": "+",
+        "help": "exact object names (omit for the tool's default scope)"
+      },
+      "save": {
+        "type": "str",
+        "help": "CLI only: save .blend after a successful run"
+      },
+      "method": {
+        "type": "str",
+        "default": "smart",
+        "choices": ["smart", "seams", "min_stretch"]
+      },
+      "angle": {
+        "type": "float",
+        "default": 66.0
+      },
+      "seams-from-sharp": {
+        "type": "float"
+      },
+      "res": {
+        "type": "int",
+        "default": 2048
+      },
+      "margin-px": {
+        "type": "int",
+        "default": 8
+      },
+      "lightmap": {
+        "type": "switch"
+      },
+      "shape": {
+        "type": "str",
+        "default": "AABB",
+        "choices": ["AABB", "CONVEX", "CONCAVE"],
+        "help": "AABB fast; CONCAVE tightest but 2-25s headless even on small meshes"
+      }
+    }
+  },
+  "skills/scene_audit": {
+    "script": "vendor/blender-skills/skills/blender-scene-setup/scripts/scene_audit.py",
+    "purpose": "Audit scene hygiene: units, transforms, naming, collections, materials, images, orphans.",
+    "options": {
+      "objects": {
+        "type": "str",
+        "nargs": "+",
+        "help": "exact object names (omit for the tool's default scope)"
+      },
+      "save": {
+        "type": "str",
+        "help": "CLI only: save .blend after a successful run"
+      },
+      "fix": {
+        "type": "str",
+        "nargs": "*",
+        "choices": ["purge", "scale", "paths"]
+      }
+    }
+  },
+  "skills/sculpt_ops": {
+    "script": "vendor/blender-skills/skills/blender-sculpting/scripts/sculpt_ops.py",
+    "purpose": "Headless-safe sculpt preparation and procedural \"sculpt\" ops (no Sculpt Mode - it crashes in -b).",
+    "options": {
+      "objects": {
+        "type": "str",
+        "nargs": "+",
+        "help": "exact object names (omit for the tool's default scope)"
+      },
+      "save": {
+        "type": "str",
+        "help": "CLI only: save .blend after a successful run"
+      },
+      "ops": {
+        "type": "str",
+        "nargs": "*"
+      }
+    }
+  },
+  "skills/sim_setup": {
+    "script": "vendor/blender-skills/skills/blender-simulation/scripts/sim_setup.py",
+    "purpose": "Set up and bake simulations: rigid bodies, classic cloth (presets), 5.2 node-based cloth (experimental Cloth Dynamics asset + Collider assets), then bake / bake-to-keyframes.",
+    "options": {
+      "rigid": {
+        "type": "switch"
+      },
+      "active": {
+        "type": "str",
+        "nargs": "+"
+      },
+      "passive": {
+        "type": "str",
+        "nargs": "+"
+      },
+      "shape": {
+        "type": "str",
+        "default": "CONVEX_HULL",
+        "choices": ["CONVEX_HULL", "MESH", "BOX", "SPHERE", "CAPSULE", "CYLINDER", "CONE", "COMPOUND"]
+      },
+      "density": {
+        "type": "float",
+        "default": 500.0,
+        "help": "kg/m3 (wood 500, concrete 2400, steel 7850)"
+      },
+      "friction": {
+        "type": "float",
+        "default": 0.5
+      },
+      "bounce": {
+        "type": "float",
+        "default": 0.1
+      },
+      "cloth": {
+        "type": "str"
+      },
+      "preset": {
+        "type": "str",
+        "default": "cotton",
+        "choices": ["cotton", "denim", "leather", "rubber", "silk"]
+      },
+      "pin": {
+        "type": "str",
+        "help": "vertex group (pinned = weight 1)"
+      },
+      "colliders": {
+        "type": "str",
+        "nargs": "*"
+      },
+      "gn-cloth": {
+        "type": "str"
+      },
+      "set": {
+        "type": "str",
+        "nargs": "*",
+        "help": "GN cloth inputs Name=value"
+      },
+      "frames": {
+        "type": "int",
+        "nargs": 2
+      },
+      "bake": {
+        "type": "switch"
+      },
+      "to-keys": {
+        "type": "switch",
+        "help": "rigid bodies -> keyframes (for export)"
+      },
+      "save": {
+        "type": "str"
+      }
+    }
+  },
+  "skills/toon_setup": {
+    "script": "vendor/blender-skills/skills/blender-stylized-npr/scripts/toon_setup.py",
+    "purpose": "Reversible toon/cel look: banded shading, shadow tint, rim, hard specular, inverted-hull outlines, smoothed outline normals for engine shaders, and an optional Line Art (Grease Pencil) pass.",
+    "options": {
+      "objects": {
+        "type": "str",
+        "nargs": "+",
+        "help": "exact object names (omit for the tool's default scope)"
+      },
+      "save": {
+        "type": "str",
+        "help": "CLI only: save .blend after a successful run"
+      },
+      "bands": {
+        "type": "int",
+        "default": 2,
+        "choices": [2, 3]
+      },
+      "shadow-tint": {
+        "type": "float",
+        "nargs": 3,
+        "default": [0.6, 0.55, 0.75],
+        "help": "sRGB multiplier"
+      },
+      "threshold": {
+        "type": "float",
+        "default": 0.0
+      },
+      "softness": {
+        "type": "float",
+        "default": 0.02
+      },
+      "rim": {
+        "type": "float",
+        "default": 0.0
+      },
+      "spec": {
+        "type": "float",
+        "default": 0.0
+      },
+      "outline": {
+        "type": "float",
+        "default": 0.004
+      },
+      "line-radius": {
+        "type": "float",
+        "default": 0.002
+      },
+      "lighting": {
+        "type": "str",
+        "default": "key",
+        "choices": ["key", "scene"]
+      },
+      "light": {
+        "type": "str",
+        "help": "sun object for key lighting (default: first sun)"
+      },
+      "outline-color": {
+        "type": "float",
+        "nargs": 3,
+        "default": [0.05, 0.04, 0.06],
+        "help": "sRGB"
+      },
+      "outline-group": {
+        "type": "str",
+        "help": "vertex group scaling outline width"
+      },
+      "smooth-normals": {
+        "type": "switch"
+      },
+      "line-art": {
+        "type": "switch"
+      },
+      "remove": {
+        "type": "switch"
+      }
+    }
+  },
+  "skills/bake_maps": {
+    "script": "vendor/blender-skills/skills/blender-texture-baking/scripts/bake_maps.py",
+    "purpose": "Bake texture maps with Cycles: high->low (selected-to-active) or self-bake procedural materials.",
+    "options": {
+      "low": {
+        "type": "str",
+        "required": true
+      },
+      "high": {
+        "type": "str",
+        "nargs": "*"
+      },
+      "maps": {
+        "type": "str",
+        "nargs": "*",
+        "choices": [
+          "ao",
+          "basecolor",
+          "combined",
+          "curvature",
+          "emit",
+          "id",
+          "metallic",
+          "normal",
+          "opacity",
+          "position",
+          "roughness",
+          "thickness"
+        ]
+      },
+      "res": {
+        "type": "int",
+        "default": 2048
+      },
+      "samples": {
+        "type": "int",
+        "default": 64
+      },
+      "margin-px": {
+        "type": "int",
+        "default": 16
+      },
+      "extrusion": {
+        "type": "float"
+      },
+      "cage": {
+        "type": "str"
+      },
+      "directx": {
+        "type": "switch"
+      },
+      "out": {
+        "type": "str",
+        "default": "//textures"
+      },
+      "name": {
+        "type": "str"
+      },
+      "pack-orm": {
+        "type": "switch"
+      },
+      "device": {
+        "type": "str",
+        "default": "GPU",
+        "choices": ["GPU", "CPU"]
+      },
+      "uv-layer": {
+        "type": "str"
+      },
+      "save": {
+        "type": "str"
+      }
+    }
+  },
+  "skills/decal": {
+    "script": "vendor/blender-skills/skills/blender-texturing/scripts/decal.py",
+    "purpose": "Mesh decal that conforms to a surface without z-fighting: a subdivided plane placed at the closest surface point, shrinkwrapped a fixed offset above it, parented, alpha material, no shadow.",
+    "options": {
+      "target": {
+        "type": "str",
+        "required": true
+      },
+      "at": {
+        "type": "float",
+        "nargs": 3,
+        "required": true,
+        "help": "world point near the surface"
+      },
+      "image": {
+        "type": "str"
+      },
+      "color": {
+        "type": "float",
+        "nargs": 3,
+        "default": [0.8, 0.8, 0.8],
+        "help": "linear RGB if no image"
+      },
+      "size": {
+        "type": "float",
+        "default": 0.5,
+        "help": "width in m (height from image aspect)"
+      },
+      "rotation": {
+        "type": "float",
+        "default": 0.0,
+        "help": "degrees about the surface normal"
+      },
+      "offset": {
+        "type": "float",
+        "default": 0.002
+      },
+      "subdiv": {
+        "type": "int",
+        "default": 16
+      },
+      "name": {
+        "type": "str"
+      },
+      "save": {
+        "type": "str"
+      }
+    }
+  },
+  "skills/smart_material": {
+    "script": "vendor/blender-skills/skills/blender-texturing/scripts/smart_material.py",
+    "purpose": "Reversible \"smart material\" layers on existing Principled materials: edge wear (paint chipped to an under-material), cavity grime, top dust, rust and roughness breakup, driven by curvature.",
+    "options": {
+      "objects": {
+        "type": "str",
+        "nargs": "+",
+        "help": "exact object names (omit for the tool's default scope)"
+      },
+      "save": {
+        "type": "str",
+        "help": "CLI only: save .blend after a successful run"
+      },
+      "wear": {
+        "type": "float",
+        "default": 0.0
+      },
+      "grime": {
+        "type": "float",
+        "default": 0.0
+      },
+      "dust": {
+        "type": "float",
+        "default": 0.0
+      },
+      "rust": {
+        "type": "float",
+        "default": 0.0
+      },
+      "breakup": {
+        "type": "float",
+        "default": 0.3
+      },
+      "scale": {
+        "type": "float",
+        "default": 0.1
+      },
+      "edge-width": {
+        "type": "float",
+        "default": 0.02
+      },
+      "under-metallic": {
+        "type": "float",
+        "default": 1.0
+      },
+      "under-roughness": {
+        "type": "float",
+        "default": 0.35
+      },
+      "gain": {
+        "type": "float",
+        "default": 1.0
+      },
+      "under-color": {
+        "type": "float",
+        "nargs": 3,
+        "default": [0.56, 0.57, 0.58],
+        "help": "sRGB 0-1"
+      },
+      "grime-color": {
+        "type": "float",
+        "nargs": 3,
+        "default": [0.22, 0.19, 0.15],
+        "help": "sRGB 0-1"
+      },
+      "dust-color": {
+        "type": "float",
+        "nargs": 3,
+        "default": [0.71, 0.67, 0.6],
+        "help": "sRGB 0-1"
+      },
+      "curvature-map": {
+        "type": "str"
+      },
+      "ao-map": {
+        "type": "str"
+      },
+      "uv": {
+        "type": "str",
+        "help": "UV map for the mask images (default: active)"
+      },
+      "remove": {
+        "type": "switch"
+      }
+    }
+  },
+  "skills/scene_mood": {
+    "script": "vendor/blender-skills/skills/blender-time-of-day/scripts/scene_mood.py",
+    "purpose": "Time-of-day / mood environment in one call: physically measured sky + matching sun or moon lamp, night sky with stars and city glow, height fog sized from meteorological visibility, exposure balance, optional stylized mood (accent lights, AgX look, compositor…",
+    "options": {
+      "time": {
+        "type": "str",
+        "choices": ["afternoon", "blue_hour", "golden", "moonless", "morning", "night", "noon", "sunrise", "sunset"]
+      },
+      "mood": {
+        "type": "str",
+        "default": "none",
+        "choices": ["cyberpunk", "desert", "horror", "none", "underwater"]
+      },
+      "elevation": {
+        "type": "float"
+      },
+      "heading": {
+        "type": "float"
+      },
+      "overcast": {
+        "type": "float"
+      },
+      "fog-visibility": {
+        "type": "float"
+      },
+      "fog-height": {
+        "type": "float"
+      },
+      "fog-color": {
+        "type": "float",
+        "nargs": 3
+      },
+      "fog-anisotropy": {
+        "type": "float"
+      },
+      "moon-elevation": {
+        "type": "float"
+      },
+      "city-glow": {
+        "type": "float"
+      },
+      "stars": {
+        "type": "float"
+      },
+      "no-grade": {
+        "type": "switch"
+      },
+      "use-exposure": {
+        "type": "switch"
+      },
+      "keep-view": {
+        "type": "switch"
+      },
+      "save": {
+        "type": "str"
+      }
+    }
+  },
+  "skills/lightning": {
+    "script": "vendor/blender-skills/skills/blender-weather-fx/scripts/lightning.py",
+    "purpose": "Storm lightning: keyed multi-stroke flashes (a real strike is 3-4 return strokes ~40-60 ms apart), a cloud-lit flash light, an optional branching emissive bolt and a sky flash on the world.",
+    "options": {
+      "flashes": {
+        "type": "int",
+        "default": 2
+      },
+      "frames": {
+        "type": "int",
+        "nargs": "*"
+      },
+      "strokes": {
+        "type": "int",
+        "default": 3
+      },
+      "at": {
+        "type": "float",
+        "nargs": 2
+      },
+      "distance": {
+        "type": "float",
+        "default": 300.0
+      },
+      "height": {
+        "type": "float",
+        "default": 450.0
+      },
+      "strength": {
+        "type": "float",
+        "default": 1.0
+      },
+      "no-bolt": {
+        "type": "switch"
+      },
+      "no-sky": {
+        "type": "switch"
+      },
+      "seed": {
+        "type": "int",
+        "default": 0
+      },
+      "save": {
+        "type": "str"
+      }
+    }
+  },
+  "skills/precipitation": {
+    "script": "vendor/blender-skills/skills/blender-weather-fx/scripts/precipitation.py",
+    "purpose": "Rain, snow, dust, ash or embers as a seamlessly looping Geometry Nodes system (no simulation: deterministic, headless-safe, any frame renders on its own).",
+    "options": {
+      "type": {
+        "type": "str",
+        "default": "rain",
+        "choices": ["ash", "dust", "embers", "rain", "snow"]
+      },
+      "intensity": {
+        "type": "str",
+        "default": "moderate",
+        "choices": ["light", "moderate", "heavy", "storm"]
+      },
+      "density": {
+        "type": "float"
+      },
+      "wind": {
+        "type": "float",
+        "nargs": 2,
+        "default": [0.0, 0.0]
+      },
+      "ground": {
+        "type": "str",
+        "nargs": "*"
+      },
+      "distance": {
+        "type": "float",
+        "default": 18.0
+      },
+      "loop-frames": {
+        "type": "int"
+      },
+      "seed": {
+        "type": "int",
+        "default": 0
+      },
+      "no-splash": {
+        "type": "switch"
+      },
+      "max-count": {
+        "type": "int",
+        "default": 400000
+      },
+      "save": {
+        "type": "str"
+      }
+    }
+  },
+  "skills/surface_weather": {
+    "script": "vendor/blender-skills/skills/blender-weather-fx/scripts/surface_weather.py",
+    "purpose": "Reversible weather layer on existing materials: wetness (porous darkening + water film coat), puddles with flattened normals and animated rain ripples, rain streaks on walls, snow cover; plus optional real snow geometry (GN shell) and a vertex-color mask for…",
+    "options": {
+      "objects": {
+        "type": "str",
+        "nargs": "+",
+        "help": "exact object names (omit for the tool's default scope)"
+      },
+      "save": {
+        "type": "str",
+        "help": "CLI only: save .blend after a successful run"
+      },
+      "wetness": {
+        "type": "float",
+        "default": 0.0
+      },
+      "puddles": {
+        "type": "float",
+        "default": 0.0
+      },
+      "ripples": {
+        "type": "float",
+        "default": 0.0
+      },
+      "streaks": {
+        "type": "float",
+        "default": 0.0
+      },
+      "snow": {
+        "type": "float",
+        "default": 0.0
+      },
+      "snow-depth": {
+        "type": "float",
+        "default": 0.0
+      },
+      "porosity": {
+        "type": "float",
+        "default": 0.6
+      },
+      "scale": {
+        "type": "float",
+        "default": 3.0
+      },
+      "vertex-mask": {
+        "type": "switch"
+      },
+      "remove": {
+        "type": "switch"
+      }
+    }
+  },
+  "image-to-3d/bake_maps": {
+    "script": "vendor/blender-game-skills/skills/blender-image-to-3d/scripts/bake_maps.py",
+    "purpose": "BAKE MAPS Bake the texture contract for every LOW mesh with Cycles: normal, ao : HIGH to LOW (selected to active) with a cage extrusion and ray distance basecolor, roughness, metallic : from the LOW object's own procedural or painted material Then optionally…",
+    "options": {
+      "blend": {
+        "type": "str",
+        "required": true
+      },
+      "low": {
+        "type": "str",
+        "default": "LOW"
+      },
+      "high": {
+        "type": "str",
+        "default": "HIGH"
+      },
+      "only": {
+        "type": "str",
+        "help": "comma list of LOW object names"
+      },
+      "res": {
+        "type": "int",
+        "default": 2048
+      },
+      "maps": {
+        "type": "str",
+        "default": "normal,ao,basecolor,roughness,metallic"
+      },
+      "out": {
+        "type": "str",
+        "required": true
+      },
+      "extrusion": {
+        "type": "float",
+        "default": 0.02
+      },
+      "ray-dist": {
+        "type": "float",
+        "default": 0.0,
+        "help": "0 = unlimited"
+      },
+      "margin": {
+        "type": "int",
+        "default": 16
+      },
+      "samples": {
+        "type": "int",
+        "default": 64
+      },
+      "device": {
+        "type": "str",
+        "default": "CPU",
+        "choices": ["CPU", "GPU"]
+      },
+      "match-by-name": {
+        "type": "switch",
+        "help": "bake <Name>_<Part>_LOD0 only from HIGH objects named <Name>_<Part>*"
+      },
+      "exclude-sources": {
+        "type": "str",
+        "help": "regex: HIGH objects whose names match are never bake sources (corneas, glass)"
+      },
+      "surface-from": {
+        "type": "str",
+        "default": "auto",
+        "choices": ["auto", "high", "low"],
+        "help": "where base colour, roughness and metallic are sampled (auto = HIGH when present)"
+      },
+      "rebuild-material": {
+        "type": "switch"
+      },
+      "all-lods": {
+        "type": "switch",
+        "help": "bake every LOD separately with its own maps (default: LOD0 only; LOD1+ reuse the LOD0 material)"
+      },
+      "save": {
+        "type": "str",
+        "help": "save the baked file here (default: do not save)"
+      }
+    }
+  },
+  "image-to-3d/export_delivery": {
+    "script": "vendor/blender-game-skills/skills/blender-image-to-3d/scripts/export_delivery.py",
+    "purpose": "EXPORT DELIVERY Export the delivery selection (LOW meshes, deformation skeleton, sockets, colliders) to GLB or FBX, and write asset-manifest.json and animation-contract.json next to it. REF, HIGH and RIG_CTRL never export.",
+    "options": {
+      "blend": {
+        "type": "str",
+        "required": true
+      },
+      "out": {
+        "type": "str",
+        "required": true
+      },
+      "name": {
+        "type": "str",
+        "required": true
+      },
+      "format": {
+        "type": "str",
+        "default": "GLB",
+        "choices": ["GLB", "GLTF", "FBX"]
+      },
+      "collections": {
+        "type": "str",
+        "default": "LOW,RIG_DEF,SOCKETS,COLLISION"
+      },
+      "split-lods": {
+        "type": "switch",
+        "help": "one file per LOD level in addition to the combined file"
+      },
+      "no-apply": {
+        "type": "switch"
+      },
+      "no-animation": {
+        "type": "switch"
+      },
+      "inferred": {
+        "type": "str",
+        "help": "comma list of parts modelled without reference coverage"
+      },
+      "engine": {
+        "type": "str",
+        "help": "target engine name for the manifest"
+      }
+    }
+  },
+  "image-to-3d/init_master": {
+    "script": "vendor/blender-game-skills/skills/blender-image-to-3d/scripts/init_master.py",
+    "purpose": "INIT MASTER Create the master .blend for one asset: units, collections, calibration objects, reference images placed at real scale, and the intended game camera.",
+    "options": {
+      "out": {
+        "type": "str",
+        "required": true
+      },
+      "name": {
+        "type": "str",
+        "required": true,
+        "help": "asset name with prefix, e.g. CH_Knight, VH_Buggy, AR_Chapel"
+      },
+      "height": {
+        "type": "float",
+        "default": 1.8,
+        "help": "subject vertical extent in metres"
+      },
+      "length": {
+        "type": "float",
+        "help": "subject extent along Y in metres, used to scale a top view"
+      },
+      "ref-front": {
+        "type": "str"
+      },
+      "ref-back": {
+        "type": "str"
+      },
+      "ref-left": {
+        "type": "str"
+      },
+      "ref-right": {
+        "type": "str"
+      },
+      "ref-top": {
+        "type": "str"
+      },
+      "ref-extra": {
+        "type": "str",
+        "nargs": "*"
+      },
+      "subject-frac": {
+        "type": "float",
+        "default": 0.9
+      },
+      "ground-frac": {
+        "type": "float",
+        "default": 0.05
+      },
+      "ref-alpha": {
+        "type": "float",
+        "default": 0.6
+      },
+      "cell": {
+        "type": "float",
+        "default": 2.0,
+        "help": "gameplay grid cell in metres"
+      },
+      "door": {
+        "type": "float",
+        "nargs": 2,
+        "default": [1.0, 2.2],
+        "help": "door clearance width height"
+      },
+      "capsule": {
+        "type": "float",
+        "nargs": 2,
+        "default": [0.35, 1.8],
+        "help": "collision capsule radius height"
+      },
+      "cam-elev": {
+        "type": "float",
+        "default": 50
+      },
+      "cam-az": {
+        "type": "float",
+        "default": 30
+      },
+      "cam-dist": {
+        "type": "float",
+        "default": 12
+      },
+      "cam-lens": {
+        "type": "float",
+        "default": 50
+      },
+      "fps": {
+        "type": "int",
+        "default": 30
+      }
+    }
+  },
+  "image-to-3d/review_render": {
+    "script": "vendor/blender-game-skills/skills/blender-image-to-3d/scripts/review_render.py",
+    "purpose": "REVIEW RENDER Render the asset from fixed review views plus a camera matched to the reference image. PNGs have a transparent background so compose_review.py can measure the silhouette.",
+    "options": {
+      "blend": {
+        "type": "str",
+        "required": true
+      },
+      "out": {
+        "type": "str",
+        "required": true
+      },
+      "collections": {
+        "type": "str",
+        "default": "LOW",
+        "help": "comma list; empty collections are skipped"
+      },
+      "views": {
+        "type": "str",
+        "default": "front,side,threequarter"
+      },
+      "ref-cam": {
+        "type": "float",
+        "nargs": 3
+      },
+      "mode": {
+        "type": "str",
+        "default": "clay",
+        "choices": ["clay", "silhouette", "wire", "checker", "material"]
+      },
+      "res": {
+        "type": "int",
+        "nargs": "+",
+        "default": [1024]
+      },
+      "gameplay-px": {
+        "type": "int",
+        "default": 0,
+        "help": "also render the ref (or threequarter) view this many px tall"
+      },
+      "engine": {
+        "type": "str",
+        "default": "auto",
+        "choices": ["auto", "workbench", "cycles"]
+      },
+      "samples": {
+        "type": "int",
+        "default": 32
+      },
+      "turntable": {
+        "type": "int",
+        "default": 0
+      },
+      "action": {
+        "type": "str"
+      },
+      "frame": {
+        "type": "int"
+      },
+      "margin": {
+        "type": "float",
+        "default": 1.15
+      },
+      "show-ref": {
+        "type": "switch",
+        "help": "include REF collection meshes (ruler, cell) for scale checks"
+      },
+      "only": {
+        "type": "str",
+        "help": "comma list of object names to render instead of whole collections"
+      },
+      "fit": {
+        "type": "str",
+        "help": "comma list of object names to fit the camera to (default: everything rendered)"
+      }
+    }
+  },
+  "image-to-3d/roundtrip": {
+    "script": "vendor/blender-game-skills/skills/blender-image-to-3d/scripts/roundtrip.py",
+    "purpose": "ROUNDTRIP Import the exported file into a blank Blender, report what actually arrived (meshes, tris, materials, images, bones, clips, bounds) and render a clay frame. The export is only trusted after this passes; the modelling viewport is not evidence of what…",
+    "options": {
+      "file": {
+        "type": "str",
+        "required": true
+      },
+      "out": {
+        "type": "str",
+        "required": true
+      },
+      "expect-height": {
+        "type": "float",
+        "default": 0.0
+      },
+      "res": {
+        "type": "int",
+        "default": 768
+      }
+    }
+  },
+  "image-to-3d/validate": {
+    "script": "vendor/blender-game-skills/skills/blender-image-to-3d/scripts/validate.py",
+    "purpose": "VALIDATE Report everything that will break deformation, baking or export before it does. Writes JSON and prints a summary. Exit code 1 when any FAIL is present.",
+    "options": {
+      "blend": {
+        "type": "str",
+        "required": true
+      },
+      "collections": {
+        "type": "str",
+        "default": "LOW,COLLISION,SOCKETS"
+      },
+      "out": {
+        "type": "str"
+      },
+      "budget-tris": {
+        "type": "int",
+        "default": 0,
+        "help": "LOD0 triangle budget for the LOW meshes (0 = no check)"
+      },
+      "max-influences": {
+        "type": "int",
+        "default": 4
+      },
+      "require-uv": {
+        "type": "switch"
+      },
+      "doubles-dist": {
+        "type": "float",
+        "default": 0.0001
+      },
+      "max-verts-islands": {
+        "type": "int",
+        "default": 400000,
+        "help": "skip island counting above this"
+      }
+    }
+  },
+  "image-to-3d/world_gate": {
+    "script": "vendor/blender-game-skills/skills/blender-image-to-3d/scripts/world_gate.py",
+    "purpose": "WORLD GATE World-registered silhouette gate for orthographic reference views. The camera covers exactly the world window of the reference matte (from the brief's scale), so render and reference compare pixel for pixel: nothing is re-centred or re-scaled, and…",
+    "options": {
+      "blend": {
+        "type": "str",
+        "required": true
+      },
+      "out": {
+        "type": "str",
+        "required": true
+      },
+      "matte": {
+        "type": "str",
+        "required": true
+      },
+      "az": {
+        "type": "float",
+        "required": true
+      },
+      "m-per-px": {
+        "type": "float",
+        "required": true
+      },
+      "axis-col": {
+        "type": "float",
+        "required": true
+      },
+      "ground-row": {
+        "type": "float",
+        "required": true
+      },
+      "collections": {
+        "type": "str",
+        "default": "LOW"
+      },
+      "name": {
+        "type": "str"
+      },
+      "scale": {
+        "type": "int",
+        "default": 4,
+        "help": "supersampling of the render per matte pixel"
+      },
+      "tol": {
+        "type": "int",
+        "default": 40,
+        "help": "background tolerance (0-255) for mattes without alpha"
+      }
+    }
+  },
+  "genex/assemble": {
+    "script": "tools/assemble.py",
+    "purpose": "Put the models of several files into one new .blend, each file in a collection you name.",
+    "options": {
+      "models": {
+        "type": "str",
+        "nargs": "+",
+        "required": true,
+        "help": "the files to bring in: .blend, .glb, .gltf, .fbx, .obj"
+      },
+      "collections": {
+        "type": "str",
+        "nargs": "+",
+        "required": true,
+        "help": "a collection name for each model, in the same order, such as HIGH LOW; a name may repeat"
+      },
+      "save": {
+        "type": "str"
+      }
+    }
+  },
+  "genex/compare": {
+    "script": "tools/compare.py",
+    "purpose": "Set pictures side by side, reference or earlier version against render, and measure how far the outlines differ.",
+    "options": {
+      "first": {
+        "type": "str",
+        "nargs": "+",
+        "required": true,
+        "help": "reference pictures, or the renders of the version before"
+      },
+      "second": {
+        "type": "str",
+        "nargs": "+",
+        "required": true,
+        "help": "the renders to judge, from the same angles and in the same order"
+      },
+      "out": {
+        "type": "str",
+        "required": true
+      },
+      "px": {
+        "type": "int",
+        "default": 512,
+        "help": "height of each picture on the sheet"
+      },
+      "tolerance": {
+        "type": "int",
+        "default": 40,
+        "help": "0-255: how far from the edge colour a pixel counts as subject"
+      }
+    }
+  }
+}

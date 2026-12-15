@@ -43,6 +43,8 @@ licenses and terms of included third-party software.
   official Blender mark, as Blender's own app icon shows it. The Blender logo is a registered
   trademark of the Blender Foundation; Local Blender uses it only to identify Blender, which it
   runs (https://www.blender.org/about/logo/). No endorsement is implied.
+- `src/plugins/blender-production/icon.svg` is this build's own drawing of a wireframe cube, without
+  the Blender mark.
 - `src/plugins/genex/icon.png` is Genex's own icon from genex.games.
 - `src/plugins/godot/icon.svg` and the `godot` glyph in `src/renderer/ui/icons.tsx` redraw the
   head of the Godot logo as simplified line art. The Godot logo is by Andrea Calabró, licensed
@@ -105,6 +107,19 @@ Roblox's [roblox-studio-agent-plugin](https://github.com/Roblox/roblox-studio-ag
 is rewritten for Genex's Roblox Studio button and keeps the original's license text at its end.
 The Roblox Studio plugin's other skills are Genex's own. Roblox and Roblox Studio are trademarks of
 Roblox Corporation; Genex is not affiliated with Roblox Corporation.
+
+## Vendored Blender skills and scripts
+
+The Blender Production plugin ships agent skills and the Blender scripts they use, byte for byte, under
+`src/plugins/blender-production/vendor` (in the build the scripts are in one file, `toolbox.json`).
+`vendor.json` there records each repository's commit and each file's sha256;
+`scripts/vendor-blender-production.ts` copies them. Each `LICENSE` ships beside its files.
+
+- [blender-skills](https://github.com/EL4CTEO/blender-skills) at `ab56338e2c78`, MIT,
+  Copyright (c) 2026 EL4CTEO. Left out: the skills about writing add-ons, video editing and batch
+  automation, the references for Roblox, Unity and Unreal, and the script that starts Blender.
+- [blender-game-skills](https://github.com/majidmanzarpour/blender-game-skills) at `f5a1a73aad4a`,
+  MIT, Copyright (c) 2026 Majid Manzarpour. Left out: `compose_review.py`, which needs Pillow.
 
 ## Luau checks downloaded on request
 

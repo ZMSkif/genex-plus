@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<!-- STUDIO_PANEL_FONTS -->
+<!-- STUDIO_PANEL_LOOK -->
+<style>
+  main [hidden]{display:none}
+  .uses{margin:0;padding-left:18px}
+  .uses li{margin:4px 0}
+</style>
+</head>
+<body>
+<main>
+  <div class="intro" data-panel-head>
+    <h2 data-t>Blender Production</h2>
+    <p class="quiet" data-t>Agents take the game's models from a first shape to a checked game file with Blender on this computer. It works with any Godot game, with no account or credits.</p>
+  </div>
+  <section class="group" aria-labelledby="blender-title">
+    <h3 id="blender-title" class="label" data-t>Blender</h3>
+    <div class="block">
+      <div class="pad">
+        <div class="state" id="blender" role="status"><span class="dot"></span><span class="said" data-t>Looking for Blender…</span></div>
+        <p class="quiet small" id="blender-note" hidden></p>
+      </div>
+      <div class="foot">
+        <button type="button" id="recheck" class="quiet" data-t>Check again</button>
+      </div>
+    </div>
+  </section>
+  <section class="group" aria-labelledby="uses-title">
+    <h3 id="uses-title" class="label" data-t>What agents can do with it</h3>
+    <div class="block">
+      <div class="pad">
+        <ul class="uses">
+          <li data-t>Check a model for holes, flipped faces, missing textures, bad UVs and weights, and take review pictures from several angles.</li>
+          <li data-t>Rebuild a heavy mesh into a light one, lay out its UVs and bake the detail into textures.</li>
+          <li data-t>Build materials, wear and decals, stylised looks, lighting and weather.</li>
+          <li data-t>Fit a skeleton, bind the mesh, try the joints in hard poses, carry animations over and check loops.</li>
+          <li data-t>Fit clothing and hair, and find where a body shows through.</li>
+          <li data-t>Make lighter copies for distance, export the model for Godot, then load the file back and compare it.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="quiet small" data-t>Every result is a new numbered file in the game; nothing is overwritten. Ask for it in the game's chat, for example: “Prepare this character for the game and check it”.</p>
+  </section>
+  <section class="group" aria-labelledby="sources-title">
+    <h3 id="sources-title" class="label" data-t>Where the scripts come from</h3>
+    <div class="block">
+      <div class="pad">
+        <p>blender-skills, EL4CTEO</p>
+        <p class="quiet small" data-t>MIT licence. Skills and scripts for modelling, materials, rigs, animation, checks and export.</p>
+        <p class="quiet small">github.com/EL4CTEO/blender-skills</p>
+      </div>
+      <div class="pad">
+        <p>blender-game-skills, Majid Manzarpour</p>
+        <p class="quiet small" data-t>MIT licence. Building a game model from reference pictures, step by step.</p>
+        <p class="quiet small">github.com/majidmanzarpour/blender-game-skills</p>
+      </div>
+    </div>
+  </section>
+  <p class="error small" id="error" role="alert"></p>
+  <!-- STUDIO_PANEL_SDK -->
+  <script type="module">
+    await studioPlugin.ready;
+    const { t } = studioPlugin;
+    studioLook.apply(await studioPlugin.call("context").catch(() => null));
+    const $ = (id) => document.getElementById(id);
+    let closed = false;
+
+    function say(tone, words, note) {
+      const state = $("blender");
+      state.dataset.tone = tone;
+      state.querySelector(".said").textContent = words;
+      $("blender-note").textContent = note;
+      $("blender-note").hidden = !note;
+    }
+
+    function show({ runtime, tools }) {
+      if (runtime?.state === "ready") {
+        say("ok", t("Blender {version} is ready, with {tools} tools.", { version: runtime.version, tools }), runtime.path ?? "");
+        return;
+      }
+      say("warn", t("No Blender 5.2 or newer was found."), t("Open Settings, Plugins, Local Blender and press Download Blender, then come back and check again. If yours is in an unusual place, choose its program in this plugin's settings below."));
+    }
+
+    async function refresh() {
+      $("recheck").disabled = true;
+      $("error").textContent = "";
+      try {
+        const status = await studioPlugin.call("action", "status");
+        if (!closed) show(status);
+      } catch (error) {
+        if (!closed) $("error").textContent = String(error.message || error);
+      } finally {
+        $("recheck").disabled = false;
+      }
+    }
+
+    $("recheck").onclick = () => void refresh();
+    window.addEventListener("pagehide", () => {
+      closed = true;
+    });
+    void refresh();
+  </script>
+</main>
+</body>
+</html>

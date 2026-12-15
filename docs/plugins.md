@@ -89,6 +89,22 @@ covers the auto-rigger for the game's own humanoid and retargeting in Godot with
 SkeletonProfileHumanoid, or `FBXLoader` in three.js), and `import-download` takes one fresh FBX
 (binary or ASCII, by its first bytes) from Downloads, read through one checked handle, delivered as
 `<name>.fbx` with provenance naming the Mixamo FAQ's terms.
+`blender-production` runs 49 scripts of two vendored skill collections and two of its own (`tools/`) on a
+Godot game's models: checks, review pictures, retopology, UVs, baking, rigs, clips, clothing, `.glb`
+export and loading it back. It uses the Blender (5.2 or newer) Local Blender finds or downloaded, and
+starts it only through `native.run`, one job at a time, `--factory-startup` with stored scripts off and
+in a user folder of its own (`scratchEnv`), without which `wrapper.py` refuses. `policy.ts` is the
+closed list: a tool runs with the arguments its own parser declares (`catalog.json`), files inside the
+game by real path, numbers within limits, and output paths the plugin sets; what could run other code
+or write elsewhere is refused (`export_asset --set`, text and file nodes of `gn_builder`). `run-tool`
+delivers `<name>-vNNN` files with a provenance record and overwrites nothing; `retrieve` reads a
+finished job again. `PROVEN` in `policy.ts` names the 8 tools the live test
+(`STUDIO_BLENDER_TESTS=1`, `blender-production-live.test.ts`) runs in a real Blender; the other 43
+are marked untested in `list-tools` and in their answers. The vendored texts stay unmodified and are
+references of the plugin's own short skills, which map their commands to `run-tool`; the plugin's
+`character-production` skill holds the stages, the gates and the templates of a game's
+`docs/art/blender-profile.md` and production logs. `scripts/vendor-blender-production.ts` copies both
+collections at their pinned commits, and with a Blender program rewrites `catalog.json`.
 The web-studio plugins share one Browser section on their page (`browser-check.mjs`,
 `browser-panel.html` in `hunyuan-web`): remote debugging on, Chrome's Allow answered, signed in to
 the site (where a background tab lands), each a line with its state's dot. These plugins' panels mark
