@@ -30,10 +30,10 @@ Previews and Unreal's [editor Play](../plugins.md#a-games-engine) answer model c
 [practice](../../src/main/core/preview-ai.ts); Live's **Use real AI** spends credits to a per-game
 cap, asking for declared mics.
 
-**Builds** lists Working now (if none works, Not in the build yet), then What changed, newest first; a finished run's
+**Builds** lists Working now or Not in the build yet, then What changed, newest first; a finished run's
 build heads it. A row is a step: its mark, when it ended, what it made or how it stands (at work: time, current call), its
-tiles (maker's logo on assets), three then +N (at work: its agent's screen): sounds play, pictures open the viewer. Left-out steps fold together. A failed check is a row; the lead is one only while
-working itself. A pressed row opens in place (arrows walk, Esc closes). Tries a pause cut off show Paused until added. **Follow up in chat** ties the
+tiles (maker's logo on assets), three then +N (at work: its agent's screen): sounds play, pictures open the viewer. Left-out steps fold together. A failed check is a row; the lead only while
+working. A pressed row opens in place (arrows walk, Esc closes). Tries a pause cut off show Paused until added. **Follow up in chat** ties the
 next message to its build. Tabs (past three, a picker) and chat
 cards open earlier builds. The chat's Building card heads plan, agents and left-out work apart, folds done rows
 past seven. Plan steps tick per save point (or show the lead's
