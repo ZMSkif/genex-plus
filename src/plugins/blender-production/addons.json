@@ -1,0 +1,1098 @@
+{
+  "PolyQuilt_Fork": {
+    "name": "PolyQuilt Retopology Tool",
+    "group": "retopology",
+    "line": "Retopology Tool for Blender",
+    "blender": "4.5.0",
+    "bytes": 183400,
+    "network": false
+  },
+  "EdgeFlow": {
+    "name": "EdgeFlow",
+    "group": "retopology",
+    "line": "Helps adjusting mesh geometry to curved surfaces",
+    "blender": "4.2.0",
+    "bytes": 34350,
+    "network": false
+  },
+  "bsurfaces_gpl_edition": {
+    "name": "Bsurfaces GPL Edition",
+    "group": "retopology",
+    "line": "Modeling and retopology tool",
+    "blender": "4.3.0",
+    "bytes": 31781,
+    "network": false
+  },
+  "curiomesh": {
+    "name": "CurioMesh",
+    "group": "retopology",
+    "line": "Quad retopology for scans and game assets",
+    "blender": "4.2.0",
+    "bytes": 1504965,
+    "network": false
+  },
+  "looptools": {
+    "name": "LoopTools",
+    "group": "retopology",
+    "line": "Mesh modelling toolkit. Several tools to aid modelling",
+    "blender": "4.2.0",
+    "bytes": 30534,
+    "network": false
+  },
+  "f2": {
+    "name": "F2",
+    "group": "retopology",
+    "line": "Extends the 'Make Edge/Face' functionality",
+    "blender": "4.2.0",
+    "bytes": 5505,
+    "network": false
+  },
+  "grimtopo": {
+    "name": "GrimTopo Free",
+    "group": "retopology",
+    "line": "Free retopology: draw strips and patches, fill holes",
+    "blender": "4.2.0",
+    "bytes": 222479,
+    "network": false
+  },
+  "bool_tool": {
+    "name": "Bool Tool",
+    "group": "modeling",
+    "line": "Quick Boolean operators and tools for hard surface modeling",
+    "blender": "4.5.0",
+    "bytes": 173035,
+    "network": false
+  },
+  "hardflow": {
+    "name": "Hardflow",
+    "group": "modeling",
+    "line": "Open source hard surface boolean modeling toolkit",
+    "blender": "4.2.0",
+    "bytes": 1092356,
+    "network": false
+  },
+  "nd": {
+    "name": "ND",
+    "group": "modeling",
+    "line": "Non-Destructive Modeling Toolkit",
+    "blender": "4.2.0",
+    "bytes": 1139734,
+    "network": false
+  },
+  "modern_primitive": {
+    "name": "Modern Primitive",
+    "group": "modeling",
+    "line": "Modern Primitive for Non-Destructive Modeling",
+    "blender": "4.3.0",
+    "bytes": 3407917,
+    "network": false
+  },
+  "Half_Knife": {
+    "name": "Half Knife",
+    "group": "modeling",
+    "line": "Optimized for fast workflow knife tool for Blender",
+    "blender": "4.5.0",
+    "bytes": 15498,
+    "network": false
+  },
+  "extra_mesh_objects": {
+    "name": "Extra Mesh Objects",
+    "group": "modeling",
+    "line": "Add extra mesh object types",
+    "blender": "4.2.0",
+    "bytes": 133442,
+    "network": false
+  },
+  "BAM_Decalit": {
+    "name": "[BAM] Decalit",
+    "group": "modeling",
+    "line": "Fast mesh decal placement with normal snapping and Custom UI/UX",
+    "blender": "5.0.0",
+    "bytes": 2959088,
+    "network": false
+  },
+  "plume_alfatora": {
+    "name": "Plume ALFATORA Bronze",
+    "group": "modeling",
+    "line": "Illustrator-style pen, chains, chain mail and ropes",
+    "blender": "4.2.0",
+    "bytes": 258056,
+    "network": false
+  },
+  "simple_deform_helper": {
+    "name": "Simple Deform Helper",
+    "group": "modeling",
+    "line": "Easy to deform, easy to animate: keyable cage handles",
+    "blender": "5.0.0",
+    "bytes": 736349,
+    "network": false
+  },
+  "modifier_tools": {
+    "name": "Modifier Tools",
+    "group": "modeling",
+    "line": "Modifiers Specials Show/Hide/Apply Selected",
+    "blender": "4.3.0",
+    "bytes": 2718,
+    "network": false
+  },
+  "set_smooth_group": {
+    "name": "Set Smooth Group",
+    "group": "modeling",
+    "line": "Simplify setting smooth groups with sharp edges",
+    "blender": "4.2.0",
+    "bytes": 17228,
+    "network": false
+  },
+  "quick_groups": {
+    "name": "Quick Groups (Instances)",
+    "group": "modeling",
+    "line": "Group objects with Ctrl+G using instances",
+    "blender": "4.2.0",
+    "bytes": 6862,
+    "network": false
+  },
+  "cell_fracture": {
+    "name": "Cell Fracture",
+    "group": "modeling",
+    "line": "Fractured Object Creation",
+    "blender": "4.2.0",
+    "bytes": 9722,
+    "network": false
+  },
+  "tissue": {
+    "name": "Tissue",
+    "group": "modeling",
+    "line": "Tools for Computational Design",
+    "blender": "4.5.0",
+    "bytes": 128351,
+    "network": false
+  },
+  "print3d_toolbox": {
+    "name": "3D Print Toolbox",
+    "group": "modeling",
+    "line": "Utilities for 3D printing",
+    "blender": "4.2.0",
+    "bytes": 149071,
+    "network": false
+  },
+  "h_style_rbd_nodes": {
+    "name": "H-Style RBD Nodes",
+    "group": "modeling",
+    "line": "Fracture, bake and export rigid body destruction for game VFX",
+    "blender": "5.2.0",
+    "bytes": 91073,
+    "network": false
+  },
+  "sculptools_layers": {
+    "name": "Sculptools: Layers",
+    "group": "sculpting",
+    "line": "Layers system for non-destructive sculpting workflow",
+    "blender": "4.5.0",
+    "bytes": 120645,
+    "network": false
+  },
+  "vdm_brush_baker": {
+    "name": "VDM Brush Baker",
+    "group": "sculpting",
+    "line": "Bake vector displacement brushes easily from a plane",
+    "blender": "4.2.0",
+    "bytes": 5781,
+    "network": false
+  },
+  "keymesh": {
+    "name": "Keymesh",
+    "group": "sculpting",
+    "line": "Create stop-motion animations by sculpting frame-by-frame",
+    "blender": "4.2.0",
+    "bytes": 42763,
+    "network": false
+  },
+  "multires_morph_studio": {
+    "name": "Multires Morph Studio",
+    "group": "sculpting",
+    "line": "Capture Multires sculpts into Shape Keys non-destructively",
+    "blender": "4.2.0",
+    "bytes": 8484,
+    "network": false
+  },
+  "mio3_uv": {
+    "name": "Mio3 UV",
+    "group": "uv",
+    "line": "UV Edit Assistant Tools",
+    "blender": "5.0.0",
+    "bytes": 5203225,
+    "network": false
+  },
+  "univ": {
+    "name": "UniV",
+    "group": "uv",
+    "line": "Smart UV Tools",
+    "blender": "4.2.0",
+    "bytes": 471709,
+    "network": false
+  },
+  "uvgami": {
+    "name": "UVgami Lite",
+    "group": "uv",
+    "line": "Automatic UV unwrapping",
+    "blender": "5.1.0",
+    "bytes": 105498802,
+    "network": false
+  },
+  "zeeks_auto_uv_unwrap": {
+    "name": "Zeeks Auto UV Unwrap",
+    "group": "uv",
+    "line": "Auto UV Unwrap, Triplanar Fix, Live UV Checker & V2 Tubes Mode",
+    "blender": "4.2.0",
+    "bytes": 51443,
+    "network": false
+  },
+  "UV_Snapper": {
+    "name": "UV Snapper",
+    "group": "uv",
+    "line": "Snap selected UVs to a custom atlas",
+    "blender": "4.2.0",
+    "bytes": 236058,
+    "network": false
+  },
+  "ZenUVChecker": {
+    "name": "Zen UV Checker",
+    "group": "uv",
+    "line": "Check the state of UVs on the model easily with Checker Textures",
+    "blender": "4.2.0",
+    "bytes": 2989307,
+    "network": false
+  },
+  "texel_density_checker": {
+    "name": "Texel Density Checker",
+    "group": "uv",
+    "line": "Toolset for working with Texel Density",
+    "blender": "4.2.0",
+    "bytes": 26191,
+    "network": false
+  },
+  "propgon_uv_trim": {
+    "name": "PropGon UV Trim",
+    "group": "uv",
+    "line": "UV Trimsheet tools for layout, fitting and texel density",
+    "blender": "4.2.0",
+    "bytes": 43502,
+    "network": false
+  },
+  "trimmer": {
+    "name": "Trimmer",
+    "group": "uv",
+    "line": "Simplified texturing workflow for trim-sheets",
+    "blender": "4.2.0",
+    "bytes": 12275,
+    "network": false
+  },
+  "ucupaint": {
+    "name": "Ucupaint",
+    "group": "materials",
+    "line": "Layer based painting for Eevee and Cycles",
+    "blender": "4.2.0",
+    "bytes": 2052972,
+    "network": false
+  },
+  "material_utilities": {
+    "name": "Material Utilities",
+    "group": "materials",
+    "line": "Menu of material tools (assign, select..) in the 3D View",
+    "blender": "4.2.0",
+    "bytes": 16895,
+    "network": false
+  },
+  "ambientcg_material_importer": {
+    "name": "AmbientCG Material Importer",
+    "group": "materials",
+    "line": "One-click material creation from AmbientCG",
+    "blender": "4.2.0",
+    "bytes": 4572,
+    "network": true
+  },
+  "pbr_lookdev": {
+    "name": "LookDeck",
+    "group": "materials",
+    "line": "Layered PBR lookdev with smart masks and a lookdev kit",
+    "blender": "5.1.0",
+    "bytes": 72326,
+    "network": false
+  },
+  "proceduraltiles": {
+    "name": "Procedural Tiles",
+    "group": "materials",
+    "line": "A library of shader nodes. +100 NEW NODES",
+    "blender": "4.2.0",
+    "bytes": 4261663,
+    "network": false
+  },
+  "parallax_node": {
+    "name": "Parallax Node",
+    "group": "materials",
+    "line": "Adds parallax node for shader nodes",
+    "blender": "5.0.0",
+    "bytes": 12716,
+    "network": false
+  },
+  "brushstroke_tools": {
+    "name": "Brushstroke Tools",
+    "group": "materials",
+    "line": "Brushstroke painting tools by the Blender Studio",
+    "blender": "4.2.0",
+    "bytes": 29638062,
+    "network": false
+  },
+  "cycles_tooner": {
+    "name": "CyclesTooner",
+    "group": "materials",
+    "line": "Convert EEVEE toon avatars to Toon BSDF for Cycles",
+    "blender": "4.5.0",
+    "bytes": 57695,
+    "network": false
+  },
+  "BAM": {
+    "name": "[BAM] AutoMat",
+    "group": "materials",
+    "line": "Batch creation of materials from textures folder",
+    "blender": "4.2.0",
+    "bytes": 7291248,
+    "network": false
+  },
+  "batch_texture_converter": {
+    "name": "Batch Texture Converter",
+    "group": "materials",
+    "line": "Bulk texture conversion with color space and alpha splitting",
+    "blender": "5.0.0",
+    "bytes": 6248,
+    "network": false
+  },
+  "thebetterbaker": {
+    "name": "The Better Baker - PBR Baker",
+    "group": "baking",
+    "line": "A PBR baker for multiple objects and complex materials",
+    "blender": "5.1.0",
+    "bytes": 22922,
+    "network": false
+  },
+  "paws_bakery": {
+    "name": "PAWS: Bakery",
+    "group": "baking",
+    "line": "Texture Baking tools for Game-Ready pipeline by Pawsgineer",
+    "blender": "4.2.0",
+    "bytes": 165829,
+    "network": false
+  },
+  "sequenced_bake": {
+    "name": "Sequenced Bake",
+    "group": "baking",
+    "line": "Tools for baking material sequences and generating sprite sheets",
+    "blender": "5.0.0",
+    "bytes": 109110,
+    "network": false
+  },
+  "bake_preflight": {
+    "name": "Bake Preflight",
+    "group": "baking",
+    "line": "Find common texture baking mistakes before you bake",
+    "blender": "4.5.0",
+    "bytes": 16957,
+    "network": false
+  },
+  "auto_wrinkle_map": {
+    "name": "Auto Wrinkle Map",
+    "group": "baking",
+    "line": "Helps you to create wrinkle maps driven from bones in one click",
+    "blender": "4.4.0",
+    "bytes": 10763,
+    "network": false
+  },
+  "nk_combine_bake": {
+    "name": "NK Combine &amp; Bake",
+    "group": "baking",
+    "line": "Combine meshes and bake materials into texture atlases",
+    "blender": "4.5.0",
+    "bytes": 11118,
+    "network": false
+  },
+  "bake_to_single_material": {
+    "name": "Bake To Single Material",
+    "group": "baking",
+    "line": "Bake multiple materials into a single optimized material",
+    "blender": "5.1.0",
+    "bytes": 19668,
+    "network": false
+  },
+  "mpfb": {
+    "name": "MPFB",
+    "group": "characters",
+    "line": "Human character generator and editor",
+    "blender": "4.2.0",
+    "bytes": 45956992,
+    "network": true
+  },
+  "MustardUI": {
+    "name": "MustardUI",
+    "group": "characters",
+    "line": "Easy-to-use UI for human characters",
+    "blender": "4.2.0",
+    "bytes": 6884976,
+    "network": false
+  },
+  "smirk": {
+    "name": "SMIRK",
+    "group": "characters",
+    "line": "Dynamically carve Facial Features into a mesh",
+    "blender": "5.2.0",
+    "bytes": 96450909,
+    "network": false
+  },
+  "dynamic_head_property_manager": {
+    "name": "Dynamic Head Property Manager",
+    "group": "characters",
+    "line": "Manage custom facial properties for Roblox Bundles",
+    "blender": "4.2.0",
+    "bytes": 26488,
+    "network": false
+  },
+  "arkit_blendshape_tools": {
+    "name": "ARKit Blendshape Helper",
+    "group": "characters",
+    "line": "Facilitate the process of working with ARKit blendshapes",
+    "blender": "4.2.0",
+    "bytes": 6171,
+    "network": false
+  },
+  "iocgpoly_lip_sync": {
+    "name": "Lip Sync",
+    "group": "characters",
+    "line": "Automatic lip sync for your Blender models",
+    "blender": "4.4.0",
+    "bytes": 37476376,
+    "network": true
+  },
+  "cloudrig": {
+    "name": "CloudRig",
+    "group": "rigging",
+    "line": "Rig Generation & Rigging Workflow Tools",
+    "blender": "5.0.0",
+    "bytes": 3249554,
+    "network": false
+  },
+  "mixamo_rig": {
+    "name": "Mixamo Rig",
+    "group": "rigging",
+    "line": "Generate a control rig from Mixamo Fbx skeleton",
+    "blender": "4.2.0",
+    "bytes": 181634,
+    "network": false
+  },
+  "bone_widget": {
+    "name": "Bone Widget",
+    "group": "rigging",
+    "line": "Easily Create Bone Widgets",
+    "blender": "4.2.0",
+    "bytes": 630322,
+    "network": false
+  },
+  "root_maker": {
+    "name": "RootMaker",
+    "group": "rigging",
+    "line": "Create root bone & bake into actions",
+    "blender": "5.0.0",
+    "bytes": 6592,
+    "network": false
+  },
+  "easyweight": {
+    "name": "EasyWeight",
+    "group": "weights",
+    "line": "Weight Painting Workflow Boosters",
+    "blender": "4.2.0",
+    "bytes": 45501,
+    "network": false
+  },
+  "mio3_copy_weight": {
+    "name": "Mio3 Copy Weight",
+    "group": "weights",
+    "line": "Copies weights of selected vertices across objects",
+    "blender": "5.0.0",
+    "bytes": 15521,
+    "network": false
+  },
+  "mesh_data_transfer": {
+    "name": "MeshDataTransfer",
+    "group": "weights",
+    "line": "Transfer mesh data and attributes between objects",
+    "blender": "4.2.0",
+    "bytes": 28759,
+    "network": false
+  },
+  "pose_shape_keys": {
+    "name": "Pose Shape Keys",
+    "group": "weights",
+    "line": "Preserve your shape keys through weight changes, and much more",
+    "blender": "5.0.0",
+    "bytes": 36225,
+    "network": false
+  },
+  "apply_modifiers_with_shape_keys": {
+    "name": "Apply modifier with shape keys",
+    "group": "weights",
+    "line": "Applies modifiers on objects even if they have shape keys",
+    "blender": "4.3.2",
+    "bytes": 19128,
+    "network": false
+  },
+  "import_export_skin_weights": {
+    "name": "Import Export Skin Weights",
+    "group": "weights",
+    "line": "Import and export skin weights for Blender",
+    "blender": "4.2.0",
+    "bytes": 16987,
+    "network": false
+  },
+  "bulletproof_retarget": {
+    "name": "Bulletproof Retarget",
+    "group": "animation",
+    "line": "One-click animation retargeting: P2M, Mixamo, Rigify and more",
+    "blender": "5.0.0",
+    "bytes": 79132,
+    "network": false
+  },
+  "moveset": {
+    "name": "Moveset Free",
+    "group": "animation",
+    "line": "55 free procedural animations for any humanoid rig",
+    "blender": "4.2.0",
+    "bytes": 9578321,
+    "network": false
+  },
+  "democap_tools": {
+    "name": "DEMoCap Tools",
+    "group": "animation",
+    "line": "Tools for importing DEMoCap motion captures into Blender",
+    "blender": "4.2.0",
+    "bytes": 116176,
+    "network": true
+  },
+  "editable_motion_paths": {
+    "name": "Editable Motion Paths",
+    "group": "animation",
+    "line": "Edit animation like a mesh, right on the motion path",
+    "blender": "4.4.0",
+    "bytes": 471986,
+    "network": false
+  },
+  "b_onion_skin": {
+    "name": "B Onion Skin",
+    "group": "animation",
+    "line": "Onion skinning for 3D animation",
+    "blender": "5.2.0",
+    "bytes": 15916,
+    "network": false
+  },
+  "wiggle_bones": {
+    "name": "Wiggle Bones",
+    "group": "animation",
+    "line": "Refactor of Wiggle 2, fully fixed for Blender 5.0",
+    "blender": "4.5.0",
+    "bytes": 27628,
+    "network": false
+  },
+  "VAT": {
+    "name": "Vertex Animation Toolkit (VAT + VAB)",
+    "group": "animation",
+    "line": "Bake mesh animation to Vertex Animation Textures or Buffers",
+    "blender": "4.2.0",
+    "bytes": 13639,
+    "network": false
+  },
+  "import_mixamo_root_motion": {
+    "name": "Import Mixamo - Root Motion",
+    "group": "animation",
+    "line": "Batch Import Fbx (Mixamo) And Apply Root Motion",
+    "blender": "4.2.0",
+    "bytes": 23046,
+    "network": false
+  },
+  "inplace_anim_tool": {
+    "name": "In-Place Animation Tool",
+    "group": "animation",
+    "line": "Convert Root Motion to In-Place animation with true 3D precision",
+    "blender": "4.2.0",
+    "bytes": 13214,
+    "network": false
+  },
+  "clothdrop_reborn": {
+    "name": "ClothDrop Reborn",
+    "group": "clothing-and-hair",
+    "line": "Single-click cloth simulation tool",
+    "blender": "4.2.0",
+    "bytes": 9034,
+    "network": false
+  },
+  "devil_designer": {
+    "name": "Devil Designer",
+    "group": "clothing-and-hair",
+    "line": "Draft, sew, and drape clothing patterns inside Blender",
+    "blender": "5.2.0",
+    "bytes": 315917,
+    "network": false
+  },
+  "unravel": {
+    "name": "Unravel",
+    "group": "clothing-and-hair",
+    "line": "Tear holes in cloth and grow frayed threads around them",
+    "blender": "5.2.0",
+    "bytes": 224096,
+    "network": false
+  },
+  "b_hair_shapekey": {
+    "name": "B Hair ShapeKey",
+    "group": "clothing-and-hair",
+    "line": "Direct Hair Curves Shape Keys with working sculpt deformation",
+    "blender": "5.2.0",
+    "bytes": 19888,
+    "network": false
+  },
+  "hair_bone_generator": {
+    "name": "Hair Bone Generator",
+    "group": "clothing-and-hair",
+    "line": "Generate a deform bone chain along the run of a hair strand",
+    "blender": "4.5.0",
+    "bytes": 102329,
+    "network": false
+  },
+  "zephyrhair_dynamics": {
+    "name": "Zeeks Hair",
+    "group": "clothing-and-hair",
+    "line": "Simplifies setting up and tuning soft body physics for hair",
+    "blender": "4.2.0",
+    "bytes": 24178,
+    "network": false
+  },
+  "lod_gen": {
+    "name": "LODGen",
+    "group": "lod",
+    "line": "Generate LODs for Games in 3 Clicks or Less",
+    "blender": "4.5.0",
+    "bytes": 15434,
+    "network": false
+  },
+  "lodify_optimizer": {
+    "name": "LODify",
+    "group": "lod",
+    "line": "Full-Scenario Perf Opt: Textures, Decimation & Viewport Mgmt",
+    "blender": "4.2.0",
+    "bytes": 14098308,
+    "network": false
+  },
+  "polygraph": {
+    "name": "Polygraph: Polycount and Game Budgets",
+    "group": "lod",
+    "line": "Poly count, triangle count, vertex count, game ready LOD stats",
+    "blender": "4.2.0",
+    "bytes": 176877,
+    "network": false
+  },
+  "yl_vertexcolforge": {
+    "name": "Vertex Color Forge",
+    "group": "lod",
+    "line": "Vertex Color editing, previewing, and packing tools",
+    "blender": "4.2.0",
+    "bytes": 346618,
+    "network": false
+  },
+  "antlandscape": {
+    "name": "A.N.T.Landscape",
+    "group": "environment",
+    "line": "Another Noise Tool: Landscape and Displace",
+    "blender": "4.2.0",
+    "bytes": 60899,
+    "network": false
+  },
+  "Bagapie": {
+    "name": "Bagapie",
+    "group": "environment",
+    "line": "50+ tools : Scattering, Ivy Gen, Random Array, Architecture",
+    "blender": "5.0.0",
+    "bytes": 10831349,
+    "network": true
+  },
+  "scatter_objects": {
+    "name": "Scatter Objects",
+    "group": "environment",
+    "line": "Distribute object instances on another object",
+    "blender": "4.2.0",
+    "bytes": 6876,
+    "network": false
+  },
+  "PlaceHelper": {
+    "name": "Place Helper",
+    "group": "environment",
+    "line": "Place, align and scatter objects with ease",
+    "blender": "4.2.0",
+    "bytes": 99170,
+    "network": false
+  },
+  "sapling_tree_gen": {
+    "name": "Sapling Tree Gen",
+    "group": "environment",
+    "line": "Adds a parametric tree with leaves, armature and wind",
+    "blender": "5.2.0",
+    "bytes": 41442513,
+    "network": false
+  },
+  "modular_tree": {
+    "name": "Modular Tree",
+    "group": "environment",
+    "line": "Procedural node based 3D tree generation",
+    "blender": "4.5.0",
+    "bytes": 4029829,
+    "network": false
+  },
+  "erosion_terrain_extension": {
+    "name": "Erosion terrain generator",
+    "group": "environment",
+    "line": "An erosion based terrain generator",
+    "blender": "5.2.0",
+    "bytes": 5651,
+    "network": false
+  },
+  "tree_wind_paint": {
+    "name": "Tree Wind Paint",
+    "group": "environment",
+    "line": "Tree wind vertex colours painted from the tree's structure",
+    "blender": "4.5.0",
+    "bytes": 96138,
+    "network": false
+  },
+  "goblend": {
+    "name": "Goblend: Export to Godot",
+    "group": "export",
+    "line": "Highly customizable export of complex scenes to Godot",
+    "blender": "4.5.7",
+    "bytes": 131570,
+    "network": false
+  },
+  "omi_physics_body_gltf_extension": {
+    "name": "OMI Physics Body glTF Extension",
+    "group": "export",
+    "line": "Export primitive collision shapes from Blender to Godot via glTF",
+    "blender": "5.0.0",
+    "bytes": 16883,
+    "network": false
+  },
+  "godot_path3d_export": {
+    "name": "glTF: Bezier Curves to Godot Path3D",
+    "group": "export",
+    "line": "Export Bezier curves in glTF so Godot imports them as Path3D",
+    "blender": "4.2.0",
+    "bytes": 14818,
+    "network": false
+  },
+  "act_game_asset_creation_toolset": {
+    "name": "ACT: Game Asset Creation Toolset",
+    "group": "export",
+    "line": "Tools for easy create and export low-poly game assets",
+    "blender": "4.2.0",
+    "bytes": 49479,
+    "network": false
+  },
+  "easymesh_batch_exporter": {
+    "name": "EasyMesh Batch Exporter",
+    "group": "export",
+    "line": "Streamlined mesh export for game development workflows",
+    "blender": "4.2.0",
+    "bytes": 80528,
+    "network": false
+  },
+  "SuperDuperBatchExporter": {
+    "name": "Super Duper Batch Exporter",
+    "group": "export",
+    "line": "One click export to multiple files",
+    "blender": "4.2.0",
+    "bytes": 38642,
+    "network": false
+  },
+  "gamiflow": {
+    "name": "GamiFlow",
+    "group": "export",
+    "line": "Easier game asset creation",
+    "blender": "4.2.0",
+    "bytes": 167048,
+    "network": false
+  },
+  "web3d_asset_compiler": {
+    "name": "Web3D Asset Compiler",
+    "group": "export",
+    "line": "Lightmap baking, mesh optimization, and Three.js export",
+    "blender": "5.1.0",
+    "bytes": 90329,
+    "network": false
+  },
+  "universal_multi_importer": {
+    "name": "Universal Multi Importer",
+    "group": "export",
+    "line": "Batch Import many file formats at once, Batch process them",
+    "blender": "4.2.0",
+    "bytes": 89253,
+    "network": false
+  },
+  "auto_reload": {
+    "name": "Auto Reload",
+    "group": "export",
+    "line": "Automatic reload for external files",
+    "blender": "4.2.0",
+    "bytes": 21511,
+    "network": false
+  },
+  "nodot_names": {
+    "name": "NoDot Names",
+    "group": "export",
+    "line": "Naming conventions, presets, validation",
+    "blender": "4.5.0",
+    "bytes": 27903,
+    "network": false
+  },
+  "autopivotbaker": {
+    "name": "Auto Pivot Baker",
+    "group": "export",
+    "line": "Pivot baking for game engines",
+    "blender": "5.0.0",
+    "bytes": 127696,
+    "network": false
+  },
+  "sprite_sheet_maker": {
+    "name": "Sprite Sheet Maker",
+    "group": "2d",
+    "line": "3D to 2D sprite sheet converter with optional pixelation",
+    "blender": "5.1.0",
+    "bytes": 7203152,
+    "network": false
+  },
+  "spine_io": {
+    "name": "Spine IO",
+    "group": "2d",
+    "line": "Export bone-driven Spine and DragonBones JSON",
+    "blender": "4.5.0",
+    "bytes": 43357,
+    "network": false
+  },
+  "isometric_scene_setup": {
+    "name": "Isometric Scene Setup",
+    "group": "2d",
+    "line": "Isometric scene setup and 2D normal map rendering",
+    "blender": "4.2.0",
+    "bytes": 5255,
+    "network": false
+  },
+  "import_psd_as_mesh_planes": {
+    "name": "Import .PSD as Mesh Planes",
+    "group": "2d",
+    "line": "Imports Adobe Photoshop .PSD files into mesh planes",
+    "blender": "4.2.0",
+    "bytes": 15737877,
+    "network": false
+  },
+  "frame_by_plane": {
+    "name": "Frame By Plane",
+    "group": "2d",
+    "line": "Image sequences, Grease Pencil and 2.5D animation",
+    "blender": "5.2.0",
+    "bytes": 14069687,
+    "network": false
+  },
+  "grease_pencil_tools": {
+    "name": "Grease Pencil Tools",
+    "group": "2d",
+    "line": "Extra tools for Grease Pencil",
+    "blender": "4.3.0",
+    "bytes": 52610,
+    "network": false
+  },
+  "gp_tween": {
+    "name": "GP Tween (c)",
+    "group": "2d",
+    "line": "Quick Grease Pencil Tweening",
+    "blender": "4.3.0",
+    "bytes": 169988,
+    "network": false
+  },
+  "vecbake": {
+    "name": "VecBake",
+    "group": "2d",
+    "line": "Bake 3D scenes to interpolated 2D vector animations",
+    "blender": "5.1.0",
+    "bytes": 229008,
+    "network": false
+  },
+  "storytools": {
+    "name": "Storytools - Storyboard Tools",
+    "group": "2d",
+    "line": "Set of tools for Storyboarding and 2D animation",
+    "blender": "5.1.0",
+    "bytes": 338488,
+    "network": false
+  },
+  "btracer": {
+    "name": "BTracer",
+    "group": "2d",
+    "line": "Tools for converting/animating objects/particles into curves",
+    "blender": "4.2.0",
+    "bytes": 17367,
+    "network": false
+  },
+  "HDRIRotator": {
+    "name": "HDRI Rotator",
+    "group": "light",
+    "line": "Move and rotate HDRIs, Shadows and Lights from the viewport",
+    "blender": "4.2.0",
+    "bytes": 20170,
+    "network": false
+  },
+  "Quick_Studio_Light": {
+    "name": "Quick Studio Light",
+    "group": "light",
+    "line": "Efficient Light Control/高效控制灯光",
+    "blender": "4.2.0",
+    "bytes": 132773,
+    "network": false
+  },
+  "dynamic_sky": {
+    "name": "Dynamic Sky",
+    "group": "light",
+    "line": "Procedural sky for Cycles and Eevee: presets, HDRI, night mode",
+    "blender": "5.0.0",
+    "bytes": 193147,
+    "network": false
+  },
+  "node_arrange": {
+    "name": "Node Arrange",
+    "group": "nodes",
+    "line": "Arrange node trees with one click",
+    "blender": "4.2.0",
+    "bytes": 1756301,
+    "network": false
+  },
+  "NodePie": {
+    "name": "Node Pie",
+    "group": "nodes",
+    "line": "Add nodes faster with a pie menu",
+    "blender": "4.2.0",
+    "bytes": 478235,
+    "network": false
+  },
+  "t3d_gn_presets": {
+    "name": "T3D GN Presets",
+    "group": "nodes",
+    "line": "A versatile collection of useful node groups for Geometry Nodes",
+    "blender": "4.3.0",
+    "bytes": 835788,
+    "network": false
+  },
+  "geonode_to_shapekey": {
+    "name": "Geonode To Shapekey",
+    "group": "nodes",
+    "line": "Convert geometry nodes to shapekeys. Useful for glTF export",
+    "blender": "5.1.0",
+    "bytes": 4974,
+    "network": false
+  },
+  "viewport_pie_menus": {
+    "name": "3D Viewport Pie Menus",
+    "group": "window",
+    "line": "Various pie menus to speed up your workflow",
+    "blender": "5.0.0",
+    "bytes": 128670,
+    "network": false
+  },
+  "copy_attributes_menu": {
+    "name": "Copy Attributes Menu",
+    "group": "window",
+    "line": "Copy Attributes Menu",
+    "blender": "4.2.0",
+    "bytes": 8270,
+    "network": false
+  },
+  "references_overlays": {
+    "name": "References Overlays",
+    "group": "window",
+    "line": "PureRef for Blender - Add references in the 3D Viewport",
+    "blender": "4.2.0",
+    "bytes": 14198366,
+    "network": false
+  },
+  "icon_viewer": {
+    "name": "Icon Viewer",
+    "group": "window",
+    "line": "Click an icon to copy its name to the clipboard",
+    "blender": "4.2.0",
+    "bytes": 3814,
+    "network": false
+  },
+  "font_selector": {
+    "name": "Font Selector",
+    "group": "window",
+    "line": "Browse available fonts from blender",
+    "blender": "5.0.0",
+    "bytes": 1183546,
+    "network": false
+  },
+  "TextHelper": {
+    "name": "Text Helper",
+    "group": "window",
+    "line": "Easy text input & font management",
+    "blender": "5.2.0",
+    "bytes": 273378,
+    "network": false
+  },
+  "you_are_autosave": {
+    "name": "You Are Autosave",
+    "group": "window",
+    "line": "Show a warning when you haven't saved in a while",
+    "blender": "4.2.0",
+    "bytes": 17503,
+    "network": false
+  },
+  "poly_haven": {
+    "name": "Poly Haven Lite",
+    "group": "libraries",
+    "line": "The Public 3D Asset Library",
+    "blender": "5.3.0",
+    "bytes": 393,
+    "network": false
+  },
+  "ambientCG": {
+    "name": "ambientCG Lite",
+    "group": "libraries",
+    "line": "Free 3D Assets for Everyone and Everything",
+    "blender": "5.3.0",
+    "bytes": 381,
+    "network": false
+  },
+  "charge": {
+    "name": "Charge Open Movie Library",
+    "group": "libraries",
+    "line": "Hard-surface objects from the film, materials and FX setups",
+    "blender": "5.3.0",
+    "bytes": 432,
+    "network": false
+  },
+  "bradley_nodes_presets": {
+    "name": "Bradley Node Presets",
+    "group": "libraries",
+    "line": "Focusing on the motion graphics and VFX aspects of node systems",
+    "blender": "5.3.0",
+    "bytes": 455,
+    "network": false
+  },
+  "cartesian_caramel_everyday_nodes": {
+    "name": "Cartesian Caramel's Everyday Nodes",
+    "group": "libraries",
+    "line": "The geometry node groups I use in my everyday workflow",
+    "blender": "5.3.0",
+    "bytes": 471,
+    "network": false
+  }
+}

@@ -106,6 +106,8 @@ export interface PluginNativeJob {
   maxOutputBytes: number;
   maxAssetBytes: number;
   gpu?: boolean;
+  /** Variables the host points at a fresh folder each, in the job's own scratch. */
+  scratchEnv?: string[];
 }
 export interface PluginNativeStatus {
   state: NativeRuntimeState;

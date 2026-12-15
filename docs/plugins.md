@@ -104,6 +104,28 @@ covers the auto-rigger for the game's own humanoid and retargeting in Godot with
 SkeletonProfileHumanoid, or `FBXLoader` in three.js), and `import-download` takes one fresh FBX
 (binary or ASCII, by its first bytes) from Downloads, read through one checked handle, delivered as
 `<name>.fbx` with provenance naming the Mixamo FAQ's terms.
+`blender-production` runs 49 scripts of two vendored skill collections and two of its own (`tools/`) on a
+Godot game's models: checks, review pictures, retopology, UVs, baking, rigs, clips, clothing, `.glb`
+export and loading it back. It uses the Blender (5.2 or newer) Local Blender finds or downloaded, and
+starts it only through `native.run`, one job at a time, `--factory-startup` with stored scripts off and
+in a user folder of its own (`scratchEnv`), without which `wrapper.py` refuses. `policy.ts` is the
+closed list: a tool runs with the arguments its own parser declares (`catalog.json`), files inside the
+game by real path, numbers within limits, and output paths the plugin sets; what could run other code
+or write elsewhere is refused (`export_asset --set`, text and file nodes of `gn_builder`). `run-tool`
+delivers `<name>-vNNN` files with a provenance record and overwrites nothing; `retrieve` reads a
+finished job again. `PROVEN` in `policy.ts` names the 8 tools the live test
+(`STUDIO_BLENDER_TESTS=1`, `blender-production-live.test.ts`) runs in a real Blender; the other 43
+are marked untested in `list-tools` and in their answers. The vendored texts stay unmodified and are
+references of the plugin's own short skills, which map their commands to `run-tool`; the plugin's
+`character-production` skill holds the stages, the gates and the templates of a game's
+`docs/art/blender-profile.md` and production logs. `scripts/vendor-blender-production.ts` copies both
+collections at their pinned commits, and with a Blender program rewrites `catalog.json`.
+Scripts that use the person's add-ons are prepared and not yet offered: no agent tool, page or skill
+reaches them, and no add-on has run in a job. `addons.json` (`scripts/blender-addons.ts`, from the
+listing Blender keeps of the official site) is the catalogue, with no add-on in this repository;
+`addons.ts` finds the installed ones, refuses one that needs a window or the game's project, and
+copies the named ones into one file, only reading the person's Blender folder; `tools/run_script.py`
+unpacks them in the job's own. `blender-addons-live.test.ts` (opt-in) is the proof to come.
 The web-studio plugins share one Browser section on their page (`browser-check.mjs`,
 `browser-panel.html` in `hunyuan-web`): remote debugging on, Chrome's Allow answered, signed in to
 the site (where a background tab lands), each a line with its state's dot. These plugins' panels mark
@@ -4492,6 +4514,11 @@ stages only declared project input files; the child receives no full-project rea
 `timeoutMs` is 1,000–300,000 milliseconds. `maxOutputBytes` retains the last 1–256,000 bytes
 of each process log stream; it does not limit asset files. `maxAssetBytes` limits the combined
 declared generated files to 1–104,857,600 bytes. Delivery additionally enforces `assetLimits`.
+`scratchEnv` names up to 8 variables the host points at a fresh folder of the job's own each, before
+the program starts: Blender's `BLENDER_USER_RESOURCES`, so that nothing a job does in Blender's user
+folder reaches the person's (a script that resets Blender empties its add-ons' packages there). A name
+the host sets (`PATH`, `HOME`, `APPDATA`) or that steers a runtime or the linker (`NODE_*`, `PYTHON*`,
+`LD_*`, `DYLD_*`, `GIT_*`) is refused (`isScratchVariable` in `env-names.ts`).
 Set `gpu: true` for GPU rendering, including Blender EEVEE; it permits GPU services and the
 runtime's own Metal cache, which the job may also hand to Metal's shader compiler as a read-write
 sandbox extension (no other folder): the compiler builds Metal's shader module there, and without

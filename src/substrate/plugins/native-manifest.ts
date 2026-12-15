@@ -10,6 +10,7 @@ import {
 } from "../../shared/plugins.ts";
 import { assertRelativePath } from "../paths.ts";
 import { PLUGIN_ID } from "../../shared/plugin-id.ts";
+import { isScratchVariable } from "./env-names.ts";
 /** Runtime, job and value names follow the plugin id rule. */
 const name = PLUGIN_ID;
 const SEMVER = /^\d+\.\d+\.\d+$/;
@@ -49,6 +50,7 @@ const NATIVE_MANIFEST_LIMITS = {
   inputs: 16,
   values: 16,
   outputs: 32,
+  scratchEnv: 8,
   valuePatternChars: 160,
   valueMaxLength: 1024,
   minTimeoutMs: 1000,
@@ -80,6 +82,8 @@ const MESSAGE = {
   UndeclaredBinding: "Undeclared native argument binding",
   InvalidGpu: "Invalid native job GPU declaration",
   InvalidRecipe: "Invalid native job recipe",
+  InvalidScratchEnv: (label: string) =>
+    `${label}: scratchEnv names 1 to 8 variables of the program's own, none the host sets (PATH, HOME, TMP and the like)`,
   InvalidDeclarations: "Invalid native runtime/job declarations",
   JobLabel: (id: string | undefined) => `Native job ${id ?? "(unnamed)"}`,
 } as const;
@@ -249,6 +253,13 @@ function validateJobValues(j: PluginNativeJob): void {
   }
 }
 
+/** A short list of variables the host may point at folders of the job's own. */
+const isScratchEnv = (names: unknown): names is string[] =>
+  Array.isArray(names) &&
+  inRange(names.length, 1, L.scratchEnv) &&
+  new Set(names).size === names.length &&
+  names.every(isScratchVariable);
+
 /** An argument binding names something the recipe declares. */
 function isDeclaredBinding(j: PluginNativeJob, arg: Exclude<PluginNativeArg, string>): boolean {
   if (arg.source === "input") return j.inputs.includes(arg.name);
@@ -271,6 +282,8 @@ function validateJob(j: PluginNativeJob, ids: Set<string>, runtimes: PluginNativ
   validateJobLimits(j);
   if (j?.gpu !== undefined && typeof j.gpu !== "boolean") throw new Error(MESSAGE.InvalidGpu);
   if (!isValidRecipe(j, ids, runtimes)) throw new Error(MESSAGE.InvalidRecipe);
+  if (j.scratchEnv !== undefined && !isScratchEnv(j.scratchEnv))
+    throw new Error(MESSAGE.InvalidScratchEnv(MESSAGE.JobLabel(j.id)));
   validateJobValues(j);
   for (const file of j.outputs) assertRelativePath(file);
   for (const arg of j.args) validateJobArg(j, arg);
@@ -281,6 +294,7 @@ function validateJob(j: PluginNativeJob, ids: Set<string>, runtimes: PluginNativ
     inputs: [...j.inputs],
     values: { ...j.values },
     outputs: [...j.outputs],
+    ...(j.scratchEnv ? { scratchEnv: [...j.scratchEnv] } : {}),
   };
 }
 

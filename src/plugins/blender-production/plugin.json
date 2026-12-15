@@ -1,0 +1,883 @@
+{
+  "apiVersion": 3,
+  "id": "blender-production",
+  "version": "0.1.0",
+  "name": "Blender Production",
+  "publisher": "ZMSkif (local)",
+  "description": "Takes game models from a first shape to a checked export with Blender on this computer: cleanup, UVs, textures, rigs, animation, clothing, quality checks and game files. For any Godot 4 game. No account or credits.",
+  "icon": "icon.svg",
+  "backend": "backend.mjs",
+  "capabilities": ["native-runtime", "project.read", "project.write", "jobs", "settings"],
+  "tools": [
+    {
+      "name": "status",
+      "description": "Whether Blender Production can run here: the Blender it found and its version (5.2 or newer), how many tools it has, and this game's recent jobs. Read-only and free. When it can't run, the answer says what to tell the person.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "list-tools",
+      "description": "The tools run-tool can run, with their purpose: checks, review pictures, retopology, UVs, baking, materials, rigs, animation, clothing, environments, exports. Pass tool for one tool's arguments, what it starts from and what it keeps; pass pack for one collection. Call it for a tool before its first run.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "pack": {
+            "type": "string",
+            "description": "Optional: skills, image-to-3d or genex."
+          },
+          "tool": {
+            "type": "string",
+            "description": "Optional: one tool's id, such as skills/qa_check. Answers its arguments."
+          }
+        }
+      }
+    },
+    {
+      "name": "run-tool",
+      "description": "Run one tool of this plugin on a model of this game in Blender on this computer, and deliver what it makes into the game as new files named <name>-v001, -v002 and so on; nothing is ever overwritten. Answers the tool's own measurements, whether its check passed, the delivered paths with their sha256, and its pictures to look at. One job at a time, at most 5 minutes each. A tool changes only the copy it opened: pass the new .blend it delivers to the next one. Read the plugin's overview skill first.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string",
+            "description": "The tool's id from list-tools, such as skills/qa_check or image-to-3d/review_render."
+          },
+          "file": {
+            "type": "string",
+            "description": "The model in this game to open, by its relative path: .blend, .glb, .gltf, .fbx or .obj. Left out only for tools that start from nothing or name their files in arguments."
+          },
+          "arguments": {
+            "type": "object",
+            "description": "The tool's arguments by name without dashes, as list-tools gives them: {\"res\": 1024, \"objects\": [\"Body\", \"Head\"], \"profile\": \"mobile\"}. A switch takes true. Arguments that take files take paths in this game. Where the tool writes is never an argument.",
+            "acceptJsonString": true
+          },
+          "inputs": {
+            "type": "string",
+            "description": "Optional: more files of this game the model needs beside it, comma-separated: the textures a .blend links, a .gltf's .bin, an .obj's .mtl. At most 16 files in one job."
+          },
+          "name": {
+            "type": "string",
+            "description": "Optional: what the results are called: letters, digits, dashes and underscores, at most 40. Left out: the model's own name."
+          },
+          "save": {
+            "type": "boolean",
+            "description": "Optional: whether to keep the edited scene as a new .blend. Left out: tools that change the scene keep it, checks don't."
+          }
+        },
+        "required": ["tool"]
+      },
+      "asset": {
+        "kind": "model",
+        "prompt": "tool",
+        "tool": "Blender Production"
+      },
+      "timeoutMs": 540000
+    },
+    {
+      "name": "retrieve",
+      "description": "Read a finished job of run-tool again by its id without running it: its result and the files it delivered into this game.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The jobId run-tool answered."
+          }
+        },
+        "required": ["id"]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "overview",
+      "summary": "Start here before any Blender Production tool: which plugin to use for a 3D job (this one or Local Blender), how run-tool works and how to read the other skills' commands.",
+      "file": "skills/overview.md"
+    },
+    {
+      "name": "character-production",
+      "summary": "One asset through every stage with its gates, from reference to a checked model in Godot: characters, props, weapons, environment pieces. With the game's Blender profile and production log.",
+      "file": "skills/character-production.md",
+      "references": [
+        "skills/references/profile-template.md",
+        "skills/references/log-template.md",
+        "skills/references/other-assets.md",
+        "skills/references/godot-export.md",
+        "vendor/blender-skills/skills/blender-workflow-recipes/SKILL.md"
+      ]
+    },
+    {
+      "name": "image-to-3d",
+      "summary": "Build a game model from reference pictures in gated phases: scale, blockout, outline against the reference, detail, baking, delivery.",
+      "file": "skills/image-to-3d.md",
+      "references": [
+        "vendor/blender-game-skills/skills/blender-image-to-3d/SKILL.md",
+        "vendor/blender-game-skills/skills/blender-image-to-3d/references/categories.md",
+        "vendor/blender-game-skills/skills/blender-image-to-3d/references/rigging-animation.md",
+        "vendor/blender-game-skills/skills/blender-image-to-3d/references/delivery-and-acceptance.md",
+        "vendor/blender-game-skills/skills/blender-image-to-3d/references/blender-5-notes.md"
+      ]
+    },
+    {
+      "name": "modeling",
+      "summary": "Shapes and meshes in Blender: hard surface, sculpting, retopology, UVs, texel density, geometry nodes, terrain, scattering, modular kits, scene order, splat scans.",
+      "file": "skills/modeling.md",
+      "references": [
+        "vendor/blender-skills/skills/blender-hardsurface-modeling/SKILL.md",
+        "vendor/blender-skills/skills/blender-sculpting/SKILL.md",
+        "vendor/blender-skills/skills/blender-sculpting/references/forms-and-bake-sources.md",
+        "vendor/blender-skills/skills/blender-retopology-uv/SKILL.md",
+        "vendor/blender-skills/skills/blender-geometry-nodes/SKILL.md",
+        "vendor/blender-skills/skills/blender-geometry-nodes/references/recipes.md",
+        "vendor/blender-skills/skills/blender-environment-kits/SKILL.md",
+        "vendor/blender-skills/skills/blender-scene-setup/SKILL.md",
+        "vendor/blender-skills/skills/blender-gaussian-splats/SKILL.md"
+      ]
+    },
+    {
+      "name": "surfacing",
+      "summary": "Materials in Blender: PBR sets, wear, dirt, decals, trim sheets, baking normal, AO and colour maps, toon looks.",
+      "file": "skills/surfacing.md",
+      "references": [
+        "vendor/blender-skills/skills/blender-pbr-materials/SKILL.md",
+        "vendor/blender-skills/skills/blender-pbr-materials/references/pbr-values.md",
+        "vendor/blender-skills/skills/blender-texturing/SKILL.md",
+        "vendor/blender-skills/skills/blender-texturing/references/trims-tiling-painting.md",
+        "vendor/blender-skills/skills/blender-texture-baking/SKILL.md",
+        "vendor/blender-skills/skills/blender-stylized-npr/SKILL.md"
+      ]
+    },
+    {
+      "name": "rigging-and-animation",
+      "summary": "Skeletons, weights, stress poses, retargeting, loops, face shapes, clothing, hair and simulation in Blender.",
+      "file": "skills/rigging-and-animation.md",
+      "references": [
+        "vendor/blender-skills/skills/blender-character-rigging/SKILL.md",
+        "vendor/blender-skills/skills/blender-animation/SKILL.md",
+        "vendor/blender-skills/skills/blender-facial-shapekeys/SKILL.md",
+        "vendor/blender-skills/skills/blender-clothing/SKILL.md",
+        "vendor/blender-skills/skills/blender-hair-grooming/SKILL.md",
+        "vendor/blender-skills/skills/blender-simulation/SKILL.md"
+      ]
+    },
+    {
+      "name": "look-and-render",
+      "summary": "Pictures from Blender: cameras, studio light, renders, compositing, time of day, fog, rain and snow.",
+      "file": "skills/look-and-render.md",
+      "references": [
+        "vendor/blender-skills/skills/blender-camera-framing/SKILL.md",
+        "vendor/blender-skills/skills/blender-lighting-lookdev/SKILL.md",
+        "vendor/blender-skills/skills/blender-rendering/SKILL.md",
+        "vendor/blender-skills/skills/blender-compositing/SKILL.md",
+        "vendor/blender-skills/skills/blender-time-of-day/SKILL.md",
+        "vendor/blender-skills/skills/blender-time-of-day/references/light-values.md",
+        "vendor/blender-skills/skills/blender-time-of-day/references/night-and-moods.md",
+        "vendor/blender-skills/skills/blender-time-of-day/references/fog-volumetrics.md",
+        "vendor/blender-skills/skills/blender-weather-fx/SKILL.md",
+        "vendor/blender-skills/skills/blender-weather-fx/references/weather-values.md"
+      ]
+    },
+    {
+      "name": "checks-and-export",
+      "summary": "Check a model, meet triangle and texture budgets, make LODs, export a .glb for Godot 4 and load it back to compare.",
+      "file": "skills/checks-and-export.md",
+      "references": [
+        "skills/references/godot-export.md",
+        "vendor/blender-skills/skills/blender-asset-qa/SKILL.md",
+        "vendor/blender-skills/skills/blender-game-optimization/SKILL.md",
+        "vendor/blender-skills/skills/blender-export-pipelines/SKILL.md",
+        "vendor/blender-skills/skills/blender-export-pipelines/references/godot-web.md",
+        "vendor/blender-skills/skills/blender-interchange-qa/SKILL.md"
+      ]
+    },
+    {
+      "name": "blender-python",
+      "summary": "Before writing a bpy script for Blender 5.2 or newer: what changed in the API and patterns that work.",
+      "file": "skills/blender-python.md",
+      "references": [
+        "vendor/blender-skills/skills/blender-core/SKILL.md",
+        "vendor/blender-skills/skills/blender-core/references/bpy-patterns.md",
+        "vendor/blender-skills/skills/blender-core/references/api-changes-5x.md"
+      ]
+    }
+  ],
+  "panels": [
+    {
+      "id": "setup",
+      "title": "Blender Production",
+      "file": "panel.html",
+      "placement": "settings"
+    }
+  ],
+  "settings": [
+    {
+      "key": "program",
+      "label": "The Blender program to use (blender.exe on Windows), when Genex doesn't find yours",
+      "type": "string",
+      "default": ""
+    }
+  ],
+  "actions": [
+    {
+      "name": "status",
+      "label": "Check Blender"
+    }
+  ],
+  "nativeRuntimes": [
+    {
+      "id": "blender",
+      "label": "Blender",
+      "candidates": [
+        "setting:program",
+        "/Applications/Blender.app/Contents/MacOS/Blender",
+        "home:Applications/Blender.app/Contents/MacOS/Blender",
+        "studio:tools/Blender.app/Contents/MacOS/Blender",
+        "programfiles:Blender Foundation/Blender */blender.exe",
+        "opens:.blend/blender.exe",
+        "package:BlenderFoundation.Blender/Blender/blender.exe",
+        "programfilesx86:Steam/steamapps/common/Blender/blender.exe",
+        "programfiles:Steam/steamapps/common/Blender/blender.exe",
+        "home:scoop/apps/blender/current/blender.exe",
+        "studio:native-runtimes/blender/blender/blender-*/blender.exe"
+      ],
+      "version": {
+        "args": ["-b", "--version"],
+        "pattern": "Blender (\\d+\\.\\d+\\.\\d+)",
+        "minimum": "5.2.0"
+      }
+    }
+  ],
+  "nativeJobs": [
+    {
+      "id": "files-0",
+      "runtime": "blender",
+      "args": [
+        "-b",
+        "--factory-startup",
+        "--disable-autoexec",
+        "-noaudio",
+        "--python-exit-code",
+        "1",
+        "--python",
+        {
+          "source": "package",
+          "name": "wrapper.py"
+        },
+        "--",
+        {
+          "source": "package",
+          "name": "toolbox.json"
+        },
+        {
+          "source": "output",
+          "name": "result.json"
+        },
+        {
+          "source": "value",
+          "name": "request1"
+        },
+        {
+          "source": "value",
+          "name": "request2"
+        },
+        {
+          "source": "value",
+          "name": "request3"
+        },
+        {
+          "source": "value",
+          "name": "request4"
+        },
+        {
+          "source": "value",
+          "name": "request5"
+        },
+        {
+          "source": "value",
+          "name": "request6"
+        },
+        {
+          "source": "value",
+          "name": "request7"
+        },
+        {
+          "source": "value",
+          "name": "request8"
+        }
+      ],
+      "inputs": [],
+      "values": {
+        "request1": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request2": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request3": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request4": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request5": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request6": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request7": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request8": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        }
+      },
+      "outputs": [
+        "result.json",
+        "file-01",
+        "file-02",
+        "file-03",
+        "file-04",
+        "file-05",
+        "file-06",
+        "file-07",
+        "file-08",
+        "file-09",
+        "file-10",
+        "file-11",
+        "file-12",
+        "file-13",
+        "file-14",
+        "file-15",
+        "file-16",
+        "file-17",
+        "file-18",
+        "file-19",
+        "file-20",
+        "file-21",
+        "file-22",
+        "file-23",
+        "file-24",
+        "file-25",
+        "file-26",
+        "file-27",
+        "file-28",
+        "file-29",
+        "file-30",
+        "file-31"
+      ],
+      "timeoutMs": 300000,
+      "maxOutputBytes": 64000,
+      "maxAssetBytes": 104857600,
+      "gpu": true,
+      "scratchEnv": ["BLENDER_USER_RESOURCES"]
+    },
+    {
+      "id": "files-1",
+      "runtime": "blender",
+      "args": [
+        "-b",
+        "--factory-startup",
+        "--disable-autoexec",
+        "-noaudio",
+        "--python-exit-code",
+        "1",
+        "--python",
+        {
+          "source": "package",
+          "name": "wrapper.py"
+        },
+        "--",
+        {
+          "source": "package",
+          "name": "toolbox.json"
+        },
+        {
+          "source": "output",
+          "name": "result.json"
+        },
+        {
+          "source": "value",
+          "name": "request1"
+        },
+        {
+          "source": "value",
+          "name": "request2"
+        },
+        {
+          "source": "value",
+          "name": "request3"
+        },
+        {
+          "source": "value",
+          "name": "request4"
+        },
+        {
+          "source": "value",
+          "name": "request5"
+        },
+        {
+          "source": "value",
+          "name": "request6"
+        },
+        {
+          "source": "value",
+          "name": "request7"
+        },
+        {
+          "source": "value",
+          "name": "request8"
+        },
+        {
+          "source": "input",
+          "name": "input1"
+        }
+      ],
+      "inputs": ["input1"],
+      "values": {
+        "request1": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request2": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request3": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request4": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request5": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request6": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request7": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request8": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        }
+      },
+      "outputs": [
+        "result.json",
+        "file-01",
+        "file-02",
+        "file-03",
+        "file-04",
+        "file-05",
+        "file-06",
+        "file-07",
+        "file-08",
+        "file-09",
+        "file-10",
+        "file-11",
+        "file-12",
+        "file-13",
+        "file-14",
+        "file-15",
+        "file-16",
+        "file-17",
+        "file-18",
+        "file-19",
+        "file-20",
+        "file-21",
+        "file-22",
+        "file-23",
+        "file-24",
+        "file-25",
+        "file-26",
+        "file-27",
+        "file-28",
+        "file-29",
+        "file-30",
+        "file-31"
+      ],
+      "timeoutMs": 300000,
+      "maxOutputBytes": 64000,
+      "maxAssetBytes": 104857600,
+      "gpu": true,
+      "scratchEnv": ["BLENDER_USER_RESOURCES"]
+    },
+    {
+      "id": "files-4",
+      "runtime": "blender",
+      "args": [
+        "-b",
+        "--factory-startup",
+        "--disable-autoexec",
+        "-noaudio",
+        "--python-exit-code",
+        "1",
+        "--python",
+        {
+          "source": "package",
+          "name": "wrapper.py"
+        },
+        "--",
+        {
+          "source": "package",
+          "name": "toolbox.json"
+        },
+        {
+          "source": "output",
+          "name": "result.json"
+        },
+        {
+          "source": "value",
+          "name": "request1"
+        },
+        {
+          "source": "value",
+          "name": "request2"
+        },
+        {
+          "source": "value",
+          "name": "request3"
+        },
+        {
+          "source": "value",
+          "name": "request4"
+        },
+        {
+          "source": "value",
+          "name": "request5"
+        },
+        {
+          "source": "value",
+          "name": "request6"
+        },
+        {
+          "source": "value",
+          "name": "request7"
+        },
+        {
+          "source": "value",
+          "name": "request8"
+        },
+        {
+          "source": "input",
+          "name": "input1"
+        },
+        {
+          "source": "input",
+          "name": "input2"
+        },
+        {
+          "source": "input",
+          "name": "input3"
+        },
+        {
+          "source": "input",
+          "name": "input4"
+        }
+      ],
+      "inputs": ["input1", "input2", "input3", "input4"],
+      "values": {
+        "request1": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request2": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request3": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request4": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request5": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request6": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request7": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request8": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        }
+      },
+      "outputs": [
+        "result.json",
+        "file-01",
+        "file-02",
+        "file-03",
+        "file-04",
+        "file-05",
+        "file-06",
+        "file-07",
+        "file-08",
+        "file-09",
+        "file-10",
+        "file-11",
+        "file-12",
+        "file-13",
+        "file-14",
+        "file-15",
+        "file-16",
+        "file-17",
+        "file-18",
+        "file-19",
+        "file-20",
+        "file-21",
+        "file-22",
+        "file-23",
+        "file-24",
+        "file-25",
+        "file-26",
+        "file-27",
+        "file-28",
+        "file-29",
+        "file-30",
+        "file-31"
+      ],
+      "timeoutMs": 300000,
+      "maxOutputBytes": 64000,
+      "maxAssetBytes": 104857600,
+      "gpu": true,
+      "scratchEnv": ["BLENDER_USER_RESOURCES"]
+    },
+    {
+      "id": "files-16",
+      "runtime": "blender",
+      "args": [
+        "-b",
+        "--factory-startup",
+        "--disable-autoexec",
+        "-noaudio",
+        "--python-exit-code",
+        "1",
+        "--python",
+        {
+          "source": "package",
+          "name": "wrapper.py"
+        },
+        "--",
+        {
+          "source": "package",
+          "name": "toolbox.json"
+        },
+        {
+          "source": "output",
+          "name": "result.json"
+        },
+        {
+          "source": "value",
+          "name": "request1"
+        },
+        {
+          "source": "value",
+          "name": "request2"
+        },
+        {
+          "source": "value",
+          "name": "request3"
+        },
+        {
+          "source": "value",
+          "name": "request4"
+        },
+        {
+          "source": "value",
+          "name": "request5"
+        },
+        {
+          "source": "value",
+          "name": "request6"
+        },
+        {
+          "source": "value",
+          "name": "request7"
+        },
+        {
+          "source": "value",
+          "name": "request8"
+        },
+        {
+          "source": "input",
+          "name": "input1"
+        },
+        {
+          "source": "input",
+          "name": "input2"
+        },
+        {
+          "source": "input",
+          "name": "input3"
+        },
+        {
+          "source": "input",
+          "name": "input4"
+        },
+        {
+          "source": "input",
+          "name": "input5"
+        },
+        {
+          "source": "input",
+          "name": "input6"
+        },
+        {
+          "source": "input",
+          "name": "input7"
+        },
+        {
+          "source": "input",
+          "name": "input8"
+        },
+        {
+          "source": "input",
+          "name": "input9"
+        },
+        {
+          "source": "input",
+          "name": "input10"
+        },
+        {
+          "source": "input",
+          "name": "input11"
+        },
+        {
+          "source": "input",
+          "name": "input12"
+        },
+        {
+          "source": "input",
+          "name": "input13"
+        },
+        {
+          "source": "input",
+          "name": "input14"
+        },
+        {
+          "source": "input",
+          "name": "input15"
+        },
+        {
+          "source": "input",
+          "name": "input16"
+        }
+      ],
+      "inputs": [
+        "input1",
+        "input2",
+        "input3",
+        "input4",
+        "input5",
+        "input6",
+        "input7",
+        "input8",
+        "input9",
+        "input10",
+        "input11",
+        "input12",
+        "input13",
+        "input14",
+        "input15",
+        "input16"
+      ],
+      "values": {
+        "request1": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request2": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request3": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request4": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request5": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request6": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request7": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        },
+        "request8": {
+          "pattern": "^(=|[A-Za-z0-9_-]{1,1024})$",
+          "maxLength": 1024
+        }
+      },
+      "outputs": [
+        "result.json",
+        "file-01",
+        "file-02",
+        "file-03",
+        "file-04",
+        "file-05",
+        "file-06",
+        "file-07",
+        "file-08",
+        "file-09",
+        "file-10",
+        "file-11",
+        "file-12",
+        "file-13",
+        "file-14",
+        "file-15",
+        "file-16",
+        "file-17",
+        "file-18",
+        "file-19",
+        "file-20",
+        "file-21",
+        "file-22",
+        "file-23",
+        "file-24",
+        "file-25",
+        "file-26",
+        "file-27",
+        "file-28",
+        "file-29",
+        "file-30",
+        "file-31"
+      ],
+      "timeoutMs": 300000,
+      "maxOutputBytes": 64000,
+      "maxAssetBytes": 104857600,
+      "gpu": true,
+      "scratchEnv": ["BLENDER_USER_RESOURCES"]
+    }
+  ]
+}

@@ -274,6 +274,7 @@ describe("pasting a plugin's translations into its panel", () => {
 const SPEAKING = [
   "ace-step",
   "blender",
+  "blender-production",
   "elevenlabs",
   "free-assets",
   "genex",

@@ -212,7 +212,12 @@ async function buildPlainPlugin(root, resources, id, sdk) {
     return null;
   });
   if (panel === null) return;
-  const inlined = await inlinePanelSdk(await withSharedPanelParts(root, panel), sdk, speaks ? locales : undefined);
+  await writePanel(root, panel, target, sdk, speaks ? locales : undefined);
+}
+
+/** Write a plugin's panel with the panel SDK, Genex's shared parts and type, and its translations inlined. */
+async function writePanel(root, panel, target, sdk, locales) {
+  const inlined = await inlinePanelSdk(await withSharedPanelParts(root, panel), sdk, locales);
   await writeFile(
     path.join(target, "panel.html"),
     await inlinePanelFonts(inlined, path.join(root, "src/renderer/fonts")),
@@ -524,6 +529,47 @@ async function buildUnity(root, resources, sdk) {
   });
 }
 
+/** Every Python script of Blender Production by its path: a Windows job is handed only package files its manifest names. */
+async function blenderToolbox(source) {
+  const shared = await readdir(path.join(source, "vendor"), { recursive: true });
+  const own = (await readdir(path.join(source, "tools"))).map((file) => path.join("tools", file));
+  const scripts = [...shared.map((file) => path.join("vendor", file)), ...own]
+    .filter((file) => file.endsWith(".py"))
+    .sort();
+  const toolbox = {};
+  for (const file of scripts) {
+    const name = path.basename(file) === "_bpyx.py" ? "_bpyx.py" : file.split(path.sep).join("/");
+    toolbox[name] = await readFile(path.join(source, file), "utf8");
+  }
+  return `${JSON.stringify(toolbox)}\n`;
+}
+
+/**
+ * Blender Production: its backend from TypeScript, its Python in one file for the job, and the texts
+ * of both source repositories with their licences.
+ */
+async function buildBlenderProduction(root, resources, sdk) {
+  const source = path.join(root, "src/plugins/blender-production");
+  const target = path.join(resources, "plugins/blender-production");
+  await mkdir(target, { recursive: true });
+  for (const file of ["plugin.json", "icon.svg", "wrapper.py"])
+    await cp(path.join(source, file), path.join(target, file));
+  await writeFile(path.join(target, "toolbox.json"), await blenderToolbox(source));
+  await cp(path.join(source, "skills"), path.join(target, "skills"), { recursive: true });
+  await cp(path.join(source, "vendor"), path.join(target, "vendor"), {
+    recursive: true,
+    filter: (file) => !file.endsWith(".py"),
+  });
+  await copyLocales(source, target);
+  const panel = await readFile(path.join(source, "panel.html"), "utf8");
+  await writePanel(root, panel, target, sdk, path.join(source, "locales"));
+  await build({
+    ...NODE_BACKEND,
+    entryPoints: [path.join(source, "backend.ts")],
+    outfile: path.join(target, "backend.mjs"),
+  });
+}
+
 /** Copies the SDK and builds the bundled plugins (and the example) into the app's resources. */
 export async function buildPlugins(root, resources, { dependencies = true } = {}) {
   await cp(path.join(root, "src/plugin-sdk"), path.join(resources, "plugin-sdk"), { recursive: true });
@@ -535,6 +581,7 @@ export async function buildPlugins(root, resources, { dependencies = true } = {}
   await buildGodot(root, resources, sdk);
   await buildUnity(root, resources, sdk);
   await buildRoblox(root, resources, sdk);
+  await buildBlenderProduction(root, resources, sdk);
   // This build's own plugins: Hunyuan 3D's web studio and the studio habits for Godot games.
   const own = [
     "hunyuan-web",

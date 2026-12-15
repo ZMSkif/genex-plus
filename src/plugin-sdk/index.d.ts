@@ -64,6 +64,11 @@ export interface PluginNativeJob {
   maxAssetBytes: number;
   /** Needed for GPU rendering, including Blender EEVEE; permits the runtime's Metal cache, and lets Metal's compiler use it. */
   gpu?: boolean;
+  /**
+   * Up to 8 variables Genex points at a fresh folder of the job's own each, for a program that keeps
+   * its state in the person's profile otherwise (Blender's `BLENDER_USER_RESOURCES`).
+   */
+  scratchEnv?: string[];
 }
 /**
  * `sandbox.run`: the program (inside one of `reads`), its arguments, the folders it reads, the real
