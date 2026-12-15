@@ -15,8 +15,9 @@
 <body>
 <main>
   <div class="intro" data-panel-head>
-    <h2 data-t>ACE-Step Music</h2>
+    <h2 data-t>Music (ACE-Step)</h2>
     <p class="quiet" data-t>Agents make music for the game on this computer with ACE-Step 1.5. It is free and local, with no account. Its code and weights are MIT licensed, so the music may be used commercially.</p>
+    <p class="quiet small" data-t>For shots, hits and other short sounds, use the Sound effects (Stable Audio) plugin on the same Plugins page.</p>
   </div>
   <section class="group" aria-labelledby="gpu-title">
     <h3 id="gpu-title" class="label" data-t>Graphics card</h3>
@@ -171,6 +172,8 @@
       if (server.state === "ready") return ["ok", t("Running on {address}.", { address: server.address })];
       if (server.state === "starting")
         return ["warn", t("Starting. Its first start downloads about {weights} GB of model weights; later starts take a minute or two.", { weights: gb(s.download.weightsBytes) })];
+      if (server.refusal)
+        return ["warn", t("Not started: ACE-Step needs about {need} GB of free video memory, and this card has {free} GB free. Close the game or program that uses it, then start again.", { need: gpuGb(server.refusal.needMb), free: gpuGb(server.refusal.freeMb) })];
       if (server.state === "failed") return ["bad", t("It stopped while starting. The end of its log is below.")];
       return ["", t("Stopped. It starts by itself when an agent makes music.")];
     }

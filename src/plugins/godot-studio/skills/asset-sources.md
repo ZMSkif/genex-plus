@@ -16,7 +16,7 @@ first one this session has:
 | Rig and animation | Tripo `rig`; Quaternius Universal Animation Library (CC0) retargeted in Godot | Genex character tools | Blender |
 | 2D sprites, pixel art | PixelLab or Aseprite MCP | ComfyUI MCP | Kenney (CC0) |
 | Textures, PBR, skies | `free-assets__search` (Poly Haven, CC0) | ambientCG (CC0) or Material Maker | ComfyUI |
-| Sound effects | gdfxr or jsfxr-style generation (no license limits) | ElevenLabs MCP | Freesound, CC0 or CC-BY only |
+| Sound effects | `stable-audio__make-sound` (local, Stability AI Community License) | ElevenLabs MCP | Freesound, CC0 or CC-BY only; gdfxr for 8-bit sounds |
 | Music | ACE-Step (MIT) | Suno MCP | ElevenLabs Music |
 | Voice | LocalText2Voice with Qwen3-TTS, VoxCPM2 or Chatterbox | ElevenLabs | Piper `ru_RU` voices (CC0) |
 

@@ -282,6 +282,7 @@ const SPEAKING = [
   "hunyuan-web",
   "mixamo",
   "roblox",
+  "stable-audio",
   "tripo",
   "unity",
   "unreal",

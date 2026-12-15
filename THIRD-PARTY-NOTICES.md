@@ -49,6 +49,17 @@ licenses and terms of included third-party software.
   under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); these drawings change it.
   Godot and the Godot logo are trademarks of the Godot Foundation, used only to identify Godot,
   which the Godot plugin runs. Genex is not affiliated with or endorsed by the Godot Foundation.
+- `src/plugins/godot-studio/icon.svg` is a simplified line drawing of the head of the Godot logo with
+  a check mark beside it. The Godot logo is by Andrea Calabró, licensed under CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/); this drawing changes it. Godot and the Godot logo
+  are trademarks of the Godot Foundation, used only to identify Godot, whose games the plugin's
+  skills are about. Genex is not affiliated with or endorsed by the Godot Foundation.
+- `src/plugins/elevenlabs/icon.svg` is the ElevenLabs mark and `src/plugins/tripo/icon.png` the Tripo
+  mark, as `src/renderer/media/tools` ships them ([Routed tool marks](#routed-tool-marks)), on a plain
+  tile. They only identify the service each plugin works with and are trademarks of their owners.
+  Genex is not affiliated with or endorsed by ElevenLabs or Tripo.
+- The icons of `ace-step`, `stable-audio`, `free-assets`, `hunyuan-web` and `mixamo`
+  (`src/plugins/<id>/icon.svg`) are Genex Plus's own drawings and contain no vendor mark.
 - `src/plugins/unreal/icon.svg` and the `unreal` glyph in `src/renderer/ui/icons.tsx` draw a U in
   a ring to identify Unreal Engine, which the Unreal plugin runs. Unreal and Unreal Engine are
   trademarks or registered trademarks of Epic Games, Inc. in the United States and elsewhere.
@@ -124,6 +135,22 @@ game's scripts.
   `stylua-macos-x86_64.zip`, `stylua-windows-x86_64.zip`), Mozilla Public License 2.0.
 
 Each release ships its own license; Genex neither changes nor redistributes these programs.
+
+## Stable Audio runner and its model downloaded on request
+
+`src/plugins/stable-audio/lib/stability` (shipped under `dist/resources/plugins/stable-audio`) holds
+`tflite_pipeline.py`, `rung_dit.py` and `rung_decoder.py`, copied unchanged from
+[Stability-AI/stable-audio-3](https://github.com/Stability-AI/stable-audio-3) (`optimized/tflite`,
+commit `4007b6f2987bcb760626c2b4ae3e3541753984e9`; MIT, Copyright (c) 2026 Stability AI), with the
+license beside them as `LICENSE`.
+
+Genex ships no part of the model. When a person installs the plugin, their computer downloads the
+files pinned in `src/plugins/stable-audio/lib/pins.mjs` from their publishers: Stable Audio 3 Small
+SFX's weights (Stability AI Community License; their text encoder is Google's T5Gemma under the Gemma
+Terms of Use), Python 3.13.17 (PSF License) and its packages from PyPI (ai-edge-litert, numpy,
+sentencepiece, soundfile with libsndfile, cffi, pycparser, ml_dtypes, flatbuffers, protobuf, tqdm and
+typing_extensions), each with its own license in its wheel. The texts of the two model licenses and
+their notices ship in the plugin's `licenses` folder, and its page shows "Powered by Stability AI".
 
 ## Vendored three.js
 

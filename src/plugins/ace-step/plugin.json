@@ -1,10 +1,11 @@
 {
   "apiVersion": 3,
   "id": "ace-step",
-  "version": "0.2.0",
-  "name": "ACE-Step Music",
+  "version": "0.3.0",
+  "name": "Music (ACE-Step)",
   "publisher": "ZMSkif (local)",
-  "description": "Music for the game made on this computer by ACE-Step 1.5 (MIT code and weights; its music may be used commercially). Needs Windows and an NVIDIA graphics card with at least 4 GB of memory. Install it once on this page: a 2.4 GB download, then about 11.5 GB of model weights. No account or credits.",
+  "description": "Music for the game made on this computer by ACE-Step 1.5 (MIT code and weights; its music may be used commercially). Needs Windows and an NVIDIA graphics card with at least 4 GB of memory. Install it once on this page: a 2.4 GB download, then about 11.5 GB of model weights. No account or credits. For shots, hits and other short sounds, use the Sound effects (Stable Audio) plugin.",
+  "icon": "icon.svg",
   "backend": "backend.mjs",
   "capabilities": ["network", "project.write"],
   "network": {
@@ -13,7 +14,7 @@
   "tools": [
     {
       "name": "make-music",
-      "description": "Make one music track with ACE-Step on this computer and deliver it into the game as an MP3 with a provenance.json beside it (prompt, seconds, model, seed, sha256, MIT license). Free and local. Describe the style, mood, instruments and tempo in prompt; leave lyrics out for instrumental music, which most game music is. It starts ACE-Step's local server when it is stopped; a refusal coded server-starting means it is still loading (its first start downloads about 11.5 GB of weights), so try again in a few minutes. Refused with unsupported when this computer has no NVIDIA GPU with 4 GB, and with not-installed until the person installs ACE-Step on the plugin's page. Returns the game-relative paths.",
+      "description": "Make one music track with ACE-Step on this computer and deliver it into the game as an MP3 with a provenance.json beside it (prompt, seconds, model, seed, sha256, MIT license). Free and local. Describe the style, mood, instruments and tempo in prompt; leave lyrics out for instrumental music, which most game music is. It starts ACE-Step's local server when it is stopped; a refusal coded server-starting means it is still loading (its first start downloads about 11.5 GB of weights), so try again in a few minutes. Refused with unsupported when this computer has no NVIDIA GPU with 4 GB, with low-vram while a game or another program holds the graphics card's memory, and with not-installed until the person installs ACE-Step on the plugin's page. Returns the game-relative paths.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -62,7 +63,7 @@
   "panels": [
     {
       "id": "setup",
-      "title": "ACE-Step Music",
+      "title": "Music (ACE-Step)",
       "file": "panel.html",
       "placement": "settings"
     }

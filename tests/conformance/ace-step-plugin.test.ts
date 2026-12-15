@@ -1,5 +1,5 @@
 /**
- * The bundled ACE-Step Music plugin's backend: a computer without a usable NVIDIA GPU is told plainly
+ * The bundled Music (ACE-Step) plugin's backend: a computer without a usable NVIDIA GPU is told plainly
  * that it isn't supported, a missing install is refused before anything starts, bad arguments are
  * refused before any request, the package download checks what the server sends before it writes,
  * the local server is started with its own key and a clean environment, and a track made by that
@@ -25,6 +25,8 @@ import {
   makeMusic,
   parseGpus,
   remove,
+  ServerState,
+  startAction,
   status,
 } from "../../src/plugins/ace-step/backend.mjs";
 import { tmpDir } from "../helpers/tmp.ts";
@@ -57,6 +59,8 @@ const basename = (file: string) => file.split(/[\\/]/).pop() ?? "";
  */
 function fakeComputer(options: {
   smi?: string | null | Error;
+  /** What nvidia-smi answers for total and free memory, asked just before a start; "" says nothing. */
+  vram?: string;
   tar?: string;
   processPath?: string;
   free?: number;
@@ -97,6 +101,8 @@ function fakeComputer(options: {
       if (options.smi === null || options.smi === undefined)
         throw Object.assign(new Error("spawn ENOENT"), { code: "ENOENT" });
       if (options.smi instanceof Error) throw options.smi;
+      if (args[0] === "--query-gpu=memory.total,memory.free")
+        return { code: 0, stdout: options.vram ?? "", stderr: "" };
       return { code: 0, stdout: options.smi, stderr: "" };
     },
     start: (file: string, args: string[], opts: { cwd: string; env: Record<string, string> }) => {
@@ -596,6 +602,55 @@ describe("the ACE-Step plugin making a track", () => {
     for (const request of api) assert.equal(request.headers.authorization, `Bearer ${key}`, request.url);
     const state = JSON.parse(await readFile(path.join(root, "state.json"), "utf8"));
     assert.equal(state.server.pid, PID);
+  });
+});
+
+describe("the ACE-Step plugin when another program holds the graphics card's memory", () => {
+  it("starts no server and says how much it needs and how much is free", async () => {
+    const { plugin, started } = fakeComputer({ smi: RTX_5070_TI, vram: "16303, 3100\r\n" });
+    const { ctx } = await context(true);
+    await assert.rejects(
+      makeMusic(plugin, { prompt: "calm village", name: "a.mp3" }, ctx),
+      (error: Error & { code?: string; needMb?: number; freeMb?: number }) => {
+        assert.equal(error.code, AceStepRefusal.LowVram);
+        assert.deepEqual([error.needMb, error.freeMb], [8192, 3100]);
+        return true;
+      },
+    );
+    assert.equal(started.length, 0);
+  });
+
+  it("answers the page's Start with the numbers, and forgets them once there is room", async () => {
+    const options = { smi: RTX_5070_TI, vram: "16303, 3100" };
+    const { plugin, started } = fakeComputer(options);
+    const { ctx } = await context(true);
+    const refused = await startAction(plugin, ctx);
+    assert.equal(refused.server.state, ServerState.Stopped);
+    assert.deepEqual(refused.server.refusal, { code: AceStepRefusal.LowVram, needMb: 8192, freeMb: 3100 });
+    options.vram = "16303, 12000";
+    assert.equal((await startAction(plugin, ctx)).server.refusal, null);
+    assert.equal(started.length, 1);
+  });
+
+  it("needs less on a smaller card, and starts when nvidia-smi doesn't say what is free", async () => {
+    const cards: Array<[string, boolean]> = [
+      ["4096, 3200", true],
+      ["4096, 2000", false],
+      ["8192, 4200", true],
+      ["8192, 3500", false],
+      ["12282, 4200", true],
+      ["24564, 11000", false],
+      ["24564, 13000", true],
+      ["2048, 2000\n16303, 3100", false],
+      ["2048, 100\n16303, 12000", true],
+      ["[N/A], [N/A]", true],
+      ["", true],
+    ];
+    for (const [vram, starts] of cards) {
+      const { plugin, started } = fakeComputer({ smi: RTX_5070_TI, vram });
+      await startAction(plugin, (await context(true)).ctx);
+      assert.equal(started.length === 1, starts, vram);
+    }
   });
 });
 

@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<!-- STUDIO_PANEL_FONTS -->
+<!-- STUDIO_PANEL_LOOK -->
+<style>
+  /* The look's buttons and blocks set their own display, which would show a hidden one. */
+  main [hidden]{display:none}
+  progress{width:100%;height:6px;accent-color:var(--accent)}
+  .length{display:flex;flex-wrap:wrap;align-items:end;gap:8px}
+  .length .field{width:160px}
+  .takes{display:flex;flex-wrap:wrap;gap:8px}
+  .address{user-select:all;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+  <div class="intro" data-panel-head>
+    <h2 data-t>Sound effects (Stable Audio)</h2>
+    <p class="quiet" data-t>Agents make short sounds for the game on this computer: shots, hits, steps, magic, interface. It is free, needs no account or graphics card, and works offline once installed.</p>
+    <p class="quiet small" data-t>For music, use the Music (ACE-Step) plugin on the same Plugins page.</p>
+  </div>
+  <section class="group" aria-labelledby="install-title">
+    <h3 id="install-title" class="label">Stable Audio 3 Small SFX</h3>
+    <div class="block">
+      <div class="pad">
+        <div class="state" id="install-state" role="status"><span class="dot"></span><span class="said" data-t>Checking the install…</span></div>
+        <progress id="progress" hidden></progress>
+        <p class="quiet small" id="install-note"></p>
+        <p class="small address" id="installer" hidden></p>
+      </div>
+      <div class="foot" id="install-foot" hidden>
+        <button type="button" id="install" class="primary" hidden data-t>Install Stable Audio</button>
+        <button type="button" id="cancel" hidden data-t>Cancel install</button>
+        <button type="button" id="recheck" hidden data-t>Check again</button>
+        <button type="button" id="remove" class="quiet" hidden data-t>Remove Stable Audio</button>
+      </div>
+    </div>
+  </section>
+  <section class="group" id="try" aria-labelledby="try-title" hidden>
+    <h3 id="try-title" class="label" data-t>Try a sound</h3>
+    <div class="block">
+      <div class="pad">
+        <div class="field">
+          <label for="prompt" data-t>Describe one sound, in English</label>
+          <textarea id="prompt" rows="3" maxlength="600" required>single gunshot from a heavy revolver, sharp dry crack with a deep body, close-mic, no reverb, no music</textarea>
+        </div>
+        <div class="length">
+          <div class="field">
+            <label for="seconds" data-t>Seconds, at most</label>
+            <input id="seconds" type="number" min="0.3" max="10" step="0.1" value="0.8" required />
+          </div>
+          <button type="button" id="make" class="primary" data-t>Make three</button>
+        </div>
+      </div>
+      <div class="pad" id="result" hidden>
+        <p class="quiet small" id="making" role="status"></p>
+        <div class="takes" id="takes"></div>
+      </div>
+    </div>
+  </section>
+  <p class="error small" id="error" role="alert"></p>
+  <section class="group" aria-labelledby="license-title">
+    <h3 id="license-title" class="label" data-t>Licence</h3>
+    <div class="block">
+      <div class="pad small quiet">
+        <p>Powered by Stability AI</p>
+        <p data-t>The sounds you make are yours. The model is free while you or your company earn under 1 million US dollars a year; commercial use, such as selling the game, needs a free registration with Stability AI:</p>
+        <p class="address">https://stability.ai/community-license</p>
+        <p>This Stability AI Model is licensed under the Stability AI Community License, Copyright © Stability AI Ltd. All Rights Reserved</p>
+        <p>Gemma is provided under and subject to the Gemma Terms of Use found at <span class="address">ai.google.dev/gemma/terms</span></p>
+      </div>
+    </div>
+  </section>
+  <!-- STUDIO_PANEL_SDK -->
+  <script type="module">
+    await studioPlugin.ready;
+    const { t } = studioPlugin;
+    studioLook.apply(await studioPlugin.call("context").catch(() => null));
+    const REFRESH_MS = 3000;
+    const CANCEL_TIMEOUT_MS = 120000;
+    const REMOVE_TIMEOUT_MS = 600000;
+    const TRY_TIMEOUT_MS = 190000;
+    const TAKES = 3;
+    const $ = (id) => document.getElementById(id);
+    const number = new Intl.NumberFormat(studioPlugin.locale, { maximumFractionDigits: 2 });
+    const gb = (bytes) => number.format(Math.round(bytes / 1e7) / 100);
+    let busy = false;
+    let refreshing = false;
+    let closed = false;
+    let sound = null;
+    let playing = null;
+
+    const say = (tone, words) => {
+      $("install-state").dataset.tone = tone;
+      $("install-state").querySelector(".said").textContent = words;
+    };
+
+    const supportWords = () => ({
+      "other-system": t("Not supported: this build is for 64-bit Windows on an Intel or AMD processor."),
+      "missing-runtime": t("Microsoft's Visual C++ Redistributable is missing on this computer, and the model needs it. Install it from Microsoft's address below, then check again."),
+    });
+
+    /** What went wrong, by its code; the backend's own words only for one without words here. */
+    function problemWords(problem) {
+      const numbers = { need: gb(problem.needBytes ?? 0), free: gb(problem.freeBytes ?? 0) };
+      const words = {
+        ...supportWords(),
+        "low-disk": t("It needs about {need} GB free on this drive, and there are {free} GB. Free some space, then install again.", numbers),
+        "low-memory": t("It needs about {need} GB of free memory, and there are {free} GB. Close a program, then try again.", numbers),
+        "out-of-memory": t("The computer ran out of memory. Close some programs, then try again."),
+        "timed-out": t("The sound wasn't finished in time. Try a shorter one."),
+        "no-sound": t("Nothing usable came out: only silence or damaged sound. Describe the sound more concretely."),
+        "runner-failed": t("The model's program failed. Remove Stable Audio and install it again if it keeps failing."),
+        "bad-args": t("Describe the sound in up to 600 characters and choose 0.3 to 10 seconds."),
+        "download-failed": t("The download failed. Install again to resume it."),
+        "package-changed": t("A file online is no longer the one this plugin pins, so nothing was installed. The plugin needs an update."),
+        "bad-package": t("A download was damaged and has been deleted. Install again to download it anew."),
+        "unpack-failed": t("Windows couldn't unpack the download. Install again."),
+      };
+      return words[problem.code] ?? problem.message ?? "";
+    }
+
+    function jobWords(job) {
+      if (job.phase === "downloading")
+        return ["warn", t("Downloading: {done} GB of {total} GB.", { done: gb(job.completed), total: gb(job.total) })];
+      if (job.phase === "unpacking") return ["warn", t("Unpacking…")];
+      if (job.phase === "checking") return ["warn", t("Checking that it runs here…")];
+      if (job.phase === "cancelled") return ["warn", t("The install was cancelled. Install resumes the download.")];
+      if (job.phase === "interrupted") return ["warn", t("The install was interrupted. Install resumes the download.")];
+      if (job.phase === "failed") return ["bad", problemWords({ code: job.errorCode, message: job.error })];
+      return ["", t("Not installed.")];
+    }
+
+    function installWords(s, active) {
+      if (s.support !== "ready") return ["bad", supportWords()[s.support]];
+      if (s.installed && !active) return ["ok", t("Installed.")];
+      if (s.installation) return jobWords(s.installation);
+      return ["", t("Not installed.")];
+    }
+
+    function installNote(s, active) {
+      if (s.installed) return t("In {path}", { path: s.installed.path });
+      if (active || s.support !== "ready") return "";
+      const sizes = { download: gb(s.download.bytes), need: gb(s.disk.needed), free: gb(s.disk.free ?? 0) };
+      return t("Install downloads {download} GB and needs about {need} GB free. This drive has {free} GB free.", sizes);
+    }
+
+    function show(s) {
+      const active = Boolean(s.installation?.active);
+      const ready = s.support === "ready";
+      const missing = s.support === "missing-runtime";
+      say(...installWords(s, active));
+      $("install-note").textContent = installNote(s, active);
+      $("installer").hidden = !missing;
+      $("installer").textContent = s.installer;
+      $("progress").hidden = !(active && s.installation.phase === "downloading");
+      if (active) {
+        $("progress").max = s.installation.total;
+        $("progress").value = s.installation.completed;
+      }
+      $("install").hidden = Boolean(s.installed) || active || !ready;
+      $("cancel").hidden = !active;
+      $("recheck").hidden = !missing;
+      $("remove").hidden = active || !(s.installed || s.installation);
+      $("install-foot").hidden = ["install", "cancel", "recheck", "remove"].every((id) => $(id).hidden);
+      $("try").hidden = !(ready && s.installed && !active);
+      if (s.refusal) $("error").textContent = problemWords(s.refusal);
+    }
+
+    async function refresh() {
+      if (refreshing || closed) return;
+      refreshing = true;
+      try {
+        const s = await studioPlugin.call("action", "status", {});
+        if (!closed) show(s);
+      } catch (error) {
+        if (!closed) $("error").textContent = String(error.message || error);
+      } finally {
+        refreshing = false;
+      }
+    }
+
+    /** Runs one action at a time, its buttons off meanwhile; a declined confirmation says nothing. */
+    async function run(name, args, timeoutMs, done) {
+      if (busy) return;
+      busy = true;
+      $("error").textContent = "";
+      const buttons = ["install", "remove", "make"].map($);
+      for (const button of buttons) button.disabled = true;
+      try {
+        const answer = await studioPlugin.call("action", name, args, timeoutMs ? { timeoutMs } : undefined);
+        if (!closed) done(answer);
+      } catch (error) {
+        if (!closed && error.code !== "cancelled") $("error").textContent = String(error.message || error);
+      } finally {
+        busy = false;
+        for (const button of buttons) button.disabled = false;
+        void refresh();
+      }
+    }
+
+    /** Plays a take through Web Audio: the page's own rules allow it no media element. */
+    async function play(wav) {
+      sound ??= new AudioContext();
+      await sound.resume();
+      const bytes = Uint8Array.from(atob(wav), (letter) => letter.charCodeAt(0));
+      const buffer = await sound.decodeAudioData(bytes.buffer);
+      playing?.stop();
+      playing = sound.createBufferSource();
+      playing.buffer = buffer;
+      playing.connect(sound.destination);
+      playing.start();
+    }
+
+    function takeButton(take, i) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = t("Play {n} · {seconds} s", { n: i + 1, seconds: number.format(take.seconds) });
+      button.title = t("Seed {seed}", { seed: String(take.seed) });
+      button.onclick = () => play(take.wav).catch((error) => {
+        $("error").textContent = String(error.message || error);
+      });
+      return button;
+    }
+
+    function showTakes(answer) {
+      if (answer.refusal) {
+        $("result").hidden = true;
+        $("error").textContent = problemWords(answer.refusal);
+        return;
+      }
+      $("takes").replaceChildren(...answer.sounds.map(takeButton));
+      const seeds = answer.sounds.map((take) => take.seed).join(", ");
+      $("making").textContent = t("Nothing is saved. To get one into the game, give your agent this description, the seconds and the take's seed: {seeds}.", { seeds });
+    }
+
+    // A plain button, not a form: the panel's sandbox allows no forms and drops their submit unheard.
+    async function make() {
+      if (busy || ![$("prompt"), $("seconds")].every((field) => field.reportValidity())) return;
+      const args = { prompt: $("prompt").value, seconds: Number($("seconds").value), variants: TAKES };
+      $("takes").replaceChildren();
+      $("result").hidden = false;
+      $("making").textContent = t("Making three takes. This can take a minute.");
+      let answered = false;
+      await run("try-sound", args, TRY_TIMEOUT_MS, (answer) => {
+        answered = true;
+        showTakes(answer);
+      });
+      if (!answered) $("result").hidden = true;
+    }
+    $("make").onclick = () => void make();
+    $("seconds").onkeydown = (event) => {
+      if (event.key === "Enter") void make();
+    };
+    $("install").onclick = () => run("install", {}, 0, show);
+    $("cancel").onclick = () => run("cancel-install", {}, CANCEL_TIMEOUT_MS, show);
+    $("remove").onclick = () => run("remove", {}, REMOVE_TIMEOUT_MS, show);
+    $("recheck").onclick = () => void refresh();
+    void refresh();
+    const timer = setInterval(() => void refresh(), REFRESH_MS);
+    window.addEventListener("pagehide", () => {
+      closed = true;
+      clearInterval(timer);
+      void sound?.close();
+    });
+  </script>
+</main>
+</body>
+</html>

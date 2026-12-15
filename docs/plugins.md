@@ -67,7 +67,22 @@ resumed with `If-Range`, unpacked by Windows' own `tar.exe`, which must have lib
 the local server on 127.0.0.1:8001 itself, outside ProcessSandbox (a long-lived server that writes its
 weights into plugin storage), with a fresh API key each start and an allowlisted environment; the
 server fetches about 11.5 GB of weights from Hugging Face (ModelScope if that fails) on its first
-start, and stops after 20 idle minutes.
+start, and stops after 20 idle minutes. Right before a start it asks `nvidia-smi` how much video memory
+is free and refuses with `low-vram` (the need by card size is `FREE_VRAM_NEEDS`, from ACE-Step's own
+model sizes), so it never pushes a running game's memory out.
+`stable-audio` makes sound effects locally with Stable Audio 3 Small SFX, in Stability AI's CPU build
+(LiteRT), so it needs 64-bit Windows with Microsoft's Visual C++ Redistributable and no graphics card.
+Its panel installs 16 files pinned by address, size and sha256 in `lib/pins.mjs` (1.25 GB: the weights
+at one revision, Python's embeddable package, 11 wheels), resumed by range, redirected only between
+Hugging Face's own https hosts, and checks the imports before one move puts the install in place. Its
+confirmation names the Stability AI Community License and the Gemma Terms of Use, which installing
+accepts (`state.json` records when); their texts are in `licenses/`. `make-sound` runs one offline
+Python process per call, one call at a time, below normal priority on at most 4 threads (about 1.8 GB
+of memory), through Stability's modules in `lib/stability`. The model makes whole seconds, at least 3;
+`lib/sound.mjs` cuts each take to its attack and tail (a sound of up to 1 second is one event), sets
+its peak to -1 dBFS and can loop it or make it mono. Files go through `assets.deliver` into a folder of
+their own with `provenance.json`. The panel's `try-sound` answers WAVs as base64, played through Web
+Audio because a panel's content policy allows no media element.
 `free-assets` searches Poly Haven's CC0 models, textures and HDRI skies (no key) and brings one in
 through `assets.deliver`, at 1k unless a tool call asks for 2k or 4k, with a `LICENSE.txt` naming
 the authors and a `provenance.json` (each file's address, bytes and sha256). It takes files only from

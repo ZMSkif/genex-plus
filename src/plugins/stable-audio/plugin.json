@@ -1,0 +1,116 @@
+{
+  "apiVersion": 3,
+  "id": "stable-audio",
+  "version": "0.1.0",
+  "name": "Sound effects (Stable Audio)",
+  "publisher": "ZMSkif (local)",
+  "description": "Short sound effects for the game made on this computer by Stable Audio 3 Small SFX: shots, hits, steps, magic, interface. Needs 64-bit Windows and no graphics card. Install it once on this page: a 1.25 GB download, no account or credits. Powered by Stability AI. For music, use the Music (ACE-Step) plugin.",
+  "icon": "icon.svg",
+  "backend": "backend.mjs",
+  "capabilities": ["network", "project.write"],
+  "network": {
+    "hosts": ["huggingface.co", "us.aws.cdn.hf.co", "files.pythonhosted.org", "www.python.org"]
+  },
+  "tools": [
+    {
+      "name": "make-sound",
+      "description": "Make one sound effect with Stable Audio on this computer and deliver it into the game with a provenance.json beside it (prompt, seed and sha256 of each file). Free, local and offline. Each sound is cut to start at its attack and end where it has died away, at one peak level. Ask for up to 6 variants in one call (the files are name_1, name_2 and so on), then let the person pick by ear; the same prompt, seconds and seed make the same sound again. A call takes a few seconds, or up to a minute while a game keeps the processor busy; calls run one after another. Refused with not-installed until the person installs the model on the plugin's page. Returns the game-relative paths, each sound's seed and real length, and the variants that came out unusable.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "One sound in English, at most 600 characters: what makes it, what happens, its character, how near and how dry. For example: single gunshot from a heavy revolver, sharp dry crack with a deep body, close-mic, no reverb, no music. Read the plugin's skill first."
+          },
+          "seconds": {
+            "type": "number",
+            "description": "The longest the sound may be, 0.3 to 30; it is shorter when the sound dies away sooner. Up to 1 second you get a single event, such as a shot or hit; a longer one keeps several, such as a reload or steps. A loop is exactly this long."
+          },
+          "name": {
+            "type": "string",
+            "description": "File name without folders or an ending, for example revolver_shot. Letters, digits, dashes and underscores."
+          },
+          "variants": {
+            "type": "number",
+            "description": "Optional: how many different takes of this sound to make, a whole number from 1 to 6. Left out: 1."
+          },
+          "seed": {
+            "type": "number",
+            "description": "Optional: the seed of an earlier take to make again, a whole number; variants use the seeds after it. Left out: new ones."
+          },
+          "loop": {
+            "type": "boolean",
+            "description": "Optional: true for a steady sound that repeats without a seam, such as an engine. Left out: false."
+          },
+          "mono": {
+            "type": "boolean",
+            "description": "Optional: true for one channel, which a sound placed in a 3D world needs. Left out: stereo."
+          },
+          "format": {
+            "type": "string",
+            "enum": ["wav", "ogg", "both"],
+            "description": "Optional: wav (left out), ogg (much smaller, for the web) or both."
+          }
+        },
+        "required": ["prompt", "seconds", "name"]
+      },
+      "asset": {
+        "kind": "sound-effect",
+        "prompt": "prompt",
+        "tool": "Stable Audio"
+      },
+      "timeoutMs": 540000
+    },
+    {
+      "name": "status",
+      "description": "Whether Stable Audio can make sounds on this computer: supported, installed, installing, and whether it is making one now. Read-only and free. When it can't, the answer says what to tell the person.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "stable-audio",
+      "summary": "How to make game sound effects locally with Stable Audio: describing a sound by source, action and character, lengths, layers for shots, blades, hits, spells and interface, picking by ear, and what each refusal means. Read before making any sound.",
+      "file": "skills/stable-audio/SKILL.md"
+    }
+  ],
+  "panels": [
+    {
+      "id": "setup",
+      "title": "Sound effects (Stable Audio)",
+      "file": "panel.html",
+      "placement": "settings"
+    }
+  ],
+  "settings": [],
+  "actions": [
+    {
+      "name": "status",
+      "label": "Computer and install"
+    },
+    {
+      "name": "install",
+      "label": "Install Stable Audio",
+      "confirmation": "Installing accepts two licences. Stability AI Community License (https://stability.ai/community-license-agreement): free while you or your company earn under 1 million US dollars a year; commercial use, such as selling the game, needs a free registration with Stability AI at https://stability.ai/community-license. Gemma Terms of Use (https://gemma.ai/resources/terms/) for the part that reads the description; they list forbidden uses. The sounds you make are yours. Genex then downloads 1.25 GB (Stable Audio 3 Small SFX, Python and its packages) from Hugging Face, python.org and PyPI into this plugin's storage; it needs about 3 GB free on that drive. The model runs as a program on this computer, outside Genex's sandbox, and works offline.",
+      "native": true
+    },
+    {
+      "name": "cancel-install",
+      "label": "Cancel install"
+    },
+    {
+      "name": "try-sound",
+      "label": "Try a sound",
+      "native": true
+    },
+    {
+      "name": "remove",
+      "label": "Remove Stable Audio",
+      "confirmation": "Delete Stable Audio and any partial download from this plugin's storage (about 2 GB). Sounds already delivered to games stay.",
+      "native": true
+    }
+  ]
+}

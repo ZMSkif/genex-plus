@@ -1,4 +1,4 @@
-// ACE-Step Music: music for the game made on this computer by ACE-Step 1.5 (MIT code and weights;
+// Music (ACE-Step): music for the game made on this computer by ACE-Step 1.5 (MIT code and weights;
 // its output may be used commercially). The person installs ACE-Step's portable Windows package
 // once from the plugin's page: the backend downloads the 7z into the plugin's storage (resumable,
 // checked against its pinned size and sha256 before anything is unpacked), unpacks it with Windows'
@@ -56,6 +56,18 @@ const VRAM_SLACK_MB = 256;
 const MIN_VRAM_MB = 4 * 1024 - VRAM_SLACK_MB;
 /** Above 6 GB ACE-Step loads its language model (tier 3), which plans the song first ("thinking"). */
 const THINKING_ABOVE_VRAM_MB = 6 * 1024 + VRAM_SLACK_MB;
+/**
+ * The free video memory a start needs, by the card's size: the sizes ACE-Step gives for the models it
+ * keeps on such a card (acestep/gpu_config.py: the INT8 music model 2.4 GB or, from 20 GB, the full
+ * 4.7 GB with the VAE's and text encoder's 1.5 GB; the 1.7B language model with its cache 4.4 GB) with
+ * its CUDA context, its working memory and its own margin. Computed from those, not measured.
+ */
+const FREE_VRAM_NEEDS = [
+  { belowMb: 6 * 1024 + VRAM_SLACK_MB, needMb: 3 * 1024 },
+  { belowMb: 12 * 1024 + VRAM_SLACK_MB, needMb: 4 * 1024 },
+  { belowMb: 20 * 1024, needMb: 8 * 1024 },
+  { belowMb: Number.POSITIVE_INFINITY, needMb: 12 * 1024 },
+];
 /** The package needs CUDA 12.8, whose Windows driver is 570.65 or newer (NVIDIA's release notes). */
 const MIN_DRIVER = "570.65";
 
@@ -184,6 +196,8 @@ const PASSED_ENV = new Set(
 /** Why a call is refused: a code Studio counts beside words the agent reads. */
 export const AceStepRefusal = {
   Unsupported: "unsupported",
+  /** Another program, such as a game, holds the graphics card's memory. */
+  LowVram: "low-vram",
   NotInstalled: "not-installed",
   Installing: "installing",
   LowDisk: "low-disk",
@@ -256,8 +270,10 @@ const MESSAGE = {
   probeFailed:
     "NVIDIA's nvidia-smi didn't answer, so Genex can't tell whether this computer's graphics card runs ACE-Step. Check again; if it keeps failing, reinstall the NVIDIA driver.",
   ready: (name, gb) => `${name}, ${gb} GB.`,
+  lowVram: (needGb, freeGb) =>
+    `ACE-Step needs about ${needGb} GB of free video memory to start, and this computer's graphics card has ${freeGb} GB free: a game or another program is using it. Nothing was started. Ask the person to close that program, then try again.`,
   notInstalled:
-    "ACE-Step isn't installed. Ask the person to install it on the ACE-Step Music plugin's page (a 2.4 GB download, then about 11.5 GB of model weights).",
+    "ACE-Step isn't installed. Ask the person to install it on the Music (ACE-Step) plugin's page (a 2.4 GB download, then about 11.5 GB of model weights).",
   installing: "ACE-Step is still being installed; the plugin's page shows how far it is. Try again once it is ready.",
   lowDisk: (needGb, freeGb) =>
     `ACE-Step needs about ${needGb} GB free on the drive with Genex's storage, and it has ${freeGb} GB. Free some space, then install again.`,
@@ -621,6 +637,8 @@ export function createAceStep(deps) {
     job: null,
     server: null,
     starting: null,
+    /** Why the last start found no room on the graphics card, for the page; null once one did. */
+    startRefusal: null,
     making: 0,
     cancelIdle: null,
     adoptChecked: false,
@@ -653,6 +671,39 @@ export async function probeGpu(plugin, fresh = false) {
 function keepGpu(plugin, verdict) {
   plugin.gpu = { at: plugin.deps.now(), verdict };
   return verdict;
+}
+
+/** The free video memory a start needs on a card of `totalMb`. */
+const vramNeeded = (totalMb) => FREE_VRAM_NEEDS.find((tier) => totalMb < tier.belowMb).needMb;
+
+/** The largest GPU's whole and free memory right now, or null when nvidia-smi doesn't say. */
+async function vramNow({ deps }) {
+  const smi = system32(deps.systemRoot, "nvidia-smi.exe");
+  const args = ["--query-gpu=memory.total,memory.free", "--format=csv,noheader,nounits"];
+  const answer = await deps.run(smi, args, { timeoutMs: GPU_PROBE_TIMEOUT_MS }).catch(() => null);
+  if (answer?.code !== 0) return null;
+  const gpus = answer.stdout
+    .split(/\r?\n/)
+    .map((line) => line.split(",").map((part) => Number.parseInt(part, 10)))
+    .filter((numbers) => numbers.length === 2 && numbers.every(Number.isFinite))
+    .map(([totalMb, freeMb]) => ({ totalMb, freeMb }));
+  return gpus.sort((a, b) => b.totalMb - a.totalMb)[0] ?? null;
+}
+
+/**
+ * Refuses a start the graphics card has no room for now: the models would load into the memory Windows
+ * shares with the computer's own, and slow both the music and the game that holds the card.
+ */
+async function enoughVram(plugin) {
+  plugin.startRefusal = null;
+  const vram = await vramNow(plugin);
+  if (!vram) return;
+  const needMb = vramNeeded(vram.totalMb);
+  const { freeMb } = vram;
+  if (freeMb >= needMb) return;
+  plugin.startRefusal = { code: AceStepRefusal.LowVram, needMb, freeMb };
+  const message = MESSAGE.lowVram(needMb / 1024, Math.round((freeMb / 1024) * 10) / 10);
+  throw failure(AceStepRefusal.LowVram, message, { needMb, freeMb });
 }
 
 async function supportedGpu(plugin) {
@@ -760,7 +811,7 @@ async function runInstall(plugin, root, job) {
     await setPhase(plugin, root, job, InstallPhase.Ready);
     job.active = false;
     // Its first start fetches the model weights the confirmation named.
-    await startServer(plugin, root);
+    await startUnlessFull(plugin, root);
   } catch (error) {
     await endInstall(plugin, root, job, error);
   }
@@ -972,12 +1023,20 @@ function startServer(plugin, root) {
   return plugin.starting;
 }
 
+/** Starts the server for the page or an install; a full graphics card is told in the status, not thrown. */
+async function startUnlessFull(plugin, root) {
+  await startServer(plugin, root).catch((error) => {
+    if (error?.code !== AceStepRefusal.LowVram) throw error;
+  });
+}
+
 async function spawnServer(plugin, root) {
   if ((await health(plugin)) !== Health.Down) return;
   // A server this backend started is still loading; one it took over that stopped answering is gone.
   if (plugin.server?.alive && !plugin.server.adopted) return;
   const layout = await installedLayout(root);
   if (!layout) throw failure(AceStepRefusal.NotInstalled, MESSAGE.notInstalled);
+  await enoughVram(plugin);
   const key = randomBytes(API_KEY_BYTES).toString("base64url");
   const log = await open(path.join(root, STORE.log), "w");
   const env = serverEnv(plugin.deps.env, layout.home, key);
@@ -1344,7 +1403,8 @@ async function serverOf(plugin, root) {
   const state = serverStateOf(answer, server);
   const log = state === ServerState.Ready ? "" : await tailOf(path.join(root, STORE.log));
   const foreign = answer === Health.Other || (answer === Health.Silent && !server?.alive);
-  return { state, ours: Boolean(server?.alive), foreign, address: `${SERVER_HOST}:${SERVER_PORT}`, log };
+  const refusal = state === ServerState.Stopped ? plugin.startRefusal : null;
+  return { state, ours: Boolean(server?.alive), foreign, address: `${SERVER_HOST}:${SERVER_PORT}`, log, refusal };
 }
 
 /** Everything the panel shows: the GPU, the install and the server, as codes and numbers. */
@@ -1386,10 +1446,11 @@ async function agentStatus(plugin, ctx) {
   };
 }
 
-async function startAction(plugin, ctx) {
+/** The panel's Start: the server's state, with why it didn't start when the graphics card is full. */
+export async function startAction(plugin, ctx) {
   const root = await rootOf(plugin, ctx);
   await supportedGpu(plugin);
-  await startServer(plugin, root);
+  await startUnlessFull(plugin, root);
   return status(plugin, ctx);
 }
 

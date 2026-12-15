@@ -199,6 +199,11 @@ async function buildPlainPlugin(root, resources, id, sdk) {
       if (err.code !== "ENOENT") throw err;
     });
   await cp(path.join(source, "skills"), path.join(target, "skills"), { recursive: true });
+  // What a backend reads beside itself, and the licences of what it ships; not what running them here left.
+  const filter = (file) => path.basename(file) !== "__pycache__";
+  for (const folder of ["lib", "licenses"])
+    if (existsSync(path.join(source, folder)))
+      await cp(path.join(source, folder), path.join(target, folder), { recursive: true, filter });
   const locales = path.join(source, "locales");
   const speaks = existsSync(locales);
   if (speaks) await copyLocales(source, target);
@@ -531,8 +536,17 @@ export async function buildPlugins(root, resources, { dependencies = true } = {}
   await buildUnity(root, resources, sdk);
   await buildRoblox(root, resources, sdk);
   // This build's own plugins: Hunyuan 3D's web studio and the studio habits for Godot games.
-  for (const id of ["hunyuan-web", "godot-studio", "elevenlabs", "tripo", "ace-step", "free-assets", "mixamo"])
-    await buildPlainPlugin(root, resources, id, sdk);
+  const own = [
+    "hunyuan-web",
+    "godot-studio",
+    "elevenlabs",
+    "tripo",
+    "ace-step",
+    "stable-audio",
+    "free-assets",
+    "mixamo",
+  ];
+  for (const id of own) await buildPlainPlugin(root, resources, id, sdk);
   for (const id of ["hunyuan-web", "elevenlabs", "tripo", "mixamo"]) await buildBrowserLink(root, resources, id);
   await mkdir(path.join(resources, "examples"), { recursive: true });
   await cp(path.join(root, "src/plugins/example"), path.join(resources, "examples/example"), { recursive: true });

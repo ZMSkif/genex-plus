@@ -9,7 +9,7 @@ a commercial game. Each track arrives in the game as an MP3 with a `provenance.j
 - `ace-step__status` says whether this computer can run it. When `supported` is false, tell the
   person its `next` words as they are (no NVIDIA card with 4 GB, or an old driver) and use another
   way to get music. Don't retry.
-- When it isn't installed, ask the person to press Install on the ACE-Step Music plugin's page
+- When it isn't installed, ask the person to press Install on the Music (ACE-Step) plugin's page
   (Settings › Plugins). It downloads 2.4 GB, then about 11.5 GB of model weights on the first start.
   You can't install it yourself.
 
@@ -29,6 +29,9 @@ a commercial game. Each track arrives in the game as an MP3 with a `provenance.j
 
 ## Refusals
 
+- `low-vram`: a game or another program holds the graphics card's memory, so ACE-Step wasn't started.
+  Tell the person how much it needs and how much is free, as the message says, and carry on with
+  other work. Don't close anything yourself and don't retry until they say there is room.
 - `server-starting`: ACE-Step is still loading (its first start downloads its weights). Tell the
   person, carry on with other work, and try again in a few minutes.
 - `server-failed`: ACE-Step stopped while starting; its log's end is in the message. Tell the
