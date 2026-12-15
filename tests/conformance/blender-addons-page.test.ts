@@ -13,9 +13,11 @@ import { setTimeout as wait } from "node:timers/promises";
 import type { PluginContext } from "../../src/plugin-sdk/index.d.ts";
 import { AddonAction } from "../../src/plugins/blender-production/addon-desk.ts";
 import { parseListing } from "../../src/plugins/blender-production/addon-site.ts";
-import { ADDONS, RECOMMENDED } from "../../src/plugins/blender-production/addons.ts";
+import { ADDONS, RECOMMENDED, setOtherAddons } from "../../src/plugins/blender-production/addons.ts";
 import { productionBackend } from "../../src/plugins/blender-production/backend.ts";
+import { usableAddons } from "../../src/plugins/blender-production/listing.ts";
 import { ownBlender } from "../../src/plugins/blender-production/own-blender.ts";
+import { readyAddons } from "../../src/plugins/blender-production/script-run.ts";
 import type { PluginManifest } from "../../src/shared/plugins.ts";
 import { tmpDir } from "../helpers/tmp.ts";
 
@@ -71,6 +73,8 @@ async function computer(
     running?: () => boolean | null;
     command?: (start: Start, folder: string) => Promise<void>;
     program?: string;
+    /** What Genex finds of Blender; a ready 5.3 when left out. */
+    blender?: { state: string; version?: string; path?: string };
     /** A computer that was there before, to start the plugin on again. */
     root?: string;
   } = {},
@@ -120,7 +124,7 @@ async function computer(
     },
   });
   const services: Record<string, () => unknown> = {
-    "runtime.detect": () => ({ id: "blender", state: "ready", version: "5.3.0", path: program }),
+    "runtime.detect": () => options.blender ?? { id: "blender", state: "ready", version: "5.3.0", path: program },
     "storage.root": () => storage,
   };
   const context = {
@@ -556,6 +560,40 @@ describe("who may change add-ons", () => {
   });
 });
 
+describe("a computer where nobody has set Blender up", () => {
+  const ALL = [AddonAction.Find, AddonAction.Add, AddonAction.Install];
+  it("lists the add-ons and refuses the rest by name when there is no Blender, with nothing asked or written", async () => {
+    const c = await computer({ blender: { state: "missing" } });
+    const state = await c.act(AddonAction.State);
+    assert.equal(state.blender, null);
+    assert.equal(state.refusal, null);
+    assert.ok(state.addons.length > RECOMMENDED.length);
+    for (const action of ALL) {
+      const { refusal, work } = await c.act(action, { ids: [LOD], query: "lod" });
+      assert.match(refusal?.code ?? "", /^no-(own-)?blender$/, action);
+      assert.equal(work, null);
+    }
+    assert.deepEqual([c.starts.length, c.asked.length], [0, 0]);
+  });
+
+  it("adds and searches for agents with Genex's own Blender, and only Install needs the person's", async () => {
+    const downloaded = {
+      state: "ready",
+      version: "5.3.0",
+      path: "C:/g/native-runtimes/blender/blender/blender-5.3.0/blender.exe",
+    };
+    const c = await computer({ blender: downloaded });
+    assert.equal((await c.act(AddonAction.State)).blender, null);
+    const { found } = (await c.act(AddonAction.Find, { query: "lod" })) as State & { found: string[] };
+    assert.deepEqual(found, [LOD]);
+    const state = await c.press(AddonAction.Add, [LOD]);
+    assert.deepEqual(state.work?.failures, []);
+    assert.ok(stateOf(state, LOD).copy);
+    assert.equal((await c.act(AddonAction.Install, { ids: [LOD] })).refusal?.code, "no-own-blender");
+    assert.equal(c.starts.length, 0);
+  });
+});
+
 describe("searching the whole site", () => {
   const STRANGER = "shiny_new_tool";
   const strange = (more: Record<string, unknown> = {}) =>
@@ -573,6 +611,17 @@ describe("searching the whole site", () => {
     assert.equal(stateOf(state, STRANGER).mine?.byGenex, true);
     const again = await computer({ root: c.root });
     assert.equal(stateOf(await again.act(AddonAction.State), STRANGER).mine?.version, "1.2.0");
+  });
+
+  it("lets a script name a found and added one as the first thing after a restart", async () => {
+    const c = await computer({ entries: [strange()] });
+    await c.act(AddonAction.Find, { query: "shiny" });
+    await c.press(AddonAction.Add, [STRANGER]);
+    setOtherAddons({});
+    const deps = { platform: "win32" as const, home: c.root };
+    const blender = { id: "blender", state: "ready", version: "5.3.0", path: c.program };
+    const { copies, installed } = await readyAddons({ storage: c.storage, blender, deps });
+    assert.deepEqual(usableAddons(copies, installed), [STRANGER]);
   });
 
   it("finds the catalogue's own too, best fit first, and asks the site once for several searches", async () => {

@@ -96,6 +96,7 @@
         },
         "required": ["character"]
       },
+      "timeoutMs": 540000,
       "asset": {
         "kind": "rigged-model",
         "prompt": "character",

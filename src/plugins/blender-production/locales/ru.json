@@ -43,7 +43,7 @@
   "Genex's copy has changed since it was checked. Remove it from agents and add it again.": "Копия в Genex изменилась после проверки. Уберите её у агентов и добавьте заново.",
   "In my Blender": "В моём Blender",
   "In my Blender: {state}": "В моём Blender: {state}",
-  "Install Blender 5.2 or newer from blender.org and press “Check again” above. Genex then installs the add-ons in it for you. Until then you can add them for agents, who use the Blender that Genex downloads.": "Установите Blender 5.2 или новее с blender.org и нажмите «Проверить ещё раз» выше. Дальше Genex сам установит в него аддоны. А пока их можно добавить для агентов: они работают в Blender, который скачивает Genex.",
+  "Install Blender 5.2 or newer from blender.org and press “Check again” above: Genex then installs the add-ons in it for you. For agents alone the Blender that Genex downloads is enough: Settings, Plugins, Local Blender, Download Blender.": "Установите Blender 5.2 или новее с blender.org и нажмите «Проверить ещё раз» выше: дальше Genex сам поставит в него аддоны. Для одних только агентов хватит Blender, который скачивает Genex: Настройки, Плагины, Local Blender, «Скачать Blender».",
   "Install in my Blender": "Установить в мой Blender",
   "Install {count, plural, one {# add-on} other {# add-ons}}, about {size} MB, in your own Blender {version}?": "Установить {count, plural, one {# аддон} few {# аддона} many {# аддонов} other {# аддона}}, около {size} МБ, в ваш Blender {version}?",
   "Installing in your Blender": "Устанавливаем в ваш Blender",

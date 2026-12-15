@@ -3,6 +3,7 @@
  * copies of them in one pack: Genex's checked archives first, else the person's installed ones, which
  * are only read. `tools/run_script.py` runs the script inside Blender.
  */
+import { loadOthers } from "./other-addons.ts";
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import path from "node:path";
@@ -66,6 +67,7 @@ interface Chosen {
 
 /** The add-ons a job can have now: Genex's copies and the person's own, by id with their versions. */
 export async function readyAddons(context: Omit<ScriptContext, "directory">) {
+  await loadOthers(context.storage);
   const own = await ownBlender(context.blender, context.deps);
   const folder = own && officialAddons(own.folder);
   return { copies: await readCopies(context.storage), folder, installed: folder ? await installedAddons(folder) : {} };
