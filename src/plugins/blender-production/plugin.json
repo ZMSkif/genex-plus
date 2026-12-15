@@ -14,7 +14,7 @@
   "tools": [
     {
       "name": "status",
-      "description": "Whether Blender Production can run here: the Blender it found and its version (5.2 or newer), how many tools it has, and this game's recent jobs. Read-only and free. When it can't run, the answer says what to tell the person.",
+      "description": "Whether Blender Production can run here: the Blender it found and its version (5.2 or newer), how many tools it has, the Blender add-ons run-script can use now, and this game's recent jobs. Read-only and free. When it can't run, the answer says what to tell the person.",
       "parameters": {
         "type": "object",
         "properties": {}

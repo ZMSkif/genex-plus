@@ -473,6 +473,15 @@ describe("Blender Production's run-script", () => {
     );
     assert.match(list.next, /only the person adds it/);
   });
+
+  it("names in status the add-ons a script can use now, leaving out those that need a window", async () => {
+    const { call } = await scripted({
+      copy: true,
+      installed: [LOD, "zeeks_auto_uv_unwrap", "thebetterbaker", "not_in_the_catalogue"],
+    });
+    const { addons } = (await call("status")) as unknown as { addons: string[] };
+    assert.deepEqual(addons, [LOD, "zeeks_auto_uv_unwrap"]);
+  });
 });
 
 describe("Blender Production's other tools", () => {

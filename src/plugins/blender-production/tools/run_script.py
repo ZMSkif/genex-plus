@@ -44,8 +44,9 @@ def game_files(root):
 def open_archive(archive, folder):
     """Unpack an add-on's own archive: its files are at the top, or all in one folder, as Blender reads it."""
     with zipfile.ZipFile(archive) as source:
-        names = [name for name in source.namelist() if not name.startswith(".")]
-        roots = {name[:-len(MANIFEST)] for name in names if name == MANIFEST or name.endswith("/" + MANIFEST) and name.count("/") == 1}
+        names = source.namelist()
+        manifests = [name for name in names if name == MANIFEST or name.endswith("/" + MANIFEST) and name.count("/") == 1]
+        roots = {name[:-len(MANIFEST)] for name in manifests if not name.startswith(".")}
         root = "" if "" in roots else roots.pop() if len(roots) == 1 else None
         if root is None:
             raise ValueError(f"{os.path.basename(archive)} is no add-on archive")

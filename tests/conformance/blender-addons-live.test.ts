@@ -1,7 +1,7 @@
 // run-script with Blender add-ons, for real: the built plugin runs a game's script in the process sandbox with
 // the Blender installed on this computer, and the add-ons come as copies, from the person's own Blender folder
 // (only read) or from an archive in the plugin's storage. Opt-in, Windows with Blender 5.3 and the add-ons named
-// below installed from the official site: STUDIO_BLENDER_TESTS=1 and STUDIO_BLENDER_ADDONS=1. It starts 7
+// below installed from the official site: STUDIO_BLENDER_TESTS=1 and STUDIO_BLENDER_ADDONS=1. It starts 6
 // windowless Blenders, one after another. After it passes, an add-on it names may read `background` in the
 // plugin's addons.ts.
 import assert from "node:assert/strict";

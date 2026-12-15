@@ -19,7 +19,7 @@ import type {
 import { addonDesk } from "./addon-desk.ts";
 import { deliver, fileStem, reserveVersion } from "./delivery.ts";
 import { HostService } from "./host-service.ts";
-import { ADDON_PACK, describeTool, listAddons, listTools, toolCount } from "./listing.ts";
+import { ADDON_PACK, describeTool, listAddons, listTools, toolCount, usableAddons } from "./listing.ts";
 import { type OwnBlenderDeps, systemDeps } from "./own-blender.ts";
 import { PROVEN } from "./policy.ts";
 import { buildRequest, type RunArguments, type WrapperRequest } from "./request.ts";
@@ -300,6 +300,13 @@ export function productionBackend(deps: ProductionDeps): PluginActivation {
     const { copies, installed } = await readyAddons({ ...(await deskContext(ctx)), deps });
     return listAddons(copies, installed);
   }
+  /** The add-ons a script can name now; none when they can't be read, so that `status` always answers. */
+  async function usable(ctx: PluginContext) {
+    const ready = await deskContext(ctx)
+      .then((context) => readyAddons({ ...context, deps }))
+      .catch(() => null);
+    return ready ? usableAddons(ready.copies, ready.installed) : [];
+  }
   async function list(args: ToolArgs, ctx: PluginContext) {
     const [tool, pack] = [textOf(args.tool), textOf(args.pack)];
     if (tool) return describeTool(tool);
@@ -308,6 +315,7 @@ export function productionBackend(deps: ProductionDeps): PluginActivation {
   const tools: Record<ProductionTool, (args: ToolArgs, ctx: PluginContext) => Promise<unknown>> = {
     [ProductionTool.Status]: async (_args, ctx) => ({
       ...(await runtimeStatus(ctx)),
+      addons: await usable(ctx),
       jobs: ctx.project ? await recentJobs(ctx) : [],
     }),
     [ProductionTool.ListTools]: list,

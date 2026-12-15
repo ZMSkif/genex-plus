@@ -1,6 +1,6 @@
 /** What `list-tools` answers: the catalogue as an agent needs it, without what the plugin decides itself. */
 import type { AddonCopy } from "./addon-copies.ts";
-import { ADDONS, addonRuns, BUILT_IN_ADDONS } from "./addons.ts";
+import { ADDONS, AddonRuns, addonRuns, BUILT_IN_ADDONS } from "./addons.ts";
 import { quoted } from "./game-files.ts";
 import {
   CATALOG,
@@ -57,6 +57,13 @@ export function listAddons(copies: Readonly<Record<string, AddonCopy>>, installe
     return { id, name, group, line, ...addonRuns(id), ...(ready ? { ready } : {}) };
   });
   return { addons, comeWithBlender: BUILT_IN_ADDONS, next: MESSAGE.Addons };
+}
+
+/** The ids of the add-ons a script can use now: ready on this computer, and not known to fail in a job. */
+export function usableAddons(copies: Readonly<Record<string, AddonCopy>>, installed: Readonly<Record<string, string>>) {
+  const ready = Object.keys({ ...installed, ...copies }).filter((id) => Object.hasOwn(ADDONS, id));
+  const cannotRun: readonly string[] = [AddonRuns.WindowOnly, AddonRuns.NeedsProject];
+  return ready.filter((id) => !cannotRun.includes(addonRuns(id).runs)).sort();
 }
 
 /** One argument as `run-tool` takes it. */
