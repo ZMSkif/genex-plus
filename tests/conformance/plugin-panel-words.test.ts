@@ -273,6 +273,7 @@ describe("pasting a plugin's translations into its panel", () => {
 /** The bundled plugins that speak Genex's language, each with its `locales/` folder. */
 const SPEAKING = [
   "ace-step",
+  "asset-optimizer",
   "blender",
   "blender-production",
   "elevenlabs",

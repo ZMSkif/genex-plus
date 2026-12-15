@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { cp, mkdir, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { build } from "esbuild";
+import { noticeFiles, packageOf } from "./third-party-notices.mjs";
 import { bridgeLicenses } from "./vendor-genex-multiplayer.ts";
 import { GENEX_STUDIO_TOOLS } from "../src/shared/genex.ts";
 import { inlinePanelFonts, inlinePanelSdk } from "../src/plugin-sdk/inline-panel-sdk.mjs";
@@ -570,6 +571,60 @@ async function buildBlenderProduction(root, resources, sdk) {
   });
 }
 
+/** The licence and notice files of every package a bundle holds code of, one folder each; none is an error. */
+async function copyBundledLicences(root, metafile, target) {
+  const held = Object.values(metafile.outputs).flatMap(({ inputs }) =>
+    Object.entries(inputs).flatMap(([input, { bytesInOutput }]) => (bytesInOutput > 0 ? [input] : [])),
+  );
+  const packages = new Map(
+    held.map((input) => packageOf(root, input)).flatMap((one) => (one ? [[one.dir, one.pkg]] : [])),
+  );
+  for (const [dir, { name }] of packages) {
+    const notices = noticeFiles(dir);
+    if (!notices.length) throw new Error(`${name} is bundled into ${path.basename(target)} and ships no licence file`);
+    const folder = path.join(target, "licenses", name.replaceAll("/", "_"));
+    await mkdir(folder, { recursive: true });
+    for (const file of notices) await cp(path.join(dir, file), path.join(folder, file));
+  }
+}
+
+/** What stands in for the packages that read and resize pictures (scripts/no-pixels). */
+const NO_PIXELS = "ndarray-pixels";
+
+/** Asset Optimizer: its backend, and the thread it works on a model in, which carries the model library. */
+async function buildAssetOptimizer(root, resources, sdk) {
+  const source = path.join(root, "src/plugins/asset-optimizer");
+  const target = path.join(resources, "plugins/asset-optimizer");
+  await mkdir(target, { recursive: true });
+  for (const file of ["plugin.json", "icon.svg"]) await cp(path.join(source, file), path.join(target, file));
+  await cp(path.join(source, "skills"), path.join(target, "skills"), { recursive: true });
+  await copyLocales(source, target);
+  await writePanel(
+    root,
+    await readFile(path.join(source, "panel.html"), "utf8"),
+    target,
+    sdk,
+    path.join(source, "locales"),
+  );
+  await build({
+    ...NODE_BACKEND,
+    entryPoints: [path.join(source, "backend.ts")],
+    outfile: path.join(target, "backend.mjs"),
+  });
+  const { metafile } = await build({
+    ...NODE_BACKEND,
+    entryPoints: [path.join(source, "worker.ts")],
+    outfile: path.join(target, "worker.mjs"),
+    metafile: true,
+    absWorkingDir: root,
+    // Picture steps never run here, so the packages they work with (one compiles code from text) stay out.
+    alias: { ndarray: NO_PIXELS, "ndarray-lanczos": NO_PIXELS },
+    // The Khronos validator is CommonJS and asks for Node's own modules by require.
+    banner: { js: "import {createRequire} from 'node:module'; const require = createRequire(import.meta.url);" },
+  });
+  await copyBundledLicences(root, metafile, target);
+}
+
 /** Copies the SDK and builds the bundled plugins (and the example) into the app's resources. */
 export async function buildPlugins(root, resources, { dependencies = true } = {}) {
   await cp(path.join(root, "src/plugin-sdk"), path.join(resources, "plugin-sdk"), { recursive: true });
@@ -582,6 +637,7 @@ export async function buildPlugins(root, resources, { dependencies = true } = {}
   await buildUnity(root, resources, sdk);
   await buildRoblox(root, resources, sdk);
   await buildBlenderProduction(root, resources, sdk);
+  await buildAssetOptimizer(root, resources, sdk);
   // This build's own plugins: Hunyuan 3D's web studio and the studio habits for Godot games.
   const own = [
     "hunyuan-web",

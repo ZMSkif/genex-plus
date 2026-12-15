@@ -22,6 +22,11 @@
       "tests/conformance/appdmg-image-size.test.ts"
     ],
     "scripts/appdmg-image-size/**": ["tests/conformance/appdmg-image-size.test.ts"],
+    "scripts/no-pixels/**": ["tests/conformance/asset-optimizer-package.test.ts"],
+    "src/plugins/asset-optimizer/worker.ts": [
+      "tests/conformance/asset-optimizer.test.ts",
+      "tests/conformance/asset-optimizer-package.test.ts"
+    ],
     "tsconfig.json": ["tests/conformance/architecture.test.ts"],
     "build/**": ["tests/conformance/package-signing.test.ts"],
     "tests/test-map.json": ["tests/conformance/affected-tests.test.ts"],
