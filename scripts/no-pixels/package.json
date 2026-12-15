@@ -1,0 +1,9 @@
+{
+  "name": "ndarray-pixels",
+  "version": "5.2.0-genex.1",
+  "private": true,
+  "description": "Stands in for ndarray-pixels under @gltf-transform/functions, whose own copy installs sharp and its native libvips: Asset Optimizer never decodes a picture.",
+  "license": "MIT",
+  "type": "module",
+  "main": "index.js"
+}
