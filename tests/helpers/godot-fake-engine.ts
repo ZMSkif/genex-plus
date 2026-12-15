@@ -25,7 +25,7 @@ import type { GodotInstallDeps } from "../../src/plugins/godot/godot-setup.ts";
 import type { ColyseusRelease } from "../../src/plugins/godot/multiplayer.ts";
 import {
   type GodotCall,
-  GodotJob,
+  type GodotJob,
   type GodotResult,
   type GodotRunner,
   windowsRunner,
@@ -57,8 +57,10 @@ export const godotOutput = (name: string) => readFile(path.resolve("tests/fixtur
 /** One Godot job as the runner was asked for it: the binary and the call. */
 export type RanJob = { binary: string; call: GodotCall };
 
-/** How the fake answers a job: its words, or its words and the stills it saves; else a quiet success. */
-export type JobAnswers = Partial<Record<GodotJob, string | ((call: GodotCall) => Promise<string>)>>;
+/** How the fake answers a job: its words, its words and the stills it saves, or how it ended; else a quiet success. */
+export type JobAnswers = Partial<
+  Record<GodotJob, string | ((call: GodotCall) => Promise<string | Partial<GodotResult>>)>
+>;
 
 /** A play script argument's value (`key=value` after `--`), or "". */
 export const playArg = (call: GodotCall, key: string) =>
@@ -94,8 +96,9 @@ export function recordingRunner(answers: JobAnswers = {}, ended: Partial<GodotRe
   const run: GodotRunner = async (binary, call) => {
     jobs.push({ binary, call });
     const answer = answers[call.job];
-    const output = typeof answer === "function" ? await answer(call) : (answer ?? "");
-    return { output, timedOut: false, cancelled: false, ...ended };
+    const said = typeof answer === "function" ? await answer(call) : (answer ?? "");
+    const result = typeof said === "string" ? { output: said } : said;
+    return { output: "", timedOut: false, cancelled: false, ...result, ...ended };
   };
   return { run, jobs };
 }
@@ -256,6 +259,8 @@ export async function godotBackendFixture(
     platform?: NodeJS.Platform;
     /** The clock a call's budget is read on; the wall clock unless a test holds it. */
     now?: () => number;
+    /** How busy the computer is before a measurement, 0 to 1; unknown unless a test says. */
+    busy?: () => Promise<number | null>;
   } = {},
 ) {
   const mac = await fakeMac(options.apps);
@@ -276,6 +281,7 @@ export async function godotBackendFixture(
     multiplayer: { ...MULTIPLAYER, ...(options.release ? { release: options.release } : {}) },
     install: options.install ?? offlineInstall(mac.root),
     ...(options.now ? { now: options.now } : {}),
+    ...(options.busy ? { busy: options.busy } : {}),
   });
   const hostCalls: HostCall[] = [];
   /** The game's engine link as the host keeps it (`game.engine.link` / `game.engine.read`). */

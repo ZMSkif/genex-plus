@@ -143,6 +143,31 @@ boxes through Godot's own `set_cell` before saving the scene (`scripts/genex_til
 checked against the tile set first and one unknown tile changes nothing; the operations wait in the
 project's `.godot/genex-tiles/` while the job runs), and the key timeline of `run-scene` and `screenshot`
 presses a gamepad's buttons, d-pad, sticks and triggers as device 0.
+`measure-performance` (`performance.ts`, `performance-report.ts`) plays a scene in real time in the
+off-screen window of a still: `genex_play.gd` hands its frames to `scripts/genex_measure.gd`, which
+throws away a warm-up and prints five windows of samples. It takes off vsync, a frame cap and
+low-processor mode, and puts back a window or mouse the game moved, naming what it took off. Frame
+and CPU times are its own (Godot's `TIME_PROCESS` is a second's maximum), GPU time is Godot's for
+each viewport; a number Godot gives as 0 or not at all is `unknown: <why>`. A run is unreliable when
+its windows' medians are over 15% and 0.15 ms apart, or their 95th percentiles over 50% and 1 ms
+(another program on the graphics card), over half the processor was busy before it
+(`processor-load.ts`), it has under 100 frames, the game ended itself, or the driver paces it. The
+last 40 measurements and 12 named baselines are in the project's `.godot/genex-performance/history.json`
+(`performance-history.ts`): Godot's cache, so never in a commit and gone with that folder. Only runs
+of the same scene, size, renderer, graphics card, keys and lengths are compared, and a change counts
+past the larger of the two runs' spreads, 8% and a least step, and is "can't tell" when either run is
+unreliable. The plugin's page shows the newest
+measurement of three scenes.
+`audit-assets` (`asset-audit.ts`) runs no Godot and writes nothing: video memory comes from the
+headers of the imported `.ctex` files (`imported-size.ts`), model counts from glTF and OBJ files, use
+in 3D from materials, spatial shaders and a model's own pictures, and references from every text and
+binary scene, resource, script and data file (`asset-references.ts`), where a path a script builds
+only sets files apart as `maybeByName`. `apply-import-settings` (`import-settings.ts`) writes only
+settings on the list in `import-file.ts`, each on its own line of the file's `.import`, only for a
+file whose stamp is the audit's; it imports again, answers the sizes before and after, and puts the
+old bytes back when Godot can't import. The values before wait in `.godot/genex-import-undo/` (the
+last 20) for one `restore`, which leaves a setting somebody changed since. An open editor is named in
+the answer and never asked to reload, which would drop its unsaved scenes.
 All of them, and upstream's Godot plugin, start on from the first launch. A seed replaces a profile's copy only
 when its version is higher, so every change to a plugin here raises its version, and after merging
 upstream ours stays above upstream's. `npm run fork:updates` fetches upstream (read only) and lists

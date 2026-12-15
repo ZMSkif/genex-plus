@@ -147,6 +147,7 @@ button.soft:hover{background:color-mix(in srgb,var(--accent) calc(var(--tint-sha
 .orb{width:14px;height:14px;flex:none;border-radius:50%;background:radial-gradient(circle at 38% 36%,var(--fg) 0 14%,color-mix(in srgb,var(--accent) 65%,var(--fg)) 40%,var(--accent) 72%,transparent 74%);animation:breathe 2.1s ease-in-out infinite}
 @keyframes breathe{50%{opacity:.5}}
 .waiting{display:flex;align-items:center;gap:8px;font-size:13px;line-height:18px;color:var(--quiet)}
+#speed-sub{white-space:pre-line}
 .error{color:var(--err);white-space:pre-wrap;overflow-wrap:anywhere}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (prefers-reduced-motion:reduce){button{transition:none}button:active:not(:disabled){scale:none}.orb{animation:none}}
@@ -218,6 +219,7 @@ button.soft:hover{background:color-mix(in srgb,var(--accent) calc(var(--tint-sha
       </div>
       <div id="outside" class="line" hidden><span class="sign" aria-hidden="true"></span><div class="words"><span data-t>This project is in another folder</span><span id="outside-sub" class="sub"></span></div><button type="button" id="move-in" class="soft" data-t>Move into game</button></div>
       <div id="web" class="line"><div class="words"><span data-t>Web version</span><span id="web-sub" class="sub"></span></div><button type="button" id="web-export" class="soft" data-t>Export</button><span id="exporting" class="doing" role="status" hidden><span class="orb" aria-hidden="true"></span><span data-t>Exporting…</span></span></div>
+      <div id="speed" class="line" hidden><div class="words"><span data-t>Speed on this computer</span><span id="speed-sub" class="sub"></span></div></div>
     </div>
   </section>
 
@@ -311,6 +313,10 @@ const WORDS = {
   engine: (version) => ` · Godot ${version}`,
   webSub: t("Needed to publish the game online."),
   pickerTitle: t("Choose a Godot project"),
+  measured: (scene, fps, ms, when) =>
+    t("{scene}: {fps} FPS, {ms} ms a frame ({when})", { scene, fps, ms: ms.toLocaleString(api.locale), when }),
+  measuredRoughly: (scene, fps, when) =>
+    t("{scene}: about {fps} FPS, the measurement wasn't steady ({when})", { scene, fps, when }),
 };
 
 let closed = false;
@@ -491,6 +497,18 @@ function renderProject(s) {
   $("open-again").hidden = !s.editorOpen;
   renderOutside(s);
   setText($("web-sub"), ui.exported || WORDS.webSub);
+  renderSpeed(s.measurements ?? []);
+}
+
+/** The newest measurements of the game's scenes, a line each; the row waits for the first one. */
+function renderSpeed(measurements) {
+  $("speed").hidden = measurements.length === 0;
+  const when = new Intl.DateTimeFormat(api.locale, { dateStyle: "medium", timeStyle: "short" });
+  const lines = measurements.map(({ scene, fps, medianMs, at, reliable }) => {
+    const time = when.format(new Date(at));
+    return reliable ? WORDS.measured(scene, fps, medianMs, time) : WORDS.measuredRoughly(scene, fps, time);
+  });
+  setText($("speed-sub"), lines.join("\n"));
 }
 
 /** Draws the view the status calls for. */

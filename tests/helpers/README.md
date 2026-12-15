@@ -44,6 +44,8 @@ folder listing wins. Rules for tests are in [tests/AGENTS.md](../AGENTS.md).
   records each Godot job and answers with Godot's recorded words (`fixtures/godot-cli/`), and the
   Godot plugin's backend on both in an open game, its host calls recorded; and a fake Windows PC
   (`fakeWindows`, `godotWindowsFixture`) whose host plays the sandbox jobs and the pinned Godot.
+- `godot-assets.ts`: Godot's imported files in small (an `.import`, a `.ctex` header, a GLB of nothing
+  but counts, a WAV), for the Godot plugin's asset tools.
 - `unity-editor-stand-in.ts`: a Unity project folder, the descriptor Unity's Pipeline package
   keeps in it while an editor has it open, and a stand-in for that editor's HTTP server (scripted
   answers, every request recorded, a clock only `sleep` moves) as the Unity plugin's `PipelineDeps`;

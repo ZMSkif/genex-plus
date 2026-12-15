@@ -12,6 +12,8 @@
 # With `ui=1` it also names, at the stills' moment, each visible control past the screen's edge
 # (`GENEX_UI_OUT <node> <x> <y> <width> <height>`) and each pair of text or button controls on top
 # of each other (`GENEX_UI_OVERLAP <node> <node>`).
+# With `measure=<genex_measure.gd>` it plays in real time instead, without --fixed-fps, and that
+# script measures the frames (warmup=, seconds=, windows=) and prints what it found.
 extends SceneTree
 
 const SHOT_GROUP := "genex_shot"
@@ -62,6 +64,7 @@ func _initialize() -> void:
 	var scene_path := String(args.get("scene", ""))
 	if scene_path == "":
 		scene_path = String(ProjectSettings.get_setting("application/run/main_scene", ""))
+	var asked := Time.get_ticks_msec()
 	var packed := load(scene_path) as PackedScene
 	if packed == null:
 		print(NO_SCENE % scene_path)
@@ -70,8 +73,23 @@ func _initialize() -> void:
 	var scene := packed.instantiate()
 	root.add_child(scene)
 	current_scene = scene
-	await _play(int(args.get("frames", "1")))
+	if args.has("measure"):
+		await _measure({"scene": packed.resource_path, "engineMs": asked, "sceneMs": Time.get_ticks_msec() - asked})
+	else:
+		await _play(int(args.get("frames", "1")))
 	quit(0)
+
+
+# `measure=<genex_measure.gd>`: the scene plays in real time (no --fixed-fps) while that script measures its frames.
+func _measure(started: Dictionary) -> void:
+	var pressed := [-1]
+	var press_to := func(seconds: float) -> void:
+		# Real frames come at their own pace: every step of the 60-a-second timeline passed since is pressed, none twice.
+		for frame in range(pressed[0] + 1, int(seconds * FPS) + 1):
+			_press_keys(frame)
+			pressed[0] = frame
+	var meter: RefCounted = load(String(args["measure"])).new()
+	await meter.run(self, args, started, press_to)
 
 
 func _read_args() -> void:
