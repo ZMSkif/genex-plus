@@ -250,13 +250,10 @@ const SWEEP = "Blender 5.3.0, 2026-12-15";
  */
 export const PROVEN: Readonly<Record<string, string>> = Object.fromEntries(
   [
-    "genex/compare",
     "image-to-3d/export_delivery",
     "image-to-3d/init_master",
-    "image-to-3d/review_render",
     "image-to-3d/roundtrip",
     "image-to-3d/validate",
-    "image-to-3d/world_gate",
     "skills/bake_maps",
     "skills/camera_frame",
     "skills/check_export",
