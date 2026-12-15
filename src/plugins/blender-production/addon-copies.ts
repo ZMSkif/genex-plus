@@ -10,7 +10,7 @@ import path from "node:path";
 import { atomicWriteJson, readJsonIfExists } from "../../substrate/fsx.ts";
 import { AddonProblem, problem } from "./addon-problem.ts";
 import { downloadRelease, type Fetch, type Release } from "./addon-site.ts";
-import { ADDONS } from "./addons.ts";
+import { isKnownAddon } from "./addons.ts";
 
 const FOLDER = "addons";
 const RECORD = "copies.json";
@@ -39,7 +39,7 @@ export async function readCopies(storage: string): Promise<Record<string, AddonC
   );
   const found: Record<string, AddonCopy> = {};
   for (const [id, copy] of Object.entries(record ?? {})) {
-    if (!Object.hasOwn(ADDONS, id) || !isCopy(copy)) continue;
+    if (!isKnownAddon(id) || !isCopy(copy)) continue;
     const file = await lstat(archiveOf(storage, id)).catch(() => null);
     if (file?.isFile() && file.size === copy.bytes) found[id] = copy;
   }

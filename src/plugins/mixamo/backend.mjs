@@ -1,15 +1,17 @@
-// Mixamo: Adobe's free humanoid characters and animations for the game. Mixamo has no public API,
-// so the agent works on mixamo.com in the person's own signed-in Chrome (skills/mixamo/SKILL.md):
-// it picks a character or uploads the game's own humanoid for the auto-rigger, picks animations,
-// and presses the site's Download button. `import-download` then brings each FBX from the Downloads
-// folder into the game with provenance.json. Facts on use are from Adobe's Mixamo FAQ
-// (helpx.adobe.com/creative-cloud/faq/mixamo-faq.html, last updated 2021-09-14): free with an Adobe
-// ID, royalty free in personal, commercial and non-profit projects, video games named.
+// Mixamo: Adobe's free humanoid animations and characters for the game. The library tools
+// (lib/library.mjs) need no browser and no sign-in: they read a copy of Mixamo's library on Hugging
+// Face. For Mixamo's own site, which has no public API, the agent works in the person's signed-in
+// Chrome and `import-download` brings the saved FBX from the Downloads folder into the game. A rig for
+// the game's own model is made in Blender, not here (skills/mixamo/SKILL.md). Facts on use are from
+// Adobe's Mixamo FAQ (helpx.adobe.com/creative-cloud/faq/mixamo-faq.html, last updated 2021-09-14):
+// royalty free in personal, commercial and non-profit projects, video games named.
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { lstat, mkdir, open, readdir, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { userInfo } from "node:os";
 import path from "node:path";
+import { LIBRARY_PAGE } from "./lib/hub.mjs";
+import { LibraryKind, mixamoLibrary } from "./lib/library.mjs";
 
 /** The largest FBX taken from Downloads: a skinned character with textures is tens of MB. */
 const MAX_BYTES = 200 * 1024 * 1024;
@@ -50,6 +52,9 @@ const SITE = {
 };
 const TERMS =
   "Downloaded from Adobe Mixamo with the person's Adobe ID. Adobe's Mixamo FAQ: characters and animations may be used royalty free in personal, commercial and non-profit projects, including video games. It grants no right to share or sell the files on their own: keep the raw FBX out of public repositories and asset packs.";
+const LIBRARY_SOURCE = "Adobe Mixamo, from a copy of its library on Hugging Face";
+/** The same library, from somebody else's copy of it. */
+const LIBRARY_TERMS = `From Adobe Mixamo's library, taken from a copy of the library on Hugging Face (${LIBRARY_PAGE}), under Adobe's Mixamo terms. Adobe's Mixamo FAQ: characters and animations may be used royalty free in personal, commercial and non-profit projects, including video games. It grants no right to share or sell the files on their own: keep the raw FBX out of public repositories and asset packs.`;
 /** The error codes the agent reads; Studio counts them. */
 const Code = Object.freeze({
   BadArgs: "bad-args",
@@ -68,6 +73,8 @@ const Code = Object.freeze({
 const FIELDS = Object.freeze({
   downloads: [],
   importDownload: ["file", "name", "kind", "motion", "character"],
+  search: ["query", "limit", "offset"],
+  preview: ["kind", "id", "view"],
 });
 
 /** A tool error the agent reads, with a code Studio counts. */
@@ -212,7 +219,7 @@ async function deliver(ctx, name, record, write) {
     const file = path.join(staging, name);
     await rename(part, file);
     const sha256 = await sha256Of(file);
-    const provenance = { ...record, file: name, bytes, sha256, madeAt: new Date().toISOString(), terms: TERMS };
+    const provenance = { terms: TERMS, ...record, file: name, bytes, sha256, madeAt: new Date().toISOString() };
     await writeFile(path.join(staging, "provenance.json"), `${JSON.stringify(provenance, null, 2)}\n`);
     const files = await ctx.host("assets.deliver", { output: staging, jobId });
     return { files, sha256, bytes };
@@ -241,14 +248,69 @@ export async function importDownload(args, ctx, home) {
   return { ...delivered, kind };
 }
 
+// ---- The library -------------------------------------------------------------------------------
+
+/** A game's name for a file of the library: its own id in small letters. */
+const nameFor = (id) =>
+  id
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, "_")
+    .replaceAll(/^_+|_+$/g, "");
+
+/** What the record says of an animation or a character, beside where it came from. */
+const libraryFacts = {
+  [LibraryKind.Animation]: ({ title, description }) => ({ motion: title, description }),
+  [LibraryKind.Character]: ({ title }) => ({ character: title }),
+};
+
+/** One animation (no skin) or character (with its skin) of the library, delivered into the game as an FBX. */
+export async function addFromLibrary(library, kind, args, ctx) {
+  fields(args, [kind, "name"]);
+  const asked = args.name === undefined || args.name === null ? null : gameBase(args.name);
+  const { item, bytes, url } = await library.file(kind, args[kind], await ctx.host("storage.root"), ctx.signal);
+  if (!isFbx(bytes.subarray(0, FBX_HEAD_BYTES))) throw failure(Code.NotFbx, "The library's file is not an FBX.");
+  const facts = libraryFacts[kind](item);
+  const record = { source: LIBRARY_SOURCE, url, kind, ...facts, terms: LIBRARY_TERMS };
+  const name = `${asked ?? nameFor(item.id)}.fbx`;
+  const delivered = await deliver(ctx, name, record, (file) => writeFile(file, bytes, { flag: "wx" }));
+  return { ...delivered, [kind]: item };
+}
+
+/** The Hugging Face copy of the library, one for the plugin's life: it keeps the lists and the films it read. */
+const LIBRARY = mixamoLibrary();
+
+const searching = (kind) => async (args, ctx) =>
+  LIBRARY.search(kind, fields(args ?? {}, FIELDS.search), await ctx.host("storage.root"), ctx.signal);
+const adding = (kind) => (args, ctx) => addFromLibrary(LIBRARY, kind, args, ctx);
+
+async function previewOf(args, ctx) {
+  const { kind, id, view } = fields(args, FIELDS.preview);
+  const root = await ctx.host("storage.root");
+  if (kind === LibraryKind.Character) return { picture: await LIBRARY.picture(id, root, ctx.signal) };
+  return { film: await LIBRARY.film(id, view, root, ctx.signal) };
+}
+
 // ---- Activation --------------------------------------------------------------------------------
 
 const TOOLS = {
+  "search-animations": searching(LibraryKind.Animation),
+  "add-animation": adding(LibraryKind.Animation),
+  "search-characters": searching(LibraryKind.Character),
+  "add-character": adding(LibraryKind.Character),
   downloads: (args) => {
     fields(args ?? {}, FIELDS.downloads);
     return recentDownloads();
   },
   "import-download": (args, ctx) => importDownload(args, ctx),
+};
+
+/** What the plugin's pages call beside the Browser section's two. */
+const ACTIONS = {
+  "find-animations": searching(LibraryKind.Animation),
+  "find-characters": searching(LibraryKind.Character),
+  preview: previewOf,
+  "add-animation": adding(LibraryKind.Animation),
+  "add-character": adding(LibraryKind.Character),
 };
 
 /** @type {import('../../plugin-sdk/index.d.ts').Activate} */
@@ -257,7 +319,8 @@ export const activate = async () => ({
     if (!Object.hasOwn(TOOLS, name)) throw failure(Code.UnknownTool, `No tool named ${name}.`);
     return TOOLS[name](args, ctx);
   },
-  async action(name, _args, ctx) {
+  async action(name, args, ctx) {
+    if (Object.hasOwn(ACTIONS, name)) return ACTIONS[name](args, ctx);
     if (name === "browser-state" || name === "check-browser") {
       // Built beside this backend from one source (scripts/build-plugins.mjs).
       const { browserAction } = await import("./browser-check.mjs");

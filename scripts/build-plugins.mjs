@@ -208,21 +208,17 @@ async function buildPlainPlugin(root, resources, id, sdk) {
   const locales = path.join(source, "locales");
   const speaks = existsSync(locales);
   if (speaks) await copyLocales(source, target);
-  const panel = await readFile(path.join(source, "panel.html"), "utf8").catch((err) => {
-    if (err.code !== "ENOENT") throw err;
-    return null;
-  });
-  if (panel === null) return;
-  await writePanel(root, panel, target, sdk, speaks ? locales : undefined);
+  const { panels = [] } = JSON.parse(await readFile(path.join(source, "plugin.json"), "utf8"));
+  for (const file of new Set(panels.map((panel) => panel.file))) {
+    const page = await readFile(path.join(source, file), "utf8");
+    await writePanel(root, page, target, sdk, speaks ? locales : undefined, file);
+  }
 }
 
 /** Write a plugin's panel with the panel SDK, Genex's shared parts and type, and its translations inlined. */
-async function writePanel(root, panel, target, sdk, locales) {
+async function writePanel(root, panel, target, sdk, locales, file = "panel.html") {
   const inlined = await inlinePanelSdk(await withSharedPanelParts(root, panel), sdk, locales);
-  await writeFile(
-    path.join(target, "panel.html"),
-    await inlinePanelFonts(inlined, path.join(root, "src/renderer/fonts")),
-  );
+  await writeFile(path.join(target, file), await inlinePanelFonts(inlined, path.join(root, "src/renderer/fonts")));
 }
 
 /**

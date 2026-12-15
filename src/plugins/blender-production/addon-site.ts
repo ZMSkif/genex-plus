@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { open } from "node:fs/promises";
 import { MINUTE_MS } from "../../shared/duration.ts";
 import { AddonProblem, problem } from "./addon-problem.ts";
-import { ADDONS, MIB } from "./addons.ts";
+import { ADDON_ID, type Addon, ADDONS, isKnownAddon, LIBRARY_GROUP, MIB, OTHER_GROUP } from "./addons.ts";
 
 /** The site's host, the only one the plugin talks to. */
 export const ADDON_SITE = "extensions.blender.org";
@@ -20,6 +20,11 @@ const MAX_ARCHIVE_BYTES = 512 * MIB;
 const LISTING_TIMEOUT_MS = 2 * MINUTE_MS;
 const ARCHIVE_TIMEOUT_MS = 15 * MINUTE_MS;
 const ADDON_TYPE = "add-on";
+const LIBRARY_TYPE = "asset-library";
+/** The most one search answers, and how long a name or a line may be. */
+const MAX_FOUND = 100;
+const MAX_NAME = 80;
+const MAX_LINE = 160;
 const SHA256 = /^sha256:([0-9a-f]{64})$/;
 const VERSION = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$/;
 /** How the site names this computer's system. */
@@ -60,10 +65,13 @@ function atLeast(version: string, least: string): boolean {
   return at === undefined || (have[at] ?? 0) > (need[at] ?? 0);
 }
 
-/** Whether the entry is an add-on for this Blender on this system; `blender_version_max` is the first one it is not for. */
+/** Whether the entry is an extension this plugin brings in: an add-on or an asset library, never a theme. */
+const isWanted = ({ type }: Fields) => type === ADDON_TYPE || type === LIBRARY_TYPE;
+
+/** Whether the entry is for this Blender on this system; `blender_version_max` is the first one it is not for. */
 function fits(entry: Fields, blender: string, platform: string): boolean {
-  const { type, platforms, blender_version_min: least, blender_version_max: limit } = entry;
-  if (type !== ADDON_TYPE || typeof least !== "string" || !atLeast(blender, least)) return false;
+  const { platforms, blender_version_min: least, blender_version_max: limit } = entry;
+  if (!isWanted(entry) || typeof least !== "string" || !atLeast(blender, least)) return false;
   if (typeof limit === "string" && limit && atLeast(blender, limit)) return false;
   return !Array.isArray(platforms) || platforms.length === 0 || platforms.includes(platform);
 }
@@ -78,14 +86,13 @@ function releaseOf(entry: Fields): Release | null {
   return at?.protocol === "https:" && at.host === ADDON_SITE ? { version, url, sha256, bytes } : null;
 }
 
-const isCatalogued = (id: unknown): id is string => typeof id === "string" && Object.hasOwn(ADDONS, id);
 const entriesOf = (value: unknown) => (Array.isArray(value) ? value.filter(isFields) : []);
 
-/** The newest release in the listing for each catalogued add-on that fits this computer. */
+/** The newest release in the listing for each known add-on that fits this computer. */
 function newestReleases(entries: readonly Fields[], blender: string, platform: string): Map<string, Release> {
   const found = new Map<string, Release>();
   for (const entry of entries) {
-    if (!isCatalogued(entry.id) || !fits(entry, blender, platform)) continue;
+    if (!isKnownAddon(entry.id) || !fits(entry, blender, platform)) continue;
     const release = releaseOf(entry);
     const known = found.get(entry.id);
     if (release && (!known || atLeast(release.version, known.version))) found.set(entry.id, release);
@@ -93,13 +100,64 @@ function newestReleases(entries: readonly Fields[], blender: string, platform: s
   return found;
 }
 
-/** The catalogue's add-ons in the site's answer, the ones the site blocks marked so. */
+/** The known add-ons in the site's answer, the ones the site blocks marked so. */
 export function parseListing(answer: unknown, blender: string, platform: string): Listing {
   if (!isFields(answer) || !Array.isArray(answer.data)) throw problem(AddonProblem.SiteAnswer);
   const blocked = entriesOf(answer.blocklist).flatMap(({ id, reason }) =>
-    isCatalogued(id) ? [[id, { blocked: String(reason ?? "") }] as const] : [],
+    isKnownAddon(id) ? [[id, { blocked: String(reason ?? "") }] as const] : [],
   );
   return Object.fromEntries([...newestReleases(entriesOf(answer.data), blender, platform), ...blocked]);
+}
+
+/** The site's words on one line, cut to what a row or a confirmation can show. */
+const plainWords = (value: unknown, most: number) =>
+  String(value ?? "")
+    .replaceAll(/[\p{Cc}\p{Cf}\s]+/gu, " ")
+    .trim()
+    .slice(0, most);
+
+/** An entry as the catalogue would describe it. */
+function described(entry: Fields, bytes: number): Addon {
+  const permissions = isFields(entry.permissions) ? entry.permissions : {};
+  return {
+    name: plainWords(entry.name, MAX_NAME) || String(entry.id),
+    group: entry.type === LIBRARY_TYPE ? LIBRARY_GROUP : OTHER_GROUP,
+    line: plainWords(entry.tagline, MAX_LINE),
+    blender: String(entry.blender_version_min),
+    bytes,
+    network: Boolean(permissions.network),
+  };
+}
+
+/** How well an entry fits: 0 when a word is in none of its texts; a word its name has whole counts most. */
+function fitOf(entry: Fields, words: readonly string[]): number {
+  const name = `${entry.id} ${entry.name}`.toLowerCase();
+  const all = `${name} ${entry.tagline} ${Array.isArray(entry.tags) ? entry.tags.join(" ") : ""}`.toLowerCase();
+  if (!words.every((word) => all.includes(word))) return 0;
+  const parts = new Set(name.split(/[^\p{L}\p{N}]+/u));
+  const inName = (word: string) => Number(name.includes(word)) + Number(parts.has(word));
+  return words.reduce((sum, word) => sum + inName(word), 1);
+}
+
+/** The site's extensions for this computer that hold every word, the best fit first; blocked ones are left out. */
+export function searchListing(
+  answer: unknown,
+  blender: string,
+  platform: string,
+  query: string,
+): Record<string, Addon> {
+  if (!isFields(answer) || !Array.isArray(answer.data)) throw problem(AddonProblem.SiteAnswer);
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const blocked = new Set(entriesOf(answer.blocklist).map(({ id }) => id));
+  const found = entriesOf(answer.data).flatMap((entry) => {
+    const { id } = entry;
+    if (typeof id !== "string" || !ADDON_ID.test(id) || blocked.has(id) || !fits(entry, blender, platform)) return [];
+    const [release, fit] = [releaseOf(entry), fitOf(entry, words)];
+    const addon = Object.hasOwn(ADDONS, id) ? ADDONS[id] : release && described(entry, release.bytes);
+    return release && fit && addon ? [{ id, fit, addon }] : [];
+  });
+  const best = found.sort((a, b) => b.fit - a.fit || a.addon.name.localeCompare(b.addon.name)).slice(0, MAX_FOUND);
+  return Object.fromEntries(best.map(({ id, addon }) => [id, addon]));
 }
 
 /** The URL a redirect leads to, when it stays on the site's own hosts. */
@@ -136,14 +194,12 @@ async function* bytesOf(response: Response, stopped: AbortSignal): AsyncGenerato
   }
 }
 
-/** Read what the site offers for this Blender, asking as Blender itself does. */
-export async function readListing(
-  fetch: Fetch,
-  blender: string,
-  system: string,
-  signal: AbortSignal,
-): Promise<Listing> {
-  const platform = SITE_PLATFORM[system] ?? system;
+/** How the site names this computer's system; the system's own name when it has none. */
+export const sitePlatform = (system: string) => SITE_PLATFORM[system] ?? system;
+
+/** Read the site's whole listing for this Blender, asking as Blender itself does. */
+export async function readSite(fetch: Fetch, blender: string, system: string, signal: AbortSignal): Promise<unknown> {
+  const platform = sitePlatform(system);
   const query = new URLSearchParams({ platform, blender_version: blender });
   const within = AbortSignal.any([signal, AbortSignal.timeout(LISTING_TIMEOUT_MS)]);
   const response = await answerAt(fetch, `${LISTING_URL}?${query}`, within);
@@ -154,13 +210,16 @@ export async function readListing(
     if (total > MAX_LISTING_BYTES) throw problem(AddonProblem.SiteAnswer);
     chunks.push(chunk);
   }
-  let answer: unknown;
   try {
-    answer = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
   } catch {
     throw problem(AddonProblem.SiteAnswer);
   }
-  return parseListing(answer, blender, platform);
+}
+
+/** Read what the site offers of the known add-ons for this Blender. */
+export async function readListing(fetch: Fetch, blender: string, system: string, signal: AbortSignal) {
+  return parseListing(await readSite(fetch, blender, system, signal), blender, sitePlatform(system));
 }
 
 /** Write the release's archive to the new file `target`; refused when it is not the listing's bytes. */

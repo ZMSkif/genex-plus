@@ -8,7 +8,7 @@ import { rm } from "node:fs/promises";
 import path from "node:path";
 import { checkedCopy, readCopies } from "./addon-copies.ts";
 import {
-  ADDONS,
+  addonOf,
   type AddonSource,
   AddonRuns,
   addonRuns,
@@ -157,6 +157,8 @@ export async function withPack<T>(
 
 /** What to say of the add-ons nobody has tried in a job. */
 export function addonNotes(ids: Iterable<string>): string[] {
-  const untried = [...ids].filter((id) => addonRuns(id).runs === AddonRuns.Unknown).map((id) => ADDONS[id]?.name ?? id);
+  const untried = [...ids]
+    .filter((id) => addonRuns(id).runs === AddonRuns.Unknown)
+    .map((id) => addonOf(id)?.name ?? id);
   return untried.length ? [MESSAGE.Unproven(untried.join(", "))] : [];
 }

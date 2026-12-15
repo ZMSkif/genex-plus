@@ -24,6 +24,7 @@ import { type OwnBlenderDeps, systemDeps } from "./own-blender.ts";
 import { PROVEN } from "./policy.ts";
 import { buildRequest, type RunArguments, type WrapperRequest } from "./request.ts";
 import { type JobResult, parseResult, passed } from "./result.ts";
+import { loadOthers } from "./other-addons.ts";
 import { addonNotes, checkScript, readyAddons, type ScriptArguments, scriptRequest, withPack } from "./script-run.ts";
 
 /** The native runtime plugin.json declares, and its ready state. */
@@ -305,7 +306,9 @@ export function productionBackend(deps: ProductionDeps): PluginActivation {
   async function deskContext(ctx: PluginContext) {
     found ??= await ctx.host(HostService.RuntimeDetect, BLENDER);
     const blender = found.state === RUNTIME_READY ? found : null;
-    return { storage: await ctx.host(HostService.StorageRoot), blender };
+    const storage = await ctx.host(HostService.StorageRoot);
+    await loadOthers(storage);
+    return { storage, blender };
   }
   async function addonList(ctx: PluginContext) {
     const { copies, installed } = await readyAddons({ ...(await deskContext(ctx)), deps });

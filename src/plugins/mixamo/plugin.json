@@ -1,20 +1,110 @@
 {
   "apiVersion": 3,
   "id": "mixamo",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "icon": "icon.svg",
   "name": "Mixamo",
   "publisher": "ZMSkif (local)",
-  "description": "Humanoid characters and animations from Adobe Mixamo, free with your Adobe ID: agents work on mixamo.com in your own signed-in Chrome, download each FBX, and bring it into the game with a provenance record. Mixamo has no API, so nothing is spent and no key is kept.",
+  "description": "Adobe Mixamo's library, free: more than 2,300 humanoid animations and 114 rigged characters. Search by words, look at each one and bring its FBX into the game, with no browser and no sign-in. The game's own character gets its rig in Blender, with the Blender Production plugin. Nothing is spent and no key is kept.",
   "backend": "backend.mjs",
   "capabilities": ["network", "project.write"],
   "network": {
-    "hosts": ["127.0.0.1"]
+    "hosts": ["huggingface.co", "us.aws.cdn.hf.co", "127.0.0.1"]
   },
   "tools": [
     {
+      "name": "search-animations",
+      "description": "Search Mixamo's library of 2,317 humanoid animations (idle, walk, run, jump, dodge, block, hit, death, sword, sword and shield, great sword, axe, bow, rifle, pistol, spells, boxing, dances) by words. Free and read-only, with no browser and no sign-in: always start here when the game needs a humanoid animation. Answers the total and each animation's id, title, description and seconds, the best fit first. Every word must match, so begin with one or two; English or Russian.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "One to three words, e.g. \"sword shield slash\", \"run\", \"death\". Empty lists everything."
+          },
+          "limit": {
+            "type": "number",
+            "description": "Optional: how many to answer, 1 to 60 (20 by default)."
+          },
+          "offset": {
+            "type": "number",
+            "description": "Optional: where to go on from, the `next` of the last answer."
+          }
+        },
+        "required": ["query"]
+      }
+    },
+    {
+      "name": "add-animation",
+      "description": "Download one animation of Mixamo's library and bring it into the game's assets as <name>.fbx with provenance.json: the moving 65-bone Mixamo skeleton at 30 frames a second, without a character. Free, with no browser and no sign-in; under 2 MB and a few seconds. Call it once for each animation the game needs. Read the mixamo skill for the retargeting that plays it on the game's character.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "animation": {
+            "type": "string",
+            "description": "The animation's id exactly as mixamo__search-animations answered it, e.g. Sword_And_Shield_Slash_2."
+          },
+          "name": {
+            "type": "string",
+            "description": "Optional: its name in the game without extension, e.g. hero_slash. Its own name in small letters when left out."
+          }
+        },
+        "required": ["animation"]
+      },
+      "asset": {
+        "kind": "animation",
+        "prompt": "animation",
+        "tool": "Mixamo"
+      }
+    },
+    {
+      "name": "search-characters",
+      "description": "Search Mixamo's 114 rigged and textured humanoid characters (knights, warriors, monsters, soldiers, civilians, the X Bot and Y Bot dummies) by name. Free and read-only, with no browser and no sign-in. Answers each one's id, title and hasAllBones (true when its skeleton has every bone a library animation moves). Names only, so an empty query that lists all 114 often tells more.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "A word of the name, e.g. \"knight\", \"bot\". Empty lists all of them."
+          },
+          "limit": {
+            "type": "number",
+            "description": "Optional: how many to answer, 1 to 60 (20 by default)."
+          },
+          "offset": {
+            "type": "number",
+            "description": "Optional: where to go on from, the `next` of the last answer."
+          }
+        },
+        "required": ["query"]
+      }
+    },
+    {
+      "name": "add-character",
+      "description": "Download one of Mixamo's characters and bring it into the game's assets as <name>.fbx with provenance.json: its mesh, textures and Mixamo skeleton in the rest pose. Free, with no browser and no sign-in; most are 5 to 50 MB, the largest 142 MB. For a stand-in or a side character. A rig for the game's own model is made in Blender instead (the mixamo skill says how).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "character": {
+            "type": "string",
+            "description": "The character's id exactly as mixamo__search-characters answered it, e.g. Y_Bot."
+          },
+          "name": {
+            "type": "string",
+            "description": "Optional: its name in the game without extension, e.g. guard. Its own name in small letters when left out."
+          }
+        },
+        "required": ["character"]
+      },
+      "asset": {
+        "kind": "rigged-model",
+        "prompt": "character",
+        "tool": "Mixamo"
+      }
+    },
+    {
       "name": "downloads",
-      "description": "List the FBX files saved to the person's Downloads folder in the last two hours, newest first. Use it after pressing Download on mixamo.com, to find the file to import.",
+      "description": "List the FBX files saved to the person's Downloads folder in the last two hours, newest first. Only for a file the person saved on mixamo.com itself; animations and characters come from mixamo__add-animation and mixamo__add-character without any of this.",
       "parameters": {
         "type": "object",
         "properties": {}
@@ -22,7 +112,7 @@
     },
     {
       "name": "import-download",
-      "description": "Bring one FBX the browser just saved from Mixamo into the game's assets as <name>.fbx, with provenance.json. Takes only a plain file name from mixamo__downloads, saved in the last two hours. Say whether it is a character (downloaded With Skin) or an animation (Without Skin).",
+      "description": "Bring one FBX just saved from mixamo.com into the game's assets as <name>.fbx, with provenance.json. Takes only a plain file name from mixamo__downloads, saved in the last two hours. Say whether it is a character (downloaded With Skin) or an animation (Without Skin).",
       "parameters": {
         "type": "object",
         "properties": {
@@ -84,17 +174,23 @@
       "reads": ["list_pages", "select_page", "wait_for", "list_console_messages", "get_console_message"],
       "maxTools": 32,
       "callTimeoutMs": 180000,
-      "description": "The person's own Chrome, where they are signed in to Mixamo with their Adobe ID: browse Characters and Animations, upload the game's own humanoid to the auto-rigger, adjust an animation's settings and press the site's own Download button. Needs remote debugging turned on once at chrome://inspect/#remote-debugging; Chrome then asks the person to allow each new connection."
+      "description": "The person's own Chrome on mixamo.com. Rarely needed: the plugin's library has the animations and characters without it, and rigging is done in Blender. Only when the person asks for Mixamo's site itself. Needs remote debugging turned on once at chrome://inspect/#remote-debugging; Chrome then asks the person to allow each new connection."
     }
   ],
   "skills": [
     {
       "name": "mixamo",
-      "summary": "How to get humanoid characters and animations from Adobe Mixamo in the person's signed-in Chrome, rig the game's own character there, and bring the FBX into a Godot game with retargeting. Read before any Mixamo work.",
+      "summary": "How to find humanoid animations and characters in Mixamo's library and bring them into the game, and play them on the game's own character, which is rigged in Blender, in Godot or three.js. Read before any Mixamo work.",
       "file": "skills/mixamo/SKILL.md"
     }
   ],
   "panels": [
+    {
+      "id": "library",
+      "title": "Mixamo library",
+      "file": "library.html",
+      "placement": "project"
+    },
     {
       "id": "browser",
       "title": "Browser",
@@ -106,6 +202,28 @@
   "settings": [],
   "actions": [
     {
+      "name": "find-animations",
+      "label": "Search animations"
+    },
+    {
+      "name": "find-characters",
+      "label": "Search characters"
+    },
+    {
+      "name": "preview",
+      "label": "Preview"
+    },
+    {
+      "name": "add-animation",
+      "label": "Add to game",
+      "native": true
+    },
+    {
+      "name": "add-character",
+      "label": "Add to game",
+      "native": true
+    },
+    {
       "name": "browser-state",
       "label": "Browser state"
     },
@@ -115,5 +233,17 @@
       "native": true
     }
   ],
-  "toolbar": []
+  "toolbar": [
+    {
+      "id": "library",
+      "label": "Mixamo",
+      "ariaLabel": "Mixamo animations and characters",
+      "icon": "play",
+      "requiresProject": true,
+      "target": {
+        "kind": "panel",
+        "id": "library"
+      }
+    }
+  ]
 }

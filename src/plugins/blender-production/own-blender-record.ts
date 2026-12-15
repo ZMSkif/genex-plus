@@ -4,7 +4,7 @@
  */
 import path from "node:path";
 import { atomicWriteJson, readJsonIfExists } from "../../substrate/fsx.ts";
-import { ADDONS } from "./addons.ts";
+import { isKnownAddon } from "./addons.ts";
 
 const RECORD = "own-blender.json";
 
@@ -17,7 +17,7 @@ const readAll = async (storage: string): Promise<Records> =>
 /** What Genex installed in this Blender user folder, by add-on id. */
 export async function readInstalledByGenex(storage: string, folder: string) {
   const records = (await readAll(storage))[folder] ?? {};
-  return Object.fromEntries(Object.entries(records).filter(([id]) => Object.hasOwn(ADDONS, id)));
+  return Object.fromEntries(Object.entries(records).filter(([id]) => isKnownAddon(id)));
 }
 
 /** Note that Genex installed the add-on there. */

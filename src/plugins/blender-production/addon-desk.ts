@@ -4,9 +4,23 @@
  * tool. A press starts one piece of work and answers at once; the page asks how it goes.
  */
 import { AddonProblem, type ProblemFacts, problem, problemOf } from "./addon-problem.ts";
-import { type Fetch, type Listing, readListing } from "./addon-site.ts";
+import { type Fetch, type Listing, readListing, readSite, searchListing, sitePlatform } from "./addon-site.ts";
 import { type AddonCopy, checkedCopy, dropCopy, keepCopy, readCopies } from "./addon-copies.ts";
-import { ADDONS, addonRuns, installedAddons, MIB, officialAddons, RECOMMENDED, TAKES_KEYS } from "./addons.ts";
+import {
+  ADDONS,
+  addonOf,
+  addonRuns,
+  installedAddons,
+  isKnownAddon,
+  knownAddons,
+  LIBRARY_GROUP,
+  MIB,
+  officialAddons,
+  RECOMMENDED,
+  TAKES_KEYS,
+} from "./addons.ts";
+import { rememberOthers } from "./other-addons.ts";
+import { MINUTE_MS } from "../../shared/duration.ts";
 import {
   installInBlender,
   type OwnBlender,
@@ -22,6 +36,7 @@ import { say } from "./words.ts";
 /** The page's add-on actions, as plugin.json declares them. */
 export const AddonAction = {
   State: "addons",
+  Find: "addons-find",
   Check: "addons-check",
   Stop: "addons-stop",
   Add: "addons-add",
@@ -33,6 +48,10 @@ export type AddonAction = (typeof AddonAction)[keyof typeof AddonAction];
 
 /** How many add-ons a confirmation names one by one. */
 const NAMED_IN_REVIEW = 30;
+/** The longest search, and how long the site's listing is searched again without asking for it anew. */
+const MAX_QUERY = 80;
+const LISTING_FRESH_MS = 10 * MINUTE_MS;
+const SEARCH_TIMEOUT_MS = MINUTE_MS;
 
 /** What went wrong with one add-on, or with all of them when no add-on is named. */
 interface Failure {
@@ -65,11 +84,10 @@ export interface DeskDeps extends OwnBlenderDeps {
   inTurn<T>(signal: AbortSignal, work: () => Promise<T>): Promise<T>;
 }
 
-/** The catalogue ids a press names, each once. */
+/** The known ids a press names, each once. */
 function chosen(value: unknown): string[] {
   const ids = Array.isArray(value) ? value : [];
-  const isKnown = (id: unknown): id is string => typeof id === "string" && Object.hasOwn(ADDONS, id);
-  if (!ids.length || !ids.every(isKnown) || new Set(ids).size !== ids.length) throw problem(AddonProblem.Choice);
+  if (!ids.length || !ids.every(isKnownAddon) || new Set(ids).size !== ids.length) throw problem(AddonProblem.Choice);
   return ids;
 }
 
@@ -101,19 +119,23 @@ async function addCopy(context: DeskContext, deps: DeskDeps, listing: Listing, i
   if (kept?.sha256 !== release.sha256) await keepCopy(context.storage, id, release, deps.fetch, signal);
 }
 
-/** Every catalogue add-on with its two states: Genex's copy, and what is in the person's own Blender. */
+/** Whether the add-on is an asset library, whose switch Blender keeps elsewhere than an add-on's. */
+const isLibrary = (id: string) => addonOf(id)?.group === LIBRARY_GROUP;
+
+/** Every known add-on with its two states: Genex's copy, and what is in the person's own Blender. */
 async function addonStates(context: DeskContext, deps: OwnBlenderDeps) {
   const own = await ownBlender(context.blender, deps);
   const copies = await readCopies(context.storage);
   const installed = own ? await installedAddons(officialAddons(own.folder)) : {};
   const on = own && (await switchedOn(own.folder, Object.keys(installed)));
   const ours = own ? await readInstalledByGenex(context.storage, own.folder) : {};
-  const isOn = (id: string) => (on ? { on: on.has(id) } : {});
-  const addons = Object.entries(ADDONS).map(([id, addon]) => ({
+  const isOn = (id: string) => (on && !isLibrary(id) ? { on: on.has(id) } : {});
+  const addons = knownAddons().map(([id, addon]) => ({
     id,
     ...addon,
     ...addonRuns(id),
     recommended: RECOMMENDED.includes(id),
+    catalogued: Object.hasOwn(ADDONS, id),
     ...(Object.hasOwn(TAKES_KEYS, id) ? { takesKeys: TAKES_KEYS[id] } : {}),
     ...(copies[id] ? { copy: copies[id].version } : {}),
     ...(installed[id] ? { mine: { version: installed[id], ...isOn(id), byGenex: id in ours } } : {}),
@@ -121,10 +143,49 @@ async function addonStates(context: DeskContext, deps: OwnBlenderDeps) {
   return { blender: own ? { version: own.version, folder: own.folder } : null, addons };
 }
 
+/** Search the whole site; what is found is known from then on, so that a press can name it. */
+function siteSearch(deps: DeskDeps) {
+  let site: { answer: unknown; blender: string; at: number } | null = null;
+  return async (context: DeskContext, query: unknown) => {
+    const blender = context.blender?.version;
+    if (!blender) throw problem(AddonProblem.NoBlender);
+    const words = typeof query === "string" ? query.trim().slice(0, MAX_QUERY) : "";
+    if (!words) return [];
+    // Asked for once in a while: a person searches several times in a row.
+    const isFresh = site?.blender === blender && Date.now() - site.at < LISTING_FRESH_MS;
+    if (!site || !isFresh)
+      site = {
+        answer: await readSite(deps.fetch, blender, deps.system, AbortSignal.timeout(SEARCH_TIMEOUT_MS)),
+        blender,
+        at: Date.now(),
+      };
+    const found = searchListing(site.answer, blender, sitePlatform(deps.system), words);
+    const beyond = Object.entries(found).filter(([id]) => !Object.hasOwn(ADDONS, id));
+    if (beyond.length) {
+      const { addons } = await addonStates(context, deps);
+      const inUse = new Set(addons.filter(({ copy, mine }) => copy || mine).map(({ id }) => id));
+      await rememberOthers(context.storage, Object.fromEntries(beyond), inUse);
+    }
+    return Object.keys(found);
+  };
+}
+
+/** Put Genex's checked copy of an add-on into the person's own Blender. */
+async function installCopy(context: DeskContext, deps: DeskDeps, own: OwnBlender, asked: { id: string; on: boolean }) {
+  const { id, on } = asked;
+  const copy = (await readCopies(context.storage))[id] as AddonCopy;
+  const archive = await checkedCopy(context.storage, id, copy);
+  const addon = { id, version: copy.version, archive, on };
+  const { isOn, log } = await installInBlender(own, context.storage, deps, addon);
+  await rememberInstalled(context.storage, own.folder, id, copy.version);
+  if (on && isOn === false && !isLibrary(id)) throw problem(AddonProblem.NotSwitchedOn, { log });
+}
+
 /** The desk: one per running backend. */
 export function addonDesk(deps: DeskDeps) {
   let work: Work | null = null;
   let stopper = new AbortController();
+  const search = siteSearch(deps);
 
   /** Do `step` for each add-on in turn; one that fails is noted and the next goes on. */
   async function each(current: Work, step: (id: string) => Promise<void>) {
@@ -178,12 +239,7 @@ export function addonDesk(deps: DeskDeps) {
       const offered = await listingFor(context, deps, stopper.signal);
       await each(current, async (id) => {
         await addCopy(context, deps, offered, id, stopper.signal);
-        const copy = (await readCopies(context.storage))[id] as AddonCopy;
-        const archive = await checkedCopy(context.storage, id, copy);
-        const addon = { id, version: copy.version, archive, on: on.includes(id) };
-        const { isOn, log } = await installInBlender(own, context.storage, deps, addon);
-        await rememberInstalled(context.storage, own.folder, id, copy.version);
-        if (addon.on && isOn === false) throw problem(AddonProblem.NotSwitchedOn, { log });
+        await installCopy(context, deps, own, { id, on: on.includes(id) });
       });
     });
   }
@@ -202,8 +258,10 @@ export function addonDesk(deps: DeskDeps) {
     );
   }
 
-  const presses: Record<AddonAction, (args: Record<string, unknown>, context: DeskContext) => Promise<void>> = {
+  type Press = (args: Record<string, unknown>, context: DeskContext) => Promise<string[] | void>;
+  const presses: Record<AddonAction, Press> = {
     [AddonAction.State]: async () => undefined,
+    [AddonAction.Find]: ({ query }, context) => search(context, query),
     // Asked before the confirmation, so the person is not asked about work that can't start.
     [AddonAction.Check]: async (_args, context) => {
       await needOwnBlender(context, deps);
@@ -230,13 +288,17 @@ export function addonDesk(deps: DeskDeps) {
 
     /** Do what the press asks; a refusal comes back as its code, which the page says in the person's language. */
     async act(action: AddonAction, args: Record<string, unknown>, context: DeskContext) {
+      let found: string[] | undefined;
       const refusal = await presses[action](args, context).then(
-        () => null,
+        (ids) => {
+          found = ids ?? undefined;
+          return null;
+        },
         (error: unknown) => problemOf(error),
       );
       // Taken before the states are read: work that ends meanwhile is told as ended only with its new states.
       const progress = structuredClone(work);
-      return { ...(await addonStates(context, deps)), work: progress, refusal };
+      return { ...(await addonStates(context, deps)), work: progress, refusal, ...(found ? { found } : {}) };
     },
   };
 }
@@ -255,7 +317,7 @@ const megabytes = (bytes: number) => Math.max(0.1, Math.round((bytes / MIB) * 10
 /** The add-ons by name and size and whether they are switched on, the many past the first ones as a count. */
 function namedAddons(ids: readonly string[], on: readonly string[] = []): string {
   const lines = ids.slice(0, NAMED_IN_REVIEW).map((id) => {
-    const facts = { name: ADDONS[id]?.name ?? id, size: megabytes(ADDONS[id]?.bytes ?? 0) };
+    const facts = { name: addonOf(id)?.name ?? id, size: megabytes(addonOf(id)?.bytes ?? 0) };
     return on.includes(id) ? say("{name}: {size} MB, switched on at once", facts) : say("{name}: {size} MB", facts);
   });
   const more = ids.length - lines.length;
@@ -265,7 +327,7 @@ function namedAddons(ids: readonly string[], on: readonly string[] = []): string
 /** A confirmation's question and the plain facts under it. */
 function reviewWords(action: string, ids: readonly string[], on: readonly string[], own: OwnBlender | null) {
   const count = ids.length;
-  const size = megabytes(ids.reduce((sum, id) => sum + (ADDONS[id]?.bytes ?? 0), 0));
+  const size = megabytes(ids.reduce((sum, id) => sum + (addonOf(id)?.bytes ?? 0), 0));
   const version = own?.version ?? "";
   if (action === AddonAction.Add)
     return {

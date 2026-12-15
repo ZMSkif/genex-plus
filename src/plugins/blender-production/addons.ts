@@ -30,6 +30,29 @@ export interface Addon {
 /** The catalogue by add-on id. */
 export const ADDONS = catalogJson as Readonly<Record<string, Addon>>;
 
+/** The group of Blender's asset libraries, which the site lists as another kind of extension. */
+export const LIBRARY_GROUP = "libraries";
+/** The group of add-ons the person found on the site, beyond the catalogue. */
+export const OTHER_GROUP = "other";
+/** An id on the official site: one plain folder name. */
+export const ADDON_ID = /^[A-Za-z][A-Za-z0-9_]{0,79}$/;
+
+/** The add-ons beyond the catalogue that this plugin's storage knows (`other-addons.ts` reads them there). */
+const others = new Map<string, Addon>();
+
+/** Take these as the add-ons known beyond the catalogue. */
+export function setOtherAddons(known: Readonly<Record<string, Addon>>): void {
+  others.clear();
+  for (const [id, addon] of Object.entries(known)) if (!Object.hasOwn(ADDONS, id)) others.set(id, addon);
+}
+
+/** One add-on of the catalogue or beyond it; undefined for an unknown id. */
+export const addonOf = (id: string): Addon | undefined => (Object.hasOwn(ADDONS, id) ? ADDONS[id] : others.get(id));
+/** Whether the id is a known add-on's. */
+export const isKnownAddon = (id: unknown): id is string => typeof id === "string" && addonOf(id) !== undefined;
+/** Every known add-on, the catalogue's first. */
+export const knownAddons = (): Array<[string, Addon]> => [...Object.entries(ADDONS), ...others];
+
 /** How an add-on does in a job, which has neither a window nor the game's project. */
 export const AddonRuns = {
   Background: "background",
@@ -59,14 +82,35 @@ const KNOWN: Readonly<Record<string, readonly [AddonRuns, string?]>> = {
 /** Groups no job has a use for, with the reason: what they add is only there in Blender's window. */
 const WINDOW_GROUPS: Readonly<Record<string, string>> = {
   window: "it changes Blender's own window",
-  libraries: "it is a library Blender downloads from while you work in its window",
+  [LIBRARY_GROUP]: "it is a library Blender downloads from while you work in its window",
 };
 
 /**
- * The set the page offers first: small, with no network use, one or two for each step a Godot game's
- * model goes through.
+ * The set for making a game, which the page offers first and whole: an add-on or more for each step a
+ * character or a prop goes through, from retopology to export. Rigify comes with Blender.
  */
 export const RECOMMENDED: readonly string[] = [
+  "PolyQuilt_Fork",
+  "EdgeFlow",
+  "bsurfaces_gpl_edition",
+  "mio3_uv",
+  "univ",
+  "uvgami",
+  "ucupaint",
+  "material_utilities",
+  "thebetterbaker",
+  "sequenced_bake",
+  "cloudrig",
+  "mixamo_rig",
+  "mesh_data_transfer",
+  "bulletproof_retarget",
+  "pose_shape_keys",
+  "clothdrop_reborn",
+  "lodify_optimizer",
+  "sprite_sheet_maker",
+  "goblend",
+  "act_game_asset_creation_toolset",
+  "easymesh_batch_exporter",
   "omi_physics_body_gltf_extension",
   "godot_path3d_export",
   "autopivotbaker",
@@ -148,7 +192,7 @@ const refuse = (message: string, code: AddonRefusal) => Object.assign(new Error(
 export function addonRuns(id: string): { runs: AddonRuns; why?: string } {
   const known = KNOWN[id];
   if (known) return { runs: known[0], ...(known[1] ? { why: known[1] } : {}) };
-  const window = WINDOW_GROUPS[ADDONS[id]?.group ?? ""];
+  const window = WINDOW_GROUPS[addonOf(id)?.group ?? ""];
   return window ? { runs: AddonRuns.WindowOnly, why: window } : { runs: AddonRuns.Unknown };
 }
 
@@ -177,11 +221,9 @@ export async function installedVersion(folder: string, id: string): Promise<stri
   return field(manifest, "id") === id ? (field(manifest, "version") ?? null) : null;
 }
 
-/** Every catalogue add-on the folder holds, with its version. */
+/** Every known add-on the folder holds, with its version. */
 export async function installedAddons(folder: string): Promise<Record<string, string>> {
-  const found = await Promise.all(
-    Object.keys(ADDONS).map(async (id) => [id, await installedVersion(folder, id)] as const),
-  );
+  const found = await Promise.all(knownAddons().map(async ([id]) => [id, await installedVersion(folder, id)] as const));
   return Object.fromEntries(found.filter((entry): entry is readonly [string, string] => entry[1] !== null));
 }
 
@@ -192,7 +234,7 @@ export function chooseAddons(names: readonly string[], installed: Readonly<Recor
   const builtIn = chosen.filter((id) => BUILT_IN_ADDONS.includes(id));
   const official = chosen.filter((id) => !BUILT_IN_ADDONS.includes(id));
   for (const id of official) {
-    if (!Object.hasOwn(ADDONS, id)) throw refuse(MESSAGE.Unknown(id), AddonRefusal.Unknown);
+    if (!isKnownAddon(id)) throw refuse(MESSAGE.Unknown(id), AddonRefusal.Unknown);
     const { runs, why = "" } = addonRuns(id);
     if (runs === AddonRuns.WindowOnly) throw refuse(MESSAGE.Runs(id, why), AddonRefusal.WindowOnly);
     if (runs === AddonRuns.NeedsProject) throw refuse(MESSAGE.Runs(id, why), AddonRefusal.NeedsProject);

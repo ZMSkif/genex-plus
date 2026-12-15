@@ -13,7 +13,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import type { PluginContext } from "../../src/plugin-sdk/index.d.ts";
 import { AddonAction } from "../../src/plugins/blender-production/addon-desk.ts";
 import { parseListing } from "../../src/plugins/blender-production/addon-site.ts";
-import { ADDONS, AddonRuns, addonRuns, RECOMMENDED } from "../../src/plugins/blender-production/addons.ts";
+import { ADDONS, RECOMMENDED } from "../../src/plugins/blender-production/addons.ts";
 import { productionBackend } from "../../src/plugins/blender-production/backend.ts";
 import { ownBlender } from "../../src/plugins/blender-production/own-blender.ts";
 import type { PluginManifest } from "../../src/shared/plugins.ts";
@@ -71,9 +71,11 @@ async function computer(
     running?: () => boolean | null;
     command?: (start: Start, folder: string) => Promise<void>;
     program?: string;
+    /** A computer that was there before, to start the plugin on again. */
+    root?: string;
   } = {},
 ) {
-  const root = await tmpDir("baddons-page-");
+  const root = options.root ?? (await tmpDir("baddons-page-"));
   const program = options.program ?? path.join(root, "Blender 5.3", "blender.exe");
   const home = path.join(root, "home");
   const folder = path.join(home, "AppData/Roaming/Blender Foundation/Blender/5.3");
@@ -155,6 +157,7 @@ describe("what the official site offers", () => {
     ["one whose limit is still ahead", { blender_version_max: "5.4.0" }, true],
     ["one for this system among others", { platforms: ["linux-x64", "windows-x64"] }, true],
     ["one for another system", { platforms: ["macos-arm64"] }, false],
+    ["an asset library", { type: "asset-library" }, true],
     ["a theme", { type: "theme" }, false],
     ["an archive on another host", { archive_url: "https://example.com/a.zip" }, false],
     ["an archive on a host that only looks alike", { archive_url: `${SITE}.example.com/a.zip` }, false],
@@ -544,13 +547,72 @@ describe("who may change add-ons", () => {
       assert.deepEqual([c.starts.length, c.asked.length, existsSync(c.storage)], [0, 0, false]);
     });
 
-  it("recommends only add-ons of the catalogue that a job can use without the network", () => {
-    for (const id of RECOMMENDED) {
-      assert.equal(ADDONS[id]?.network, false, id);
-      assert.ok(
-        [AddonRuns.Background, AddonRuns.Unknown].some((runs) => runs === addonRuns(id).runs),
-        id,
-      );
-    }
+  it("offers first an add-on for each step of a game's character, all of them in the catalogue", () => {
+    assert.equal(new Set(RECOMMENDED).size, RECOMMENDED.length);
+    for (const id of RECOMMENDED) assert.ok(ADDONS[id], id);
+    const groups = new Set(RECOMMENDED.map((id) => ADDONS[id]?.group));
+    const steps = "retopology uv materials baking rigging weights animation clothing-and-hair lod export".split(" ");
+    for (const step of steps) assert.ok(groups.has(step), step);
+  });
+});
+
+describe("searching the whole site", () => {
+  const STRANGER = "shiny_new_tool";
+  const strange = (more: Record<string, unknown> = {}) =>
+    entry(STRANGER, { name: "Shiny New Tool", tagline: "Polishes\nswords", tags: ["Mesh"], ...more });
+
+  it("finds an add-on beyond the catalogue, which can then be installed and is still known after a restart", async () => {
+    const c = await computer({ entries: [entry(LOD), strange()] });
+    assert.ok((await c.press(AddonAction.Install, [STRANGER])).refusal, "unknown before the search");
+    const { found } = (await c.act(AddonAction.Find, { query: "polishes SWORDS" })) as State & { found: string[] };
+    assert.deepEqual(found, [STRANGER]);
+    const review = await c.review(AddonAction.Install, [STRANGER]);
+    assert.match(review.detail ?? "", /Shiny New Tool/);
+    const state = await c.press(AddonAction.Install, [STRANGER]);
+    assert.deepEqual(state.work?.failures, []);
+    assert.equal(stateOf(state, STRANGER).mine?.byGenex, true);
+    const again = await computer({ root: c.root });
+    assert.equal(stateOf(await again.act(AddonAction.State), STRANGER).mine?.version, "1.2.0");
+  });
+
+  it("finds the catalogue's own too, best fit first, and asks the site once for several searches", async () => {
+    const c = await computer({ entries: [entry(LOD, { name: "LODGen" }), strange({ tagline: "beside lodgen" })] });
+    const search = async (query: string) =>
+      ((await c.act(AddonAction.Find, { query })) as State & { found?: string[] }).found;
+    assert.deepEqual(await search("lodgen"), [LOD, STRANGER]);
+    assert.deepEqual(await search("shiny"), [STRANGER]);
+    assert.deepEqual(await search("trombone"), []);
+    assert.deepEqual(await search("  "), []);
+    assert.equal(c.asked.length, 1);
+  });
+
+  it("puts a name that has the word whole before one that only holds its letters", async () => {
+    const trigger = entry("audio_trigger", { name: "Audio Trigger" });
+    const c = await computer({ entries: [trigger, entry("my_rig", { name: "My Rig" })] });
+    const { found } = (await c.act(AddonAction.Find, { query: "rig" })) as State & { found: string[] };
+    assert.deepEqual(found, ["my_rig", "audio_trigger"]);
+  });
+
+  const passedOver: Array<[string, object[], object[]]> = [
+    ["a theme", [strange({ type: "theme" })], []],
+    ["one the site blocks", [strange()], [{ id: STRANGER, reason: "harmful" }]],
+    ["one for a newer Blender", [strange({ blender_version_min: "6.0.0" })], []],
+    ["one whose archive is elsewhere", [strange({ archive_url: "https://example.com/a.zip" })], []],
+    ["an id that is a path", [strange({ id: "../../config" })], []],
+    ["an id of every object", [strange({ id: "__proto__" })], []],
+  ];
+  for (const [what, entries, blocklist] of passedOver)
+    it(`passes over ${what}`, async () => {
+      const c = await computer({ entries, blocklist });
+      const state = (await c.act(AddonAction.Find, { query: "shiny" })) as State & { found: string[] };
+      assert.deepEqual(state.found, []);
+    });
+
+  it("installs an asset library, and does not call it switched off", async () => {
+    const id = "poly_haven";
+    const c = await computer({ entries: [entry(id, { type: "asset-library" })], command: undefined });
+    const state = await c.press(AddonAction.Install, [id], [id]);
+    assert.deepEqual(state.work?.failures, []);
+    assert.equal(stateOf(state, id).mine?.on, undefined);
   });
 });

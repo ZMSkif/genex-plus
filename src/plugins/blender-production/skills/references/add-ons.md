@@ -23,6 +23,10 @@ else's program. Take an add-on when it does a step in one call that would cost y
 | Terrain | `antlandscape`: `mesh.landscape_add()`, `mesh.eroder()` | `skills/terrain` |
 | Trees | `sapling_tree_gen`: `curve.tree_add()` | instances with `skills/scatter` |
 | Tidy weights | `easyweight`: `object.delete_empty_deform_vgroups()`, `object.symmetrize_vertex_weights()` | `skills/bind_mesh`, then `skills/rig_check` |
+| Weights, UVs or shape keys from one mesh to another | `mesh_data_transfer`: on the mesh that receives, set `object.mesh_data_transfer_object.mesh_source` and `.attributes_to_transfer = "VERTEX_GROUPS"`, then `object.transfer_mesh_data()` | a Data Transfer modifier, or `skills/garment` for clothes |
+| A rig with many controls | `cloudrig`: `object.cloudrig_metarig_add(metarig_name="META-Cloud_Human")`, move its bones onto the joints, then with it active `pose.cloudrig_generate()` | `skills/rigify_build` |
+| Controls over a Mixamo skeleton | `mixamo_rig`, with the armature active: `mr.make_rig(bake_anim=True, ik_arms=True, ik_legs=True)`, and `mr.bake_anim()` to put the motion back on its bones | `skills/rigify_build` with `skills/retarget` |
+| Move clips between skeletons | `bulletproof_retarget`: in `scene.bp_retarget` set `source`, `target` and `root_motion` (`FULL`, `IN_PLACE`, `NONE`), then `bpr.auto_map()` and `bpr.retarget()`; `use_batch = True` takes every clip. `bpr.create_mixamo()` makes a skeleton with Mixamo's names in the source's proportions | `skills/retarget`, one clip at a time |
 | Keep shape keys through modifiers | `apply_modifiers_with_shape_keys`: `object.apply_modifiers_with_shape_keys()` | `skills/apply_stack` on a mesh without keys |
 | Collision shapes inside the `.glb` for Godot | `omi_physics_body_gltf_extension`: set `object.omi_physics_props.is_collision = True`, then export glTF as usual | Godot's own `-col`, `-convcol` name endings |
 | A curve as a Godot `Path3D` | `godot_path3d_export`: it adds to the glTF export, there is nothing to call | sample the curve and write its points to `.json` |

@@ -57,7 +57,28 @@
   <section class="group" aria-labelledby="addons-title" id="addons" hidden>
     <h3 id="addons-title" class="label" data-t>Add-ons</h3>
     <p class="quiet small" data-t>Extra tools from Blender's official site. “For agents” keeps a checked copy in Genex for their scripts. “In my Blender” installs it in your own Blender, for your own work. The two do not depend on each other.</p>
+    <div class="block" id="no-own" hidden>
+      <div class="pad">
+        <div class="state" data-tone="warn"><span class="dot"></span><span class="said" data-t>There is no Blender of your own on this computer yet.</span></div>
+        <p class="quiet small" data-t>Install Blender 5.2 or newer from blender.org and press “Check again” above. Genex then installs the add-ons in it for you. Until then you can add them for agents, who use the Blender that Genex downloads.</p>
+      </div>
+    </div>
     <div class="block">
+      <div class="pad">
+        <div class="actions">
+          <button type="button" id="pick-set"></button>
+          <button type="button" id="pick-all" class="quiet"></button>
+        </div>
+        <div class="field">
+          <label for="query" data-t>Find any other add-on on extensions.blender.org</label>
+          <input id="query" type="search" autocomplete="off" spellcheck="false" maxlength="80" placeholder="rig, retopology, hair…" data-t="placeholder" />
+        </div>
+        <p class="quiet small" id="search-said" role="status" hidden></p>
+      </div>
+      <details id="found" open hidden>
+        <summary><span data-t>Found on the site</span></summary>
+        <ul id="found-list"></ul>
+      </details>
       <div id="groups"></div>
       <div class="foot stick">
         <p class="quiet small said" id="picked" role="status"></p>
@@ -154,9 +175,13 @@
     const REFRESH_MS = 2000;
     const MIB = 1024 * 1024;
     const RECOMMENDED = "recommended";
+    /** The add-ons beyond the catalogue that were added on this page. */
+    const ADDED = "added";
+    const SEARCH_REST_MS = 500;
     /** The catalogue's groups in the order a game's model goes through them, what Godot needs first. */
     const GROUPS = [
-      [RECOMMENDED, t("Recommended to start with")],
+      [RECOMMENDED, t("The set for making a game")],
+      [ADDED, t("Added from the site")],
       ["export", t("Export and Godot")],
       ["modeling", t("Modelling")],
       ["sculpting", t("Sculpting")],
@@ -183,6 +208,8 @@
     let addons = [];
     let working = false;
     let asking = false;
+    let hasOwnBlender = false;
+    let found = [];
 
     const make = (tag, className, words) => {
       const element = document.createElement(tag);
@@ -192,9 +219,14 @@
     };
     const nameOf = (id) => addons.find((addon) => addon.id === id)?.name ?? id;
     const canRun = (addon) => addon.runs !== "window-only" && addon.runs !== "needs-project";
+    const isIn = (group, addon) => {
+      if (group === RECOMMENDED) return addon.recommended;
+      if (group === ADDED) return !addon.catalogued && Boolean(addon.copy || addon.mine);
+      return addon.catalogued && addon.group === group;
+    };
     const membersOf = (group) =>
       addons
-        .filter((addon) => (group === RECOMMENDED ? addon.recommended : addon.group === group))
+        .filter((addon) => isIn(group, addon))
         .sort((a, b) => GODOT_FIRST.includes(b.id) - GODOT_FIRST.includes(a.id) || a.name.localeCompare(b.name));
     const sizeOf = (some) => number.format(Math.max(0.1, some.reduce((sum, { bytes }) => sum + bytes, 0) / MIB));
 
@@ -203,7 +235,7 @@
       const chosen = addons.filter(({ id }) => picked.has(id));
       return {
         add: chosen.filter(canRun),
-        install: chosen.filter(({ mine }) => !mine),
+        install: hasOwnBlender ? chosen.filter(({ mine }) => !mine) : [],
         drop: chosen.filter(({ copy }) => copy),
         remove: chosen.filter(({ mine }) => mine?.byGenex),
       };
@@ -362,10 +394,70 @@
       $("addons-error").textContent = failureWords(work.failures);
     }
 
+    /** A button that ticks all of these, and what they come to. */
+    function showSet(button, words, some) {
+      button.textContent = words({ count: some.length, size: sizeOf(some) });
+      button.onclick = () => {
+        const ids = some.map(({ id }) => id);
+        pick(ids, !ids.every((id) => picked.has(id)));
+      };
+    }
+
+    /** Draw a group again when it has gained or lost a member; the person's open ones stay open. */
+    function showGroups() {
+      const drawn = new Map([...$("groups").children].map((box) => [box.dataset.group, box]));
+      const boxes = GROUPS.filter(([group]) => membersOf(group).length).map((entry) => {
+        const box = drawn.get(entry[0]);
+        const ids = membersOf(entry[0]).map(({ id }) => id).join();
+        if (box?.dataset.ids === ids) return box;
+        const next = groupOf(entry);
+        next.dataset.ids = ids;
+        next.open = box?.open ?? next.open;
+        return next;
+      });
+      const isSame = boxes.length === drawn.size && boxes.every((box, at) => box === $("groups").children[at]);
+      if (!isSame) $("groups").replaceChildren(...boxes);
+    }
+
+    function showFound(ids) {
+      found = ids;
+      const some = ids.map((id) => addons.find((addon) => addon.id === id)).filter(Boolean);
+      $("found").hidden = !some.length;
+      $("found-list").replaceChildren(...some.map(rowOf));
+      const isAsked = Boolean($("query").value.trim());
+      $("search-said").hidden = !isAsked;
+      if (isAsked) $("search-said").textContent = some.length ? t("{count, plural, one {# add-on found} other {# add-ons found}}. Tick the ones you want.", { count: some.length }) : t("The site has nothing for these words and your Blender.");
+      showStates();
+      showPicked();
+    }
+
+    let searches = 0;
+    async function search() {
+      const mine = ++searches;
+      const query = $("query").value.trim();
+      if (!query) return showFound([]);
+      $("search-said").hidden = false;
+      $("search-said").textContent = t("Searching the site…");
+      try {
+        const state = await studioPlugin.call("action", "addons-find", { query });
+        if (closed || mine !== searches) return;
+        showAddons({ ...state, refusal: null });
+        if (state.refusal) $("search-said").textContent = problemWords(state.refusal);
+        else showFound(state.found ?? []);
+      } catch (error) {
+        if (mine === searches) $("search-said").hidden = true;
+        failed(error);
+      }
+    }
+
     function showAddons(state) {
       addons = state.addons;
+      hasOwnBlender = Boolean(state.blender);
       $("addons").hidden = false;
-      if (!$("groups").childElementCount) $("groups").append(...GROUPS.filter(([group]) => membersOf(group).length).map(groupOf));
+      $("no-own").hidden = hasOwnBlender;
+      showGroups();
+      showSet($("pick-set"), (facts) => t("Choose the set for making a game: {count}, {size} MB", facts), membersOf(RECOMMENDED));
+      showSet($("pick-all"), (facts) => t("Choose everything: {count}, {size} MB", facts), addons.filter(({ catalogued }) => catalogued));
       $("mine").textContent = state.blender
         ? t("Your own Blender is {version}. Close it before you install or remove. “On” is what its settings said when Blender last saved them.", state.blender)
         : "";
@@ -404,6 +496,11 @@
       }
     }
 
+    let rest = 0;
+    $("query").addEventListener("input", () => {
+      clearTimeout(rest);
+      rest = setTimeout(() => void search(), SEARCH_REST_MS);
+    });
     $("add").onclick = () => press("addons-add", targets().add);
     $("install").onclick = () => {
       const { install } = targets();

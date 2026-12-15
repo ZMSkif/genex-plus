@@ -1,6 +1,6 @@
 /** What `list-tools` answers: the catalogue as an agent needs it, without what the plugin decides itself. */
 import type { AddonCopy } from "./addon-copies.ts";
-import { ADDONS, AddonRuns, addonRuns, BUILT_IN_ADDONS } from "./addons.ts";
+import { ADDONS, AddonRuns, addonRuns, BUILT_IN_ADDONS, isKnownAddon, knownAddons } from "./addons.ts";
 import { quoted } from "./game-files.ts";
 import {
   CATALOG,
@@ -31,7 +31,7 @@ const MESSAGE = {
   CanSave: "keeps no scene unless save is true",
   Untested: "nobody has checked its results inside Genex: check what it makes with particular care",
   Addons:
-    "run-script takes these ids in addons. One without ready is not on this computer: only the person adds it, in Settings, Plugins, Blender Production, Add-ons. You may propose a set; never ask for more than the task needs.",
+    "run-script takes these ids in addons. One without ready is not on this computer: only the person adds it, in Settings, Plugins, Blender Production, Add-ons. There they can also search the whole of extensions.blender.org for one that is not in this list. You may propose a set; never ask for more than the task needs.",
   OneTool: "Pass tool for one tool's arguments before its first run.",
 } as const;
 
@@ -52,16 +52,18 @@ export function listTools(pack: string) {
 
 /** Every add-on a script may name, with the version that is ready on this computer. */
 export function listAddons(copies: Readonly<Record<string, AddonCopy>>, installed: Readonly<Record<string, string>>) {
-  const addons = Object.entries(ADDONS).map(([id, { name, group, line }]) => {
+  const addons = knownAddons().flatMap(([id, { name, group, line }]) => {
     const ready = copies[id]?.version ?? installed[id];
-    return { id, name, group, line, ...addonRuns(id), ...(ready ? { ready } : {}) };
+    // Beyond the catalogue only what the person added counts, not all a search of theirs found.
+    if (!ready && !Object.hasOwn(ADDONS, id)) return [];
+    return [{ id, name, group, line, ...addonRuns(id), ...(ready ? { ready } : {}) }];
   });
   return { addons, comeWithBlender: BUILT_IN_ADDONS, next: MESSAGE.Addons };
 }
 
 /** The ids of the add-ons a script can use now: ready on this computer, and not known to fail in a job. */
 export function usableAddons(copies: Readonly<Record<string, AddonCopy>>, installed: Readonly<Record<string, string>>) {
-  const ready = Object.keys({ ...installed, ...copies }).filter((id) => Object.hasOwn(ADDONS, id));
+  const ready = Object.keys({ ...installed, ...copies }).filter(isKnownAddon);
   const cannotRun: readonly string[] = [AddonRuns.WindowOnly, AddonRuns.NeedsProject];
   return ready.filter((id) => !cannotRun.includes(addonRuns(id).runs)).sort();
 }

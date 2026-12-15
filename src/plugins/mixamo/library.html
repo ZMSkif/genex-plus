@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<!-- STUDIO_PANEL_FONTS -->
+<!-- STUDIO_PANEL_LOOK -->
+<style>
+  /* The animations as film tiles, in the look's own colours: a tile one step above the block. */
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:10px;margin:0;padding:14px 16px;list-style:none}
+  .tile{display:grid;grid-template-rows:auto 1fr;min-width:0;overflow:hidden;background:var(--tile);border-radius:12px}
+  .tile .film{display:grid;place-items:center;width:100%;aspect-ratio:1;background:var(--field);font-size:12px;line-height:16px;color:var(--quiet)}
+  .tile video,.tile img{display:block;width:100%;height:100%;object-fit:cover}
+  .tile .meta{display:grid;gap:6px;align-content:start;padding:10px}
+  .tile .name{font-size:13px;line-height:18px;overflow-wrap:anywhere}
+  .tile .where{font-size:12px;line-height:16px;color:var(--quiet);overflow-wrap:anywhere}
+  .tile button{justify-self:start}
+  .tile .where.error{color:var(--err)}
+  .tiles:empty{display:none}
+  .quick[hidden],.field[hidden]{display:none}
+  .quick{display:flex;flex-wrap:wrap;gap:6px}
+</style>
+</head>
+<body>
+<main>
+  <div class="intro" data-panel-head>
+    <h2>Mixamo</h2>
+    <p class="quiet" data-t>More than 2,300 humanoid animations and 114 rigged characters from Adobe Mixamo, free and without signing in. Add brings one into this game as an FBX; agents can search and add them too.</p>
+  </div>
+  <section class="group" aria-labelledby="search-title">
+    <h3 id="search-title" class="label" data-t>Search</h3>
+    <div class="block">
+      <div class="pad">
+        <div class="field">
+          <label for="kind" data-t>Look for</label>
+          <select id="kind">
+            <option value="animation" data-t>Animations</option>
+            <option value="character" data-t>Characters</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="query" data-t>Words</label>
+          <input id="query" type="search" autocomplete="off" spellcheck="false" maxlength="120" placeholder="sword shield slash, run, knight…" data-t="placeholder" />
+        </div>
+        <div class="quick" id="quick"></div>
+        <div class="field" id="view-field">
+          <label for="view" data-t>Seen from</label>
+          <select id="view">
+            <option value="front" data-t>Front</option>
+            <option value="left" data-t>Left</option>
+            <option value="right" data-t>Right</option>
+            <option value="back" data-t>Back</option>
+          </select>
+        </div>
+      </div>
+      <div class="foot">
+        <div class="state" id="state" role="status"><span class="dot"></span><span class="said"></span></div>
+      </div>
+    </div>
+  </section>
+  <section class="group" aria-labelledby="results-title">
+    <h3 id="results-title" class="label" data-t>Results</h3>
+    <div class="block">
+      <ul class="tiles" id="tiles"></ul>
+      <p class="pad error" id="problem" hidden></p>
+      <div class="foot" id="more-foot" hidden>
+        <button type="button" id="more" data-t>Show more</button>
+      </div>
+    </div>
+  </section>
+  <!-- STUDIO_PANEL_SDK -->
+  <script type="module">
+    await studioPlugin.ready;
+    const { t } = studioPlugin;
+    studioLook.apply(await studioPlugin.call("context").catch(() => null));
+    /** How long typing rests before a search, and how long the host lets one action run (190 s). */
+    const DEBOUNCE_MS = 350;
+    const ACTION_WAIT_MS = 195_000;
+    const PAGE_SIZE = 24;
+    /** How many films are fetched at once. */
+    const FILMS_AT_ONCE = 4;
+    /** The refusals the backend names by code, in the person's words. */
+    const SAID_FOR = {
+      "not-there": () => t("The library no longer has this one."),
+      corrupt: () => t("The file arrived damaged, so nothing was added. Try again."),
+      unreachable: () => t("The library could not be reached. Check the connection and try again."),
+      "library-error": () => t("The library could not answer just now. Try again in a moment."),
+    };
+    /** Ready searches for what an action game needs most, in Mixamo's words. */
+    const QUICK = [
+      [t("Sword and shield"), "sword and shield"],
+      [t("Great sword"), "great sword"],
+      [t("Idle"), "idle"],
+      [t("Walk"), "walk"],
+      [t("Run"), "run"],
+      [t("Block"), "block"],
+      [t("Hit"), "impact"],
+      [t("Death"), "death"],
+      [t("Spell"), "spell"],
+    ];
+    const tiles = document.querySelector("#tiles");
+    const state = document.querySelector("#state");
+    const problem = document.querySelector("#problem");
+    const moreFoot = document.querySelector("#more-foot");
+    const query = document.querySelector("#query");
+    const view = document.querySelector("#view");
+    const kind = document.querySelector("#kind");
+    /** What differs between the two things the library holds. */
+    const KINDS = {
+      animation: {
+        find: "find-animations",
+        add: "add-animation",
+        count: (count) => t("{count, plural, one {# animation found} other {# animations found}}", { count }),
+      },
+      character: {
+        find: "find-characters",
+        add: "add-character",
+        count: (count) => t("{count, plural, one {# character found} other {# characters found}}", { count }),
+      },
+    };
+    const isStill = matchMedia("(prefers-reduced-motion:reduce)").matches;
+    let asked = 0;
+    let next = 0;
+
+    const act = (name, args) => studioPlugin.call("action", name, args, { timeoutMs: ACTION_WAIT_MS });
+    const say = (tone, words) => {
+      state.dataset.tone = tone;
+      state.querySelector(".said").textContent = words;
+    };
+    const problemWords = (error) => SAID_FOR[error?.code]?.() ?? String(error?.message || error);
+    const showProblem = (error) => {
+      if (error?.code === "cancelled") return;
+      problem.textContent = problemWords(error);
+      problem.hidden = false;
+    };
+
+    // Films are fetched for the tiles in sight, a few at a time, and play only while in sight.
+    const waiting = [];
+    let fetching = 0;
+
+    async function fetchFilm(box) {
+      const from = view.value;
+      try {
+        const { film, picture } = await act("preview", { kind: box.dataset.kind, id: box.dataset.id, view: from });
+        if (!box.isConnected || from !== view.value) return;
+        if (picture) showPicture(box, picture);
+        else showFilm(box, film);
+      } catch {
+        if (box.isConnected) box.textContent = t("No preview");
+      }
+    }
+
+    function showPicture(box, picture) {
+      const image = document.createElement("img");
+      image.src = picture;
+      image.alt = box.dataset.title;
+      box.replaceChildren(image);
+    }
+
+    function showFilm(box, film) {
+      const video = document.createElement("video");
+      video.muted = true;
+      video.loop = true;
+      video.controls = isStill;
+      video.src = film;
+      video.setAttribute("aria-label", box.dataset.title);
+      box.replaceChildren(video);
+      if (!isStill && box.dataset.seen) video.play().catch(() => undefined);
+    }
+
+    function pump() {
+      while (fetching < FILMS_AT_ONCE && waiting.length > 0) {
+        const box = waiting.shift();
+        if (!box.isConnected) continue;
+        if (!box.dataset.seen) {
+          delete box.dataset.asked;
+          continue;
+        }
+        fetching++;
+        fetchFilm(box).finally(() => {
+          fetching--;
+          pump();
+        });
+      }
+    }
+
+    function want(box) {
+      if (box.dataset.asked) return;
+      box.dataset.asked = "1";
+      waiting.push(box);
+      pump();
+    }
+
+    const sight = new IntersectionObserver((entries) => {
+      for (const { target, isIntersecting } of entries) {
+        target.dataset.seen = isIntersecting ? "1" : "";
+        const video = target.querySelector("video");
+        if (!isIntersecting) video?.pause();
+        else if (!target.firstElementChild) want(target);
+        else if (!isStill) video?.play().catch(() => undefined);
+      }
+    });
+
+    function addButton(of, item, where) {
+      const add = document.createElement("button");
+      add.type = "button";
+      add.className = "primary";
+      add.textContent = t("Add");
+      add.setAttribute("aria-label", t("Add {title} to the game", { title: item.title }));
+      add.onclick = async () => {
+        add.disabled = true;
+        add.textContent = t("Adding…");
+        where.classList.remove("error");
+        where.textContent = "";
+        try {
+          const done = await act(KINDS[of].add, { [of]: item.id });
+          add.textContent = t("Added");
+          where.textContent = done.files.find((file) => file.endsWith(".fbx")) ?? "";
+          say("ok", t("{title} is in the game.", { title: item.title }));
+        } catch (error) {
+          add.disabled = false;
+          add.textContent = t("Add");
+          if (error?.code === "cancelled") return;
+          where.classList.add("error");
+          where.textContent = problemWords(error);
+        }
+      };
+      return add;
+    }
+
+    function line(className, words) {
+      const span = document.createElement("span");
+      span.className = className;
+      span.textContent = words;
+      return span;
+    }
+
+    /** What a tile says under its name. */
+    function aboutOf({ title, description, seconds, hasAllBones }) {
+      if (hasAllBones === false) return t("Simplified skeleton: some animations move bones it lacks");
+      const long = typeof seconds === "number" ? t("{seconds, number} s", { seconds }) : "";
+      return [description === title ? "" : description, long].filter(Boolean).join(" · ");
+    }
+
+    function tile(of, item) {
+      const box = document.createElement("li");
+      box.className = "tile";
+      const film = document.createElement("div");
+      film.className = "film";
+      film.dataset.kind = of;
+      film.dataset.id = item.id;
+      film.dataset.title = item.title;
+      film.textContent = t("Loading…");
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      const where = line("where", "");
+      meta.append(line("name", item.title), line("where", aboutOf(item)), addButton(of, item, where), where);
+      box.append(film, meta);
+      sight.observe(film);
+      return box;
+    }
+
+    function showPage(of, page) {
+      tiles.append(...page.found.map((item) => tile(of, item)));
+      next = page.next;
+      moreFoot.hidden = next >= page.total;
+      if (page.total === 0) say("warn", t("Nothing matches these words."));
+      else say("ok", KINDS[of].count(page.total));
+    }
+
+    function clearTiles() {
+      for (const film of tiles.querySelectorAll(".film")) sight.unobserve(film);
+      tiles.replaceChildren();
+    }
+
+    async function load(from) {
+      const ask = ++asked;
+      const of = kind.value;
+      if (from === 0) clearTiles();
+      moreFoot.hidden = true;
+      problem.hidden = true;
+      say("", t("Searching…"));
+      try {
+        const page = await act(KINDS[of].find, { query: query.value, offset: from, limit: PAGE_SIZE });
+        if (ask === asked) showPage(of, page);
+      } catch (error) {
+        if (ask !== asked) return;
+        say("bad", t("No results."));
+        showProblem(error);
+      }
+    }
+
+    for (const [label, words] of QUICK) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.onclick = () => {
+        query.value = words;
+        load(0);
+      };
+      document.querySelector("#quick").append(button);
+    }
+    let timer = 0;
+    query.addEventListener("input", () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => load(0), DEBOUNCE_MS);
+    });
+    kind.addEventListener("change", () => {
+      const isFilmed = kind.value === "animation";
+      document.querySelector("#view-field").hidden = !isFilmed;
+      document.querySelector("#quick").hidden = !isFilmed;
+      query.value = "";
+      load(0);
+    });
+    view.addEventListener("change", () => {
+      for (const film of tiles.querySelectorAll(".film")) {
+        delete film.dataset.asked;
+        film.textContent = t("Loading…");
+        if (film.dataset.seen) want(film);
+      }
+    });
+    document.querySelector("#more").onclick = () => load(next);
+    studioPlugin.onContextChanged(async () => {
+      studioLook.apply(await studioPlugin.call("context").catch(() => null));
+    });
+    load(0);
+  </script>
+</main>
+</body>
+</html>

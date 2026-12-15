@@ -22,6 +22,33 @@ Read `overview` first: it says how a tool is run. Open the reference for the wor
 - Judge motion in motion. Single frames hide sliding feet, pops and a shirt that flickers.
 - A warning that a shirt is near the body is a place to look from several sides, not a face to delete.
 
+## Rigging a humanoid, from mesh to clips
+
+This is the way to rig the game's own character: on this computer, with Rigify and add-ons, and no site.
+Work through it in order; each step saves the file the next one reads.
+
+1. **Mesh.** One upright body in a T- or A-pose, facing -Y, feet at 0, scale applied, loops at the joints.
+   Weapons, hair and loose parts are objects of their own.
+2. **Skeleton.** `skills/rigify_build` with `add: basic_human`, `fit: Body`, and `no-face` when the face does
+   not move. It sets the height only. **The joints are yours to place**: draw the body from the front and the
+   side, read where wrists, elbows, shoulders, hips, knees, ankles and the neck are, and move the metarig's
+   edit bones there with a script (one side, then symmetrize). Draw again with the bones showing through, and
+   go on only when each joint sits inside the body where it bends. Keep elbows and knees slightly bent.
+3. **Control rig and game skeleton.** `skills/rigify_build` again with `generate` and `game-skeleton`. The first
+   is for posing, the second is what the game gets. A CloudRig character works the same way in a script with
+   the `cloudrig` add-on (`skills/references/add-ons.md`), when the project already uses it.
+4. **Weights.** `skills/bind_mesh` on the game skeleton, then `skills/rig_check`. Fix what it names; the
+   `easyweight` add-on tidies and mirrors, `mesh_data_transfer` copies weights onto clothes or a new mesh.
+5. **Hard poses.** `skills/stress_poses`, drawn from two sides. Elbows, knees, shoulders, hips and neck must hold
+   their volume. Back to the weights, or to the loops, until they do.
+6. **Clips.** The Mixamo plugin brings them in as FBX. `genex/assemble` puts one beside the character,
+   `skills/retarget` moves it onto the game skeleton (`show-map` first; `in-place` for a clip the game moves).
+   For many clips at once, the `bulletproof_retarget` add-on in one script.
+7. **Check and export.** `genex/clip_check` on each clip, then one `.glb` with them all (`skills/references/godot-export.md`).
+
+**A character that already has Mixamo's skeleton** needs no new one: its clips fit as they are. To change such a
+clip by hand, the `mixamo_rig` add-on builds controls over that skeleton and bakes the result back.
+
 ## Checking a clip
 
 `run-tool {"tool": "genex/clip_check", "file": "assets/hero-v004.blend", "arguments": {"object": "Rig", "action": "attack", "parts": ["head=Body:head", "torso=Body:hips,spine*", "hand.R=Body:hand.R*", "sword=Sword"], "items": ["sword"], "feet": ["foot.L"], "limbs": ["arm.R=upper_arm.R,forearm.R,hand.R"], "floor": 0, "edge": "sword:-X=hand.R:0,0,1", "strike": [8, 12]}}`

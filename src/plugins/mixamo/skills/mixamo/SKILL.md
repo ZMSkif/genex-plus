@@ -1,41 +1,56 @@
-# Mixamo: humanoid characters and animations
+# Mixamo: humanoid animations and characters
 
-Adobe Mixamo (mixamo.com) has free humanoid characters, an auto-rigger for a humanoid model of your
-own, and thousands of motion-captured animations (walk, run, jump, attacks, idles, deaths). It is
-free with an Adobe ID (not with an Enterprise or Federated ID) and has no API: you work on the site
-in the person's own signed-in Chrome and bring each FBX in from their Downloads folder.
+Adobe Mixamo has 2,317 motion-captured humanoid animations (idles, walks, runs, jumps, sword and
+shield attacks, blocks, hits, deaths, spells, dances) and 114 rigged characters.
 
-## In the person's Chrome
+| The game needs | Use |
+| --- | --- |
+| An animation | `mixamo__search-animations`, then `mixamo__add-animation` |
+| A ready humanoid (a stand-in, a crowd, a test dummy) | `mixamo__search-characters`, then `mixamo__add-character` |
+| A rig for the game's own model | Blender: the Blender Production plugin, as below |
+| A clip that walks on the spot, or cut or faster | Blender, as below |
 
-The plugin's browser tools (`mixamo-chrome__navigate_page`, `__take_snapshot`, `__click`, `__fill`,
-`__upload_file`, `__wait_for` and the like) drive the person's Chrome. Use them only when the
-person asked for characters or animations, and press only the site's own buttons.
+None of these needs a browser or a sign-in.
 
-1. Open `https://www.mixamo.com/#/`. If the page shows Log In and Sign Up for Free, or lands on
-   Adobe's sign-in page (`auth.services.adobe.com`), stop and ask the person to log in in that same
-   Chrome with their Adobe ID; Adobe sends them back to Mixamo. Then open the address again: signed
-   in, the top right corner holds their account's menu instead of Log in.
-2. The character comes first: every animation is downloaded on the character shown on the right.
-   - Mixamo's own: Characters, pick one (Y Bot and X Bot are plain test dummies).
-   - The game's own humanoid (a Tripo, Hunyuan or Blender model): UPLOAD CHARACTER, upload its FBX,
-     OBJ or a ZIP of it with its textures (`__upload_file`), then place the markers the page asks
-     for (take a snapshot to see them) and go on. The auto-rigger takes a humanoid in
-     a T- or A-pose with no props, wings or tails, centred at the origin.
-     A model from `tripo__rig` with `spec: "mixamo"` is rigged with Mixamo's bone naming (Tripo's
-     docs): Mixamo animations should fit it with the same BoneMap, without the upload. Check that its
-     bone names match before relying on it.
-3. Animations: search by what the game needs ("running", "sword slash", "idle"). On the right,
-   adjust it if needed; tick In Place for a locomotion clip the game's code moves itself
-   (CharacterBody3D), which is nearly always.
-4. Download. In the dialog take FBX (binary), 30 frames per second, and With Skin for the
-   character itself (once, usually on its idle or T-pose), Without Skin for every other animation;
-   take a snapshot first and use the labels the dialog shows. Press Download; Chrome saves the file to Downloads.
-5. `mixamo__downloads` lists the fresh FBX files there; `mixamo__import-download` brings each into
-   the game: `file` as listed, `name` without extension (`hero`, `hero_run`), `kind` `character` or
-   `animation` as chosen under Skin, `motion` (the animation's name on Mixamo) and `character`.
+## Animations from the library
 
-Mixamo keeps only the last uploaded character: download what the game needs before uploading
-another.
+1. `mixamo__search-animations` with one to three words: `sword shield slash`, `great sword`, `run`,
+   `death`. Every word must match, so drop a word when little comes back. An empty query lists all
+   2,317. Each answer has an `id`, a title, a description and its length in seconds.
+   Mixamo's own words: `idle`, `walk`, `run`, `strafe`, `turn`, `jump`, `roll`, `dodge`, `block`,
+   `impact` or `hit` (being hit), `death` or `dying`, `slash`, `attack`, `combo`, `kick`, `cast`.
+2. Keep a character's animations in one family: `sword and shield` has its own idle, walk, run,
+   strafes, jump, attacks, block, impact and death, all from one stance. Mixing families makes the
+   stance jump between clips.
+3. `mixamo__add-animation` with the `id`, once for each animation, and `name` as the game calls it
+   (`hero_slash`). It delivers the FBX without a character and answers its path in the game.
+4. The person can look at every animation from four sides and add it on the Mixamo page (the Mixamo
+   button of the game). When the choice is one of taste, name two or three
+   candidates by title and ask them to look there.
+
+What a library file holds: Mixamo's 65-bone skeleton (`mixamorig:Hips` and so on) with one
+animation at 30 frames a second. It has no mesh, and no sword or shield either: hang the game's own
+weapon on the hand bone with a BoneAttachment3D and set its grip. A clip may move the Hips forward
+(there is no In Place here): when the game's code moves the character, keep the Hips' height and hold
+its X and Z at their first key, or use Godot's root motion.
+
+## The game's own character: the rig is made in Blender
+
+The Blender Production plugin does it on this computer, with no site in between. Its
+`rigging-and-animation` skill has the whole order; in short:
+
+1. A skeleton in the model: `skills/rigify_build` (Rigify fitted to the mesh, then a game skeleton),
+   or the CloudRig or Bulletproof Retarget add-on in a script.
+2. `skills/bind_mesh`, then `skills/rig_check` and `skills/stress_poses` until elbows, knees, shoulders
+   and hips bend well.
+3. Bring the clips in here with `mixamo__add-animation`, put one beside the character with
+   `genex/assemble`, and move it onto the character's skeleton with `skills/retarget`: `--in-place` for a
+   clip the game's code moves itself (CharacterBody3D), which is nearly always for walking and running.
+4. Export one GLB with all the clips.
+
+A character that already has Mixamo's bone names (from `mixamo__add-character`, or `tripo__rig` with
+`spec: "mixamo"`) needs no step 1 to 3: every clip plays on it through one BoneMap, as below.
+A library character whose `hasAllBones` is false lacks some finger or toe bones; its body moves the same.
 
 ## In a Godot game
 
@@ -89,7 +104,7 @@ importer turns `mixamorig:Hips` into `mixamorig_Hips`: every bone keeps Mixamo's
 
    Its bones are then the profile's (`Hips`, `LeftUpperArm`…) and the skeleton is the unique node
    `%GeneralSkeleton`.
-3. For each animation (Without Skin), also set `importer="animation_library"` and
+3. For each animation, also set `importer="animation_library"` and
    `type="AnimationLibrary"` in its `.import`. It loads as an AnimationLibrary whose tracks name
    `%GeneralSkeleton:<bone>`, so it plays on any character imported with the same BoneMap: add it to
    the character's AnimationPlayer (`add_animation_library("mixamo", load("res://…/run.fbx"))`).
@@ -106,18 +121,21 @@ character with its skeleton, and an animation file's `animations[0]` plays on it
 `AnimationMixer` (Mixamo's bone names match from file to file). If the character comes out a
 hundred times too big, the file is in centimetres: scale it by 0.01.
 
-## Hard rules
+## Mixamo's own site
 
-- A login page, a captcha, a "verify you are human" check or any security prompt: stop and ask the
-  person to deal with it in Chrome, then continue. Never try to solve or get around one.
-- Never read, copy or export cookies or tokens, never type a password, never call Mixamo's or
-  Adobe's web endpoints yourself in the browser: only the site's own buttons.
-- Act only on the person's request, one character or a short list of animations at a time, as the
-  person would press the buttons; never download the library in bulk.
-- A browser tool that cannot reach Chrome (it times out or says it could not connect): tell the
-  person to open `chrome://inspect/#remote-debugging` in Chrome, turn remote debugging on, and
-  allow the connection when Chrome asks. The Browser section on the Mixamo plugin's page checks
-  Chrome in one press.
+Only when the person asks for mixamo.com itself. The plugin's browser tools
+(`mixamo-chrome__navigate_page`, `__take_snapshot`, `__click`, `__fill`, `__wait_for`) drive the person's
+Chrome at `https://www.mixamo.com/#/`; every animation is downloaded on the character shown on the
+right, as FBX (binary), 30 frames per second, Without Skin. Then `mixamo__downloads` lists what was saved
+and `mixamo__import-download` brings it in: `file` as listed, `name` without extension, `kind`
+`character` or `animation`.
+
+- A login page, a captcha or any security prompt: stop and ask the person to deal with it in Chrome.
+- Never read, copy or export cookies or tokens, never type a password, never call Mixamo's or Adobe's
+  web endpoints yourself: only the site's own buttons, one short list of files at a time.
+- A browser tool that cannot reach Chrome: ask the person to open `chrome://inspect/#remote-debugging`,
+  turn remote debugging on, and allow the connection when Chrome asks. The Browser section on the Mixamo
+  plugin's page checks Chrome in one press.
 
 ## Licence
 

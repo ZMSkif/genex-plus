@@ -1,7 +1,7 @@
 {
   "apiVersion": 3,
   "id": "blender-production",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "name": "Blender Production",
   "publisher": "ZMSkif (local)",
   "description": "Takes game models from a first shape to a checked export with Blender on this computer: cleanup, UVs, textures, rigs, animation, clothing, quality checks and game files. Runs scripts with Blender add-ons, which you add on its page from extensions.blender.org. For any Godot 4 game. No account or credits.",
@@ -199,7 +199,7 @@
     },
     {
       "name": "rigging-and-animation",
-      "summary": "Skeletons, weights, stress poses, retargeting, loops, face shapes, clothing, hair and simulation in Blender.",
+      "summary": "Rigging (auto-rig) the game's own character in Blender from mesh to clips, weights, stress poses, retargeting, loops, face shapes, clothing, hair and simulation.",
       "file": "skills/rigging-and-animation.md",
       "references": [
         "vendor/blender-skills/skills/blender-character-rigging/SKILL.md",
@@ -207,7 +207,9 @@
         "vendor/blender-skills/skills/blender-facial-shapekeys/SKILL.md",
         "vendor/blender-skills/skills/blender-clothing/SKILL.md",
         "vendor/blender-skills/skills/blender-hair-grooming/SKILL.md",
-        "vendor/blender-skills/skills/blender-simulation/SKILL.md"
+        "vendor/blender-skills/skills/blender-simulation/SKILL.md",
+        "skills/references/add-ons.md",
+        "skills/references/godot-export.md"
       ]
     },
     {
@@ -275,6 +277,10 @@
     {
       "name": "addons",
       "label": "Blender add-ons"
+    },
+    {
+      "name": "addons-find",
+      "label": "Search Blender's add-on site"
     },
     {
       "name": "addons-check",

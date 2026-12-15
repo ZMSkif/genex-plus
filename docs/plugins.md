@@ -82,7 +82,7 @@ of memory), through Stability's modules in `lib/stability`. The model makes whol
 `lib/sound.mjs` cuts each take to its attack and tail (a sound of up to 1 second is one event), sets
 its peak to -1 dBFS and can loop it or make it mono. Files go through `assets.deliver` into a folder of
 their own with `provenance.json`. The panel's `try-sound` answers WAVs as base64, played through Web
-Audio because a panel's content policy allows no media element.
+Audio.
 `free-assets` searches Poly Haven's CC0 models, textures and HDRI skies (no key) and brings one in
 through `assets.deliver`, at 1k unless a tool call asks for 2k or 4k, with a `LICENSE.txt` naming
 the authors and a `provenance.json` (each file's address, bytes and sha256). It takes files only from
@@ -98,7 +98,13 @@ actions). Agents call `search` and `add`; the person uses its Free assets button
 pictures the backend fetches and hands over as data URLs (a panel loads nothing from the network).
 Hunyuan's `fetch-model` declares `timeoutMs` 540000, checks the bytes are the kind its name says
 and keeps the studio's URL in `provenance.json` without its query.
-`mixamo` brings Adobe Mixamo's humanoid characters and animations in: Mixamo has no API, so the
+`mixamo` brings Adobe Mixamo's humanoid animations and characters in. Animations come from a pinned
+revision of a Hugging Face dataset, with no browser and no sign-in (`lib/library.mjs`):
+`search-animations` matches every word of an English or Russian query (`lib/search-words.mjs`) against
+its 2,317 names, kept in the plugin's storage; `add-animation` takes one FBX without a skin, follows
+redirects only to `huggingface.co` and `*.hf.co`, holds the bytes against the hash the Hub names and
+delivers it with provenance. The Animations page of a game plays each one's short film from four
+sides, handed over as data URLs, and adds it. For characters, the auto-rigger and changed settings the
 agent works on mixamo.com in the person's signed-in Chrome (its own `chrome` server; the skill
 covers the auto-rigger for the game's own humanoid and retargeting in Godot with a BoneMap on
 SkeletonProfileHumanoid, or `FBXLoader` in three.js), and `import-download` takes one fresh FBX
@@ -156,6 +162,8 @@ Genex's checked archives, else from the person's installed add-on, which is only
 no add-on in this repository; `addons.ts` refuses one that needs a window or the game's project, and
 answers name each add-on nobody has tried in a job. `blender-addons-live.test.ts`
 (`STUDIO_BLENDER_ADDONS=1`) runs four of them.
+`blender-clean-install-live.test.ts` (`STUDIO_BLENDER_INSTALL=1`) installs the whole set into a Blender user
+folder of its own and rigs a figure with it.
 The page's Add-ons section shows two states of each add-on. **For agents** (`addon-site.ts`,
 `addon-copies.ts`) downloads the archive from `extensions.blender.org` after a confirmation, follows
 redirects only within `blender.org`, keeps it when its size and SHA-256 are the listing's, and checks it
@@ -3680,8 +3688,8 @@ versions against Pipeline 1.0.0 and 0.8.0-exp.1 on Unity 6000.6.0f1 (Unity 6.6) 
 
 Panels register `settings` or `project` placements. They are opaque-origin sandboxed frames
 served over `studio-plugin:` with scripts enabled but no Node, Studio preload or direct IPC.
-CSP refuses network, forms, external scripts and external images. Inline prebuilt JS/CSS and
-image data URLs are supported. Use `src/plugin-sdk/panel.js` for request/response handling. The
+CSP refuses network, forms, external scripts and external media. Inline prebuilt JS/CSS and
+image, film and sound data URLs are supported. Use `src/plugin-sdk/panel.js` for request/response handling. The
 same host (`PluginPanelHost`) serves a panel opened from the Plugins page and one opened from a
 toolbar button.
 
