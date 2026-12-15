@@ -10,16 +10,20 @@
  * is turned off or removed, or the studio stops (`stopAll`), each time with its process tree.
  *
  * What a job may reach is named by the request and checked by real path: the program inside a read
- * folder (the engine), the read folders (the engine, the project), and the folders it writes, each a
- * real folder strictly inside the bound game (the package folder), with a scratch folder of its own.
- * ProcessSandbox is handed those writes as the run's confinement. On Windows srt-win grants writes for
- * its whole session and refuses a per-command grant, so there the confinement is the request, not a
- * fence, and the engine is read with the sandbox user's own rights (docs/windows-sandbox.md, Residual
- * risks). A `.bat` or `.cmd` program runs through `cmd.exe`: Git Bash would quote a prepared line
+ * folder (the engine), the read folders (the engine, the project), and the folders it writes, each the
+ * bound game's own folder (a Godot project kept at its root) or a real folder inside it (the package
+ * folder) and in none of its hidden folders, with a scratch folder of its own. ProcessSandbox is
+ * handed those writes as the run's confinement. Elsewhere than on Windows that is a fence, so a job
+ * that writes the game itself is also denied the hidden entries at its root, but Godot's cache, and
+ * the settings a later program loads there (`gameRootDenyWrites`). On Windows srt-win grants writes
+ * for its whole session, refuses a per-command grant and binds a per-command deny to every running
+ * command, so there the confinement is the request, not a fence: what the session denies is all that
+ * is denied, and the engine is read with the sandbox user's own rights (docs/windows-sandbox.md,
+ * Residual risks). A `.bat` or `.cmd` program runs through `cmd.exe`: Git Bash would quote a prepared line
  * again, so the line, built and quoted here, reaches cmd.exe in a variable it expands itself.
  */
 import { randomUUID } from "node:crypto";
-import { lstat, mkdir, realpath, rm } from "node:fs/promises";
+import { lstat, mkdir, readdir, realpath, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { StudioPlatform } from "../../shared/boot.ts";
@@ -37,7 +41,7 @@ import {
 import { commandInterpreter, isCommandScript, quotedScriptLine } from "../command-launch.ts";
 import { isBelow, isInside } from "../paths.ts";
 import { isEnvName } from "./env-names.ts";
-import { OutputKept, type RunRequest, type RunResult, shellQuote } from "../spawn.ts";
+import { gameRootDenyWrites, OutputKept, type RunRequest, type RunResult, shellQuote } from "../spawn.ts";
 import { mixedPath } from "../windows-sandbox.ts";
 
 /** The variable a command script's line reaches cmd.exe in. */
@@ -58,6 +62,8 @@ const ERROR_CODE = /^[A-Z0-9_]+$/;
 /** The job's own temp folder inside its scratch folder. */
 const SCRATCH_TMP = "tmp";
 const UNKNOWN_ERROR = "unknown";
+/** Godot's cache at a project's root, the one hidden folder there a job that writes the project writes too. */
+const GODOT_CACHE = ".godot";
 
 const MESSAGE = {
   NotObject: "A sandbox job is an object: { program, args, reads, writes, timeoutMs }",
@@ -67,7 +73,8 @@ const MESSAGE = {
   Folders: (what: string) => `A sandbox job names 1 to ${MAX_FOLDERS} folders it ${what}`,
   NotAFolder: (what: string) => `A folder the job ${what} isn't a real local folder, named by its full path`,
   ReadTooWide: "A folder the job reads is a drive's root or holds the home folder",
-  WriteNotInGame: "A folder the job writes isn't a real folder inside the game, outside its hidden folders",
+  WriteNotInGame:
+    "A folder the job writes isn't the game's own folder or a real folder inside it, outside its hidden folders",
   Program: "The job's program isn't a real file inside a folder it reads",
   Args: `A sandbox job's arguments are at most ${MAX_ARGS} strings of at most ${MAX_ARG_CHARS} characters, on one line`,
   Env: `A sandbox job's variables are at most ${MAX_ENV} names of its own, each with one line of text`,
@@ -82,6 +89,8 @@ type CheckedRun = {
   args: string[];
   reads: string[];
   writes: string[];
+  /** The bound game's real folder, when it is one of the folders written. */
+  wholeGame: string | null;
   scratchEnv: string[];
   env: Record<string, string>;
   timeoutMs: number;
@@ -130,15 +139,18 @@ async function folders(value: unknown, what: string): Promise<string[]> {
   return Promise.all(value.map((dir) => realFolder(dir, what)));
 }
 
-/** The folders a job reads: never a drive's root, never one holding the home folder. */
+/** Whether `dir` is too much for a job to name: a drive's root, or a folder holding the home folder. */
+const tooWide = (dir: string, home: string): boolean => path.parse(dir).root === dir || isInside(dir, home);
+
+/** The folders a job reads, none of them too wide. */
 async function readFolders(value: unknown, home: string): Promise<string[]> {
   const reads = await folders(value, "reads");
-  if (reads.some((dir) => path.parse(dir).root === dir || isInside(dir, home))) throw new Error(MESSAGE.ReadTooWide);
+  if (reads.some((dir) => tooWide(dir, home))) throw new Error(MESSAGE.ReadTooWide);
   return reads;
 }
 
-/** The folders a job writes: each strictly inside the game's real folder and in none of its hidden folders. */
-async function writeFolders(value: unknown, binding: PluginBinding | undefined): Promise<string[]> {
+/** The folders a job writes: each the game's real folder or inside it, in none of its hidden folders; and the game's, if one is it. */
+async function writeFolders(value: unknown, binding: PluginBinding | undefined, home: string) {
   if (!binding?.directory) throw new Error(MESSAGE.NoGame);
   const writes = await folders(value, "writes");
   const game = await realpath(binding.directory);
@@ -147,8 +159,9 @@ async function writeFolders(value: unknown, binding: PluginBinding | undefined):
       .relative(game, dir)
       .split(path.sep)
       .some((part) => part.startsWith("."));
-  if (writes.some((dir) => !isBelow(game, dir) || hidden(dir))) throw new Error(MESSAGE.WriteNotInGame);
-  return writes;
+  if (writes.some((dir) => !isInside(game, dir) || hidden(dir) || tooWide(dir, home)))
+    throw new Error(MESSAGE.WriteNotInGame);
+  return { writes, wholeGame: writes.some((dir) => !isBelow(game, dir)) ? game : null };
 }
 
 /** The program: a real file, not a link, inside one of the read folders. */
@@ -195,10 +208,10 @@ async function checkedRun(args: unknown, binding: PluginBinding | undefined, hom
   const timeoutMs = deadline(args.timeoutMs);
   const programArgs = argumentsOf(args.args);
   const { env, scratchEnv } = envOf(args.env, args.scratchEnv);
-  const writes = await writeFolders(args.writes, binding);
+  const { writes, wholeGame } = await writeFolders(args.writes, binding, home);
   const reads = await readFolders(args.reads, home);
   const program = await programIn(args.program, reads);
-  return { program, args: programArgs, reads, writes, scratchEnv, env, timeoutMs };
+  return { program, args: programArgs, reads, writes, wholeGame, scratchEnv, env, timeoutMs };
 }
 
 /** How ProcessSandbox's run ended, as a job's record says it. */
@@ -249,9 +262,23 @@ export class PluginSandboxJobs {
     return { command: [file, ...args].map(shellQuote).join(" "), env: {} };
   }
 
+  /**
+   * The run's own policy elsewhere than on Windows: the folders it reads, and what a job that
+   * writes the whole game may not write in it. srt-win refuses a per-command grant and binds a
+   * per-command deny to every running command: there the engine is read with the sandbox user's own
+   * rights, and the session's denies stand alone.
+   */
+  async #policy({ reads, wholeGame }: CheckedRun): Promise<Pick<RunRequest, "policy">> {
+    if (this.#platform === StudioPlatform.Windows) return {};
+    if (wholeGame === null) return { policy: { allowRead: reads } };
+    const hidden = (await readdir(wholeGame)).filter((name) => name.startsWith(".") && name !== GODOT_CACHE);
+    return { policy: { allowRead: reads, denyWrite: gameRootDenyWrites(wholeGame, hidden, this.#platform) } };
+  }
+
   async #run(plugin: string, args: unknown, binding: PluginBinding | undefined): Promise<{ id: string }> {
     const checked = await checkedRun(args, binding, this.#deps.home ?? os.homedir());
     const { command, env } = this.#command(checked.program, checked.args);
+    const policy = await this.#policy(checked);
     if (this.#running(plugin) >= PLUGIN_SANDBOX_MAX_RUNNING) throw new Error(MESSAGE.Busy);
     const id = randomUUID();
     const dir = path.join(this.#deps.scratch, id);
@@ -269,8 +296,7 @@ export class PluginSandboxJobs {
       signal: controller.signal,
       label: `plugin-sandbox:${plugin}`,
       confine: { write: checked.writes, tmp },
-      // srt-win refuses a per-command grant: there the engine is read with the sandbox user's own rights.
-      ...(this.#platform === StudioPlatform.Windows ? {} : { policy: { allowRead: checked.reads } }),
+      ...policy,
     };
     const job: Job = { plugin, record: { id, state: SandboxJobState.Running }, controller, ended: Promise.resolve() };
     this.#jobs.set(id, job);

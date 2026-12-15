@@ -38,7 +38,6 @@ import {
 } from "../../src/plugins/godot/godot-run.ts";
 import { unzipCall } from "../../src/plugins/godot/multiplayer.ts";
 import { InstallPhase, type RuntimeInstallPhase } from "../../src/shared/model-install.ts";
-import { isInside } from "../../src/substrate/paths.ts";
 import type { PluginSandboxRunArgs } from "../../src/shared/plugins.ts";
 import {
   capturing,
@@ -49,7 +48,6 @@ import {
   playArg,
   SCRIPTS,
   templatesArchive,
-  WINDOWS_CMD,
 } from "../helpers/godot-fake-engine.ts";
 import { tmpDir } from "../helpers/tmp.ts";
 
@@ -399,7 +397,7 @@ describe("Godot on Windows: jobs in Genex's sandbox", () => {
       removed.join("\n"),
     );
     for (const request of again.removals) {
-      assert.equal(request.program, WINDOWS_CMD, "Windows's own rd, run by the sandbox");
+      assert.equal(request.program, again.cmd, "Windows's own rd, run by the sandbox");
       assert.equal(request.writes.length, 1);
     }
   });
@@ -558,18 +556,39 @@ describe("Godot on Windows: jobs in Genex's sandbox", () => {
   });
 
   it("runs a project whose project.godot sits at the game's own root, the way a person's Godot game is laid out", async () => {
-    const options: { installed: boolean; linked?: string } = { installed: true };
+    const scripts: string[] = [];
+    const options: Parameters<typeof godotWindowsFixture>[0] = {
+      installed: true,
+      sandbox: async (request) => {
+        const at = request.args.indexOf("-s");
+        if (at >= 0) scripts.push(await readFile(request.args[at + 1] ?? "", "utf8"));
+        if (!request.args.includes("--position")) return {};
+        return { stdout: windowsWords(await capturing(["HeroCamera"])({ args: request.args } as never)) };
+      },
+    };
     const fixture = await godotWindowsFixture(options);
+    const game = await realpath(fixture.gameDir);
     await writeFile(
-      path.join(fixture.gameDir, "project.godot"),
-      'config_version=5\n[application]\nconfig/name="Valley"\n',
+      path.join(game, "project.godot"),
+      'config_version=5\n[application]\nconfig/name="Valley"\nrun/main_scene="res://main.tscn"\n',
     );
-    options.linked = path.join(fixture.gameDir, "project.godot");
+    await writeFile(path.join(game, "main.tscn"), '[gd_scene format=3]\n\n[node name="Main" type="Node3D"]\n');
+    options.linked = path.join(game, "project.godot");
+    const jobs = path.join(game, ".godot", "genex-jobs");
+    // A stage a crash left: it goes through the same check as a job does.
+    await mkdir(path.join(jobs, STAGE_ID, "0"), { recursive: true });
+
     await tool(fixture, GodotTool.Check);
-    assert.ok(fixture.requests.length > 0, "Godot ran");
-    for (const request of fixture.requests)
-      for (const folder of request.writes)
-        assert.ok(isInside(await realpath(fixture.gameDir), folder), `${folder} is the game's own`);
+    const still = await tool(fixture, GodotTool.Screenshot);
+
+    assert.deepEqual(still.shots, ["HeroCamera"], "the still was copied out of the stage");
+    const shipped = ["genex_check.gd", "genex_play.gd"].map((name) => readFile(path.join(SCRIPTS, name), "utf8"));
+    assert.deepEqual(scripts, await Promise.all(shipped), "Genex's scripts waited in the project's own stage");
+    assert.ok(fixture.removals.length >= 2, "the stages were removed by the sandbox's rd");
+    for (const { confine } of fixture.handed)
+      assert.deepEqual(confine?.write, [game], "the host let each job write it");
+    assert.equal(fixture.handed.length, fixture.requests.length + fixture.removals.length);
+    assert.deepEqual(await readdir(jobs), [], "no stage is left in the game");
   });
 
   it("offers and links only projects inside the game on Windows", async () => {
@@ -603,7 +622,8 @@ describe("Godot on Windows: jobs in Genex's sandbox", () => {
     });
     const clock = { at: 0 };
     const turnOver = () => new Promise<void>((resolve) => setImmediate(resolve));
-    const run = windowsRunner(turnOver, WINDOWS_CMD);
+    const run = windowsRunner(turnOver, fixture.cmd);
+    const binary = fixture.own.binary ?? assert.fail("Genex's own Godot is in place");
     const MINUTE = 60_000;
     const call = (tag: string): GodotCall => ({
       job: GodotJob.Import,
@@ -622,12 +642,12 @@ describe("Godot on Windows: jobs in Genex's sandbox", () => {
       ...(budget ? { budget } : {}),
     });
     const budget = { until: 2 * MINUTE, now: () => clock.at, least: MINUTE, refusal: "no time left" };
-    await run(OWN_GODOT, call("first"), scope(budget));
+    await run(binary, call("first"), scope(budget));
     assert.equal(fixture.requests.at(-1)?.timeoutMs, 2 * MINUTE, "what the budget leaves, not the job's own 8 minutes");
     // Both turns held: a third job waits, and the call's clock moves on meanwhile. Each job stages
     // its folders on disk before it asks for a turn, so the late job starts only once both holds
     // are in the sandbox: started with them, it could take a turn first, on the old clock.
-    const holding = [run(OWN_GODOT, call("hold"), scope()), run(OWN_GODOT, call("hold"), scope())];
+    const holding = [run(binary, call("hold"), scope()), run(binary, call("hold"), scope())];
     await bothHeld;
     // A job listens for a stop only while it waits its turn (jobTurns in godot-run.ts): then, and
     // only then, the clock moves.
@@ -639,7 +659,7 @@ describe("Godot on Windows: jobs in Genex's sandbox", () => {
         listen(...args);
       };
     });
-    const late = run(OWN_GODOT, call("late"), scope(budget, lateStop.signal));
+    const late = run(binary, call("late"), scope(budget, lateStop.signal));
     const ended = late.then(
       () => "ran" as const,
       () => "ended" as const,

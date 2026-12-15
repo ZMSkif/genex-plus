@@ -2260,22 +2260,24 @@ Available services are capability checked and scoped to the calling plugin:
   `sandbox.stop {id}` (capability `game-engine`, `substrate/plugins/sandbox-jobs.ts`): a long job of
   the plugin's (Unreal's package on Windows) run in the studio's ProcessSandbox. `sandbox.run` checks
   the request by real path (the program inside a folder it `reads`, no drive root or folder holding
-  the home folder read, each folder it `writes` a real folder strictly inside the bound game and
-  outside its hidden folders, no network share or device path, at most two running jobs per plugin,
-  a deadline from 1 s to `PLUGIN_SANDBOX_MAX_TIMEOUT_MS`, 60 minutes), starts it and answers `{id}`
+  the home folder read, each folder it `writes` the bound game's own folder (a Godot project kept at
+  the game's root) or a real folder inside it, outside its hidden folders, no network share or
+  device path, at most two running jobs per plugin, a deadline from 1 s to `PLUGIN_SANDBOX_MAX_TIMEOUT_MS`, 60 minutes), starts it and answers `{id}`
   at once; the host owns the job past the call, as `runtime.install` owns a download, and ends it
   with its process tree at its deadline, on `sandbox.stop`, and when the plugin's backend stops, the
   plugin is turned off or removed, or the studio stops. `sandbox.result` answers `running`, `exited`
   (with `exitCode` and each output stream's last 4 MiB, where a log's verdict is), `timed-out`,
   `stopped` or `failed` (an error code), or null for a job the host doesn't know (another plugin's
-  included). The writes go to ProcessSandbox as the run's confinement and `scratchEnv` names
-  variables set to folders in the job's own scratch. A `.bat` or `.cmd` program runs as `cmd.exe /d /v:off /s /c %GENEX_COMMAND_LINE%`:
+  included). The writes go to ProcessSandbox as the run's confinement (elsewhere than on Windows a
+  job that writes the game itself is also denied the hidden entries its root holds as the job
+  starts, but Godot's `.godot`, and the settings git, Claude Code and the other CLIs load there:
+  `gameRootDenyWrites`) and `scratchEnv` names variables set to folders in the job's own scratch. A `.bat` or `.cmd` program runs as `cmd.exe /d /v:off /s /c %GENEX_COMMAND_LINE%`:
   Git Bash would quote a prepared line again, so the host builds the line (`quotedScriptLine`: the
   file and every non-plain argument whole in double quotes, `-Name="value"`) and cmd.exe expands it;
   a quote, `%`, `!`, a control character or a backslash ending a quoted argument is refused. On
   Windows, srt-win grants writes for its whole session and refuses a per-command read grant, so the
-  confinement there is the request rather than a fence, and the engine is read with the sandbox
-  user's own rights ([Windows sandbox](windows-sandbox.md#residual-risks)).
+  confinement there is the request rather than a fence, those denies are not added, and the engine
+  is read with the sandbox user's own rights ([Windows sandbox](windows-sandbox.md#residual-risks)).
 - `credentials.read/write/clear`: plugin-scoped protected storage. Reserved account actions
   `unlock`, `connect`, `disconnect` authorize these operations; agents cannot invoke actions.
   Cache unlocked credentials only in the backend session. Background status must never unlock.
@@ -4595,8 +4597,8 @@ only the project (Godot's `.godot/` cache) and the job's own folder, gets a priv
 `user://` and Godot's caches) and a deadline, and a still is drawn in a window off every screen
 (`gpu`). On Windows each job is a host sandbox job instead (`sandbox.run`, `windowsRunner`):
 ProcessSandbox as the sandbox user, reading Godot's folder, writing the project
-(one inside the game, its own root included: a project linked from elsewhere is refused there, and the panel offers and
-links only projects inside the game); at most two at once, the host's limit, the others waiting
+(one inside the game, its own root included, as the host's own check has it: a project linked from
+elsewhere is refused there, and the panel offers and links only projects inside the game); at most two at once, the host's limit, the others waiting
 their turn;
 a folder it writes outside the game (a capture's stills, the class reference) waits in the
 project's `.godot/genex-jobs/`, and so do Genex's own scripts (the plugin's package is in the

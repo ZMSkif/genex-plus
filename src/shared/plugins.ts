@@ -1312,8 +1312,8 @@ export type SandboxJobState = (typeof SandboxJobState)[keyof typeof SandboxJobSt
 
 /**
  * `sandbox.run`'s arguments: the program (inside one of `reads`), its arguments, the folders it
- * reads (the engine, the project), the folders inside the bound game it writes, the variables that
- * name a scratch folder of the job's own (`scratchEnv`), further variables, and its deadline.
+ * reads (the engine, the project), the folders it writes (the bound game's own or inside it), the
+ * variables that name a scratch folder of the job's own (`scratchEnv`), further variables, and its deadline.
  * Mirrors `PluginSandboxRunArgs` in `src/plugin-sdk/index.d.ts`.
  */
 export interface PluginSandboxRunArgs {

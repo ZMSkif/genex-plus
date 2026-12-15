@@ -611,9 +611,9 @@ export function claudeFolderDenyWrites(
  * {@link claudeFolderDenyWrites} spells a game's: a later session there loads the settings and hooks
  * it holds. A worker's box and a job's box deny it in every folder they write.
  */
-export function claudeFoldersIn(folders: readonly string[]): string[] {
+export function claudeFoldersIn(folders: readonly string[], platform: NodeJS.Platform = process.platform): string[] {
   const resolved = [...new Set(folders.map((folder) => path.resolve(folder)))];
-  return [...new Set(resolved.flatMap((folder) => claudeFolderDenyWrites(path.dirname(folder), [folder])))];
+  return [...new Set(resolved.flatMap((folder) => claudeFolderDenyWrites(path.dirname(folder), [folder], platform)))];
 }
 
 /**
@@ -630,6 +630,30 @@ export function gameSettingsDenyWrites(
   exists: (p: string) => boolean = existsSync,
 ): string[] {
   return platform === StudioPlatform.Linux ? paths.filter((p) => exists(p)) : [...paths];
+}
+
+/**
+ * What a run that writes a whole game could plant at its root for a later program to load: git's
+ * hooks and config, and every provider CLI's own settings, as each CLI's sandbox denies its own
+ * (`antigravitySandbox`, `cursorSandbox`, `grokSandbox`, `openCodeSandbox`, `piSandbox`).
+ */
+const GAME_ROOT_SETTINGS = [".git", ".agents", ".cursor", ".grok", ".opencode", "opencode.json", ".pi"];
+
+/**
+ * Write denies for a run whose confinement is `game` itself (a real path): the `hidden` entries its
+ * root holds now, and the settings a later program loads from it ({@link gameSettingsDenyWrites},
+ * {@link claudeFoldersIn}), which on macOS are denied before they are there too.
+ */
+export function gameRootDenyWrites(
+  game: string,
+  hidden: readonly string[],
+  platform: NodeJS.Platform = process.platform,
+): string[] {
+  const names = [...new Set([...hidden, ...GAME_ROOT_SETTINGS])];
+  const named = names.map((name) => path.join(game, name));
+  const denied = gameSettingsDenyWrites(named, platform);
+  const spelled = platform === StudioPlatform.Mac ? denied.map(literalGlob) : denied;
+  return [...new Set([...spelled, ...claudeFoldersIn([game], platform)])];
 }
 
 /**

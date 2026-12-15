@@ -72,8 +72,8 @@ export interface PluginNativeJob {
 }
 /**
  * `sandbox.run`: the program (inside one of `reads`), its arguments, the folders it reads, the real
- * folders inside the bound game it writes, variables Genex sets to a scratch folder of the job's own,
- * further variables, and a deadline of 1000 ms to 60 minutes. On Windows, Genex's sandbox grants
+ * folders it writes (the bound game's own or inside it, none of them hidden), variables Genex sets to
+ * a scratch folder of the job's own, further variables, and a deadline of 1000 ms to 60 minutes. On Windows, Genex's sandbox grants
  * writes for its whole session: `writes` is what the job asks for, not a per-job fence.
  */
 export interface PluginSandboxRunArgs {

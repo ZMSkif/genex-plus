@@ -414,6 +414,11 @@ runs as the one `srt-sandbox` user, so a per-run write deny would bind every oth
 too. An engine plugin's sandbox job (`sandbox.run`, the Unreal plugin's `RunUAT.bat BuildPlugin`)
 asks for its package folder and its scratch only, and the host checks that request by real path,
 but the job can write whatever the session grants (Genex's game folders and linked projects).
+A Godot job asks for its project, which may be the game's own root: that gives it no reach it had
+not. In a game's folder the session denies only a `.claude` that was there when Genex started or
+the game was added; its `.git` and the other CLIs' settings (`.cursor`, `.agents`, `.grok`, `.pi`,
+`.opencode`, `opencode.json`), denied to such a job elsewhere, stay writable here except while a
+session of that CLI's runs for the game, whose denies bind every command.
 srt-win also refuses a per-command read grant, so such a job reads the engine with the sandbox
 user's own rights: an engine under Program Files is readable to every local user, and one inside
 the person's profile is not, so UAT fails there. Real per-run confinement needs a per-run identity

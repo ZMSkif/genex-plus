@@ -43,7 +43,8 @@ folder listing wins. Rules for tests are in [tests/AGENTS.md](../AGENTS.md).
 - `godot-fake-engine.ts`: a fake Mac with Godot apps where the test puts them, a runner that
   records each Godot job and answers with Godot's recorded words (`fixtures/godot-cli/`), and the
   Godot plugin's backend on both in an open game, its host calls recorded; and a fake Windows PC
-  (`fakeWindows`, `godotWindowsFixture`) whose host plays the sandbox jobs and the pinned Godot.
+  (`fakeWindows`, `godotWindowsFixture`) whose host plays the sandbox jobs, each first
+  checked by the real `PluginSandboxJobs`, and the pinned Godot.
 - `godot-assets.ts`: Godot's imported files in small (an `.import`, a `.ctex` header, a GLB of nothing
   but counts, a WAV), for the Godot plugin's asset tools.
 - `unity-editor-stand-in.ts`: a Unity project folder, the descriptor Unity's Pipeline package
