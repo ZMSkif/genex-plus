@@ -106,4 +106,9 @@ describe("Blender Production's add-ons", () => {
     );
     assert.equal(officialAddonsFolder("..", "x", "win32"), null);
   });
+
+  it("are not reached through run-tool, whose catalogue leaves the script runner out", async () => {
+    const catalog = await readFile("src/plugins/blender-production/catalog.json", "utf8");
+    assert.ok(!catalog.includes("run_script"));
+  });
 });

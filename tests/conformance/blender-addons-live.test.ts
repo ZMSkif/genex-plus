@@ -67,9 +67,9 @@ import PIL
 result = {"pillow": PIL.__version__, "extensions": bpy.utils.user_resource("EXTENSIONS"), "config": bpy.utils.user_resource("CONFIG")}
 `;
 
-/** The folder's names, sizes and times: what a run may not change. */
+/** Every name under the folder with its size and time: what a run may not change. */
 async function listing(folder: string) {
-  const names = (await readdir(folder)).sort();
+  const names = (await readdir(folder, { recursive: true })).sort();
   return Promise.all(
     names.map(async (name) => {
       const { size, mtimeMs } = await stat(path.join(folder, name));

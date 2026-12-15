@@ -23,6 +23,10 @@ PACKS = (
 )
 
 
+# Runs a game's own script, so it is never one of run-tool's: that would be any Python under a tool's name.
+NOT_TOOLS = {"run_script.py"}
+
+
 class Described(Exception):
     """Raised in place of parsing: the parser said all it has to say."""
 
@@ -84,7 +88,7 @@ def scripts(folder):
     """Each tool's script under a pack's folder, with the skill it came with."""
     for root, _, names in sorted(os.walk(folder)):
         for name in sorted(names):
-            if name.endswith(".py"):
+            if name.endswith(".py") and name not in NOT_TOOLS:
                 yield os.path.join(root, name)
 
 

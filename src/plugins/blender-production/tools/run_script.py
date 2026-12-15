@@ -7,6 +7,7 @@ after the scene is opened, because opening an imported model resets Blender's se
 The script finds the game's files by their game paths in ASSET_INPUTS and writes everything it wants
 to keep to OUTPUT, a folder.
 """
+import importlib
 import json
 import os
 import sys
@@ -59,6 +60,8 @@ def unpack(pack, target):
 def switch_on(module):
     """Enable one add-on, in the settings too: the glTF exporter asks those which add-ons extend it."""
     import addon_utils
+    if addon_utils.check(module)[1]:
+        return   # some come on already, and enabling those again would first take them down
     reasons = []
     made = addon_utils.enable(module, default_set=True, handle_error=lambda error: reasons.append(error))
     if made is None or not addon_utils.check(module)[1]:
@@ -70,6 +73,7 @@ def run(script, label, out, pack=None, addons=None, builtins=None):
     extensions = bpy.utils.user_resource("EXTENSIONS")
     if pack:
         unpack(pack, os.path.join(extensions, REPOSITORY))
+        importlib.invalidate_caches()   # the folder was not there when Blender started
     for module in [f"bl_ext.{REPOSITORY}.{name}" for name in addons or []] + list(builtins or []):
         switch_on(module)
     root = os.path.abspath(script)[:-len(label)]

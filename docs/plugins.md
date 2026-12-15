@@ -105,6 +105,12 @@ references of the plugin's own short skills, which map their commands to `run-to
 `character-production` skill holds the stages, the gates and the templates of a game's
 `docs/art/blender-profile.md` and production logs. `scripts/vendor-blender-production.ts` copies both
 collections at their pinned commits, and with a Blender program rewrites `catalog.json`.
+Scripts that use the person's add-ons are prepared and not yet offered: no agent tool, page or skill
+reaches them, and no add-on has run in a job. `addons.json` (`scripts/blender-addons.ts`, from the
+listing Blender keeps of the official site) is the catalogue, with no add-on in this repository;
+`addons.ts` finds the installed ones, refuses one that needs a window or the game's project, and
+copies the named ones into one file, only reading the person's Blender folder; `tools/run_script.py`
+unpacks them in the job's own. `blender-addons-live.test.ts` (opt-in) is the proof to come.
 The web-studio plugins share one Browser section on their page (`browser-check.mjs`,
 `browser-panel.html` in `hunyuan-web`): remote debugging on, Chrome's Allow answered, signed in to
 the site (where a background tab lands), each a line with its state's dot. These plugins' panels mark
