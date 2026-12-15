@@ -2,7 +2,8 @@
 // web-studio plugin's Browser panel: is Chrome running with remote debugging on, does it let this
 // computer connect, and is the person signed in to the studio's site. One source for every
 // web-studio plugin: scripts/build-plugins.mjs copies it beside each one's chrome-link.mjs.
-// It reads where a page lands (host and path, never its query), never the page itself or cookies.
+// It reads where a page lands (host and path, never its query) and, on a site whose address tells
+// nothing of the account, which of two marks its page shows; never the page's words or cookies.
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { userInfo } from "node:os";
 import path from "node:path";
@@ -109,9 +110,9 @@ function connect(endpoint, waitMs, Socket = WebSocket) {
       opened = true;
       clearTimeout(timer);
       resolve({
-        send(method, params = {}, ms = COMMAND_WAIT_MS) {
+        send(method, params = {}, ms = COMMAND_WAIT_MS, sessionId = undefined) {
           const id = ++next;
-          socket.send(JSON.stringify({ id, method, params }));
+          socket.send(JSON.stringify({ id, method, params, sessionId }));
           return new Promise((done, reject) => {
             const limit = setTimeout(() => reject(new Error(`${method} timed out`)), ms);
             waiting.set(id, {
@@ -155,8 +156,16 @@ function answerFrame(waiting, data) {
   else entry.resolve(message.result);
 }
 
-/** Where a page settles: its URL once it has stopped moving, or the last one seen. */
-async function landing(browser, targetId, waits) {
+/** Whether `url` is on a host `site` sends people to sign in on. */
+function isSignInHost(url, site) {
+  return URL.canParse(url) && Boolean(site.signInHosts?.includes(new URL(url).host));
+}
+
+/**
+ * Where a page settles: its URL once it has stopped moving, or the last one seen. A sign-in host is
+ * waited on to the end: a person already signed in there is sent straight back.
+ */
+async function landing(browser, targetId, site, waits) {
   const started = Date.now();
   let last = "";
   let since = started;
@@ -168,7 +177,7 @@ async function landing(browser, targetId, waits) {
       since = Date.now();
     }
     const settled = Date.now() - since >= waits.settle && Date.now() - started >= waits.pageMin;
-    if (settled && last !== "about:blank") break;
+    if (settled && last !== "about:blank" && !isSignInHost(last, site)) break;
   }
   return last;
 }
@@ -182,6 +191,7 @@ export function accountFrom(url, site) {
     return { account: AccountState.Unknown, page: null };
   }
   const page = `${landed.host}${landed.pathname}`;
+  if (isSignInHost(url, site)) return { account: AccountState.SignedOut, page };
   if (landed.host !== new URL(site.url).host) return { account: AccountState.Unknown, page };
   // A site that shows Sign in on its own page, without sending a signed-out visitor anywhere,
   // gives no sign of the account: it is not guessed.
@@ -190,10 +200,44 @@ export function accountFrom(url, site) {
   return { account: out ? AccountState.SignedOut : AccountState.SignedIn, page };
 }
 
+/** What the page is asked: only which mark it shows, the signed-in one first. */
+const markShown = ({ signedIn, signedOut }) =>
+  `document.querySelector(${JSON.stringify(signedIn)}) ? "in" : document.querySelector(${JSON.stringify(signedOut)}) ? "out" : ""`;
+
 /**
- * Check Chrome and the person's account on `site` ({url, signedOut}: the page to open and the
- * pattern of its sign-in paths, or null for a site whose landing tells nothing of the account). Opens the page in a background tab of the person's own Chrome
- * and closes it again. Chrome asks the person to allow the connection first.
+ * The account as the page's own marks show it (`site.marks`: a CSS selector for each state). A page
+ * may draw its signed-out look before it knows the person, so that one counts only once it has stayed.
+ */
+async function accountOnPage(browser, targetId, marks, waits) {
+  const { sessionId } = await browser.send("Target.attachToTarget", { targetId, flatten: true });
+  const ask = { expression: markShown(marks), returnByValue: true };
+  const started = Date.now();
+  let outSince = null;
+  while (Date.now() - started < waits.page) {
+    const { result } = await browser.send("Runtime.evaluate", ask, COMMAND_WAIT_MS, sessionId);
+    if (result?.value === "in") return AccountState.SignedIn;
+    outSince = result?.value === "out" ? (outSince ?? Date.now()) : null;
+    if (outSince !== null && Date.now() - outSince >= waits.settle) return AccountState.SignedOut;
+    await sleep(waits.poll);
+  }
+  return AccountState.Unknown;
+}
+
+/** The account on `site`, by where its page in the tab `targetId` lands and, when that tells nothing, by its marks. */
+async function readAccount(browser, targetId, site, waits) {
+  const url = await landing(browser, targetId, site, waits);
+  const read = accountFrom(url, site);
+  const isOnSite = URL.canParse(url) && new URL(url).host === new URL(site.url).host;
+  if (read.account !== AccountState.Unknown || !isOnSite || !site.marks) return read;
+  return { ...read, account: await accountOnPage(browser, targetId, site.marks, waits) };
+}
+
+/**
+ * Check Chrome and the person's account on `site`: `url` is the page to open, `signedOut` the pattern
+ * of its sign-in paths (null when its landing tells nothing of the account), `signInHosts` the hosts it
+ * sends people to sign in on, and `marks` what its page shows in each state. Opens the page in a
+ * background tab of the person's own Chrome and closes it again. Chrome asks the person to allow the
+ * connection first.
  */
 export async function checkBrowser(site, options = {}) {
   const waits = { ...DEFAULT_WAITS, ...options.waits };
@@ -215,7 +259,7 @@ export async function checkBrowser(site, options = {}) {
       return {
         ...result,
         chrome: ChromeState.Connected,
-        ...accountFrom(await landing(browser, targetId, waits), site),
+        ...(await readAccount(browser, targetId, site, waits)),
       };
     } finally {
       await browser.send("Target.closeTarget", { targetId }).catch(() => undefined);

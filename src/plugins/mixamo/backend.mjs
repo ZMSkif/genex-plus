@@ -37,11 +37,17 @@ const FileKind = Object.freeze({
 });
 const KINDS = new Set(Object.values(FileKind));
 /**
- * The Browser panel's check. Mixamo is one page whose views are in the URL's #fragment and whose
- * signed-out state is the same page with a Log in button, so no path means signed out: `signedOut`
- * is null and the account line says it could not tell, rather than guess.
+ * The Browser panel's check. Mixamo is one page whose views are in the URL's #fragment, so no path
+ * means signed out. Its top bar tells (seen 2026-12-15, both ways): signed in it holds the account's
+ * menu, signed out plain Log in and Sign up links. Neither mark is text, which Chrome may translate.
+ * Someone whose sign-in ran out may be sent to Adobe's sign-in page instead.
  */
-const SITE = { url: "https://www.mixamo.com/#/", signedOut: null };
+const SITE = {
+  url: "https://www.mixamo.com/#/",
+  signedOut: null,
+  signInHosts: ["auth.services.adobe.com"],
+  marks: { signedIn: ".navbar-right .fa-user", signedOut: ".navbar-right > li:not(.dropdown) > a" },
+};
 const TERMS =
   "Downloaded from Adobe Mixamo with the person's Adobe ID. Adobe's Mixamo FAQ: characters and animations may be used royalty free in personal, commercial and non-profit projects, including video games. It grants no right to share or sell the files on their own: keep the raw FBX out of public repositories and asset packs.";
 /** The error codes the agent reads; Studio counts them. */

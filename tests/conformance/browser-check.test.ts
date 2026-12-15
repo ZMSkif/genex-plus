@@ -42,6 +42,40 @@ const ANSWERS: Record<string, unknown> = {
   "Target.closeTarget": {},
 };
 
+/** A site whose sign-in shows only on its page: a signed-in menu, a Log in link, and the sign-in host it sends to. */
+const PAGED = {
+  url: "https://www.mixamo.com/#/",
+  signedOut: null,
+  signInHosts: ["auth.services.adobe.com"],
+  marks: { signedIn: ".user", signedOut: ".log-in" },
+};
+const WAITS = { allow: 1000, page: 120, pageMin: 0, settle: 5, poll: 1 };
+
+/**
+ * A fake Chrome whose page is at `urls`, one for each look and then the last, and whose page says
+ * `marks` the same way ("in", "out" or "" for neither). It keeps every command it was sent.
+ */
+function pageChrome(urls: string[], marks: string[] = [""]) {
+  const sent: Array<{ method: string; sessionId?: string; params: Record<string, unknown> }> = [];
+  const next = (list: string[]) => (list.length > 1 ? list.shift() : list[0]);
+  const answer = (method: string) => {
+    if (method === "Target.getTargetInfo") return { targetInfo: { url: next(urls) } };
+    if (method === "Target.attachToTarget") return { sessionId: "s1" };
+    if (method === "Runtime.evaluate") return { result: { value: next(marks) } };
+    return ANSWERS[method];
+  };
+  class PageSocket extends FakeChromeSocket {
+    override send(text: string) {
+      const command = JSON.parse(text);
+      sent.push(command);
+      setImmediate(() =>
+        this.onmessage?.({ data: JSON.stringify({ id: command.id, result: answer(command.method) }) }),
+      );
+    }
+  }
+  return { sent, PageSocket };
+}
+
 /** A fake DevTools socket: it opens, and answers each command after a frame that is not JSON. */
 class FakeChromeSocket {
   onopen: (() => void) | null = null;
@@ -175,6 +209,44 @@ describe("the Browser check", () => {
     const checked = await checkBrowser(ELEVEN, { userData, waits, WebSocket: FakeChromeSocket });
     assert.equal(checked.chrome, ChromeState.Connected);
     assert.equal(checked.account, AccountState.SignedIn);
+  });
+
+  const APP = "https://www.mixamo.com/#/";
+  const ADOBE = "https://auth.services.adobe.com/en_US/index.html?client_id=mixamo1";
+  const pages: Array<[string, string[], string[], string]> = [
+    ["a page with the account's menu", [APP], ["in"], AccountState.SignedIn],
+    ["a page with a Log in link", [APP], ["out"], AccountState.SignedOut],
+    ["a page that draws Log in first and the menu after", [APP], ["", "out", "in"], AccountState.SignedIn],
+    ["a page that shows neither", [APP], [""], AccountState.Unknown],
+    ["a page answering nonsense", [APP], ["yes"], AccountState.Unknown],
+    ["a stay on the site's sign-in host", [ADOBE], [""], AccountState.SignedOut],
+    ["a pass through the sign-in host back to the site", [ADOBE, ADOBE, ADOBE, APP], ["in"], AccountState.SignedIn],
+    ["another host", ["https://evil.example/"], ["in"], AccountState.Unknown],
+  ];
+  for (const [what, urls, marks, account] of pages) {
+    it(`reads ${what} as ${account}`, async () => {
+      const userData = await chromeFolder(`9222\n${BROWSER}\n`);
+      const { PageSocket } = pageChrome([...urls], [...marks]);
+      const checked = await checkBrowser(PAGED, { userData, waits: { ...WAITS, settle: 20 }, WebSocket: PageSocket });
+      assert.deepEqual([checked.chrome, checked.account], [ChromeState.Connected, account]);
+    });
+  }
+
+  it("asks the page only which of the two marks it shows, and only on the site's own host", async () => {
+    const userData = await chromeFolder(`9222\n${BROWSER}\n`);
+    const own = pageChrome([APP], ["in"]);
+    await checkBrowser(PAGED, { userData, waits: WAITS, WebSocket: own.PageSocket });
+    const asked = own.sent.filter(({ method }) => method === "Runtime.evaluate");
+    assert.equal(asked.length, 1);
+    assert.equal(asked[0]?.sessionId, "s1");
+    assert.doesNotMatch(String(asked[0]?.params.expression), /text|cookie|storage/i);
+    const other = pageChrome(["https://evil.example/"], ["in"]);
+    await checkBrowser(PAGED, { userData, waits: WAITS, WebSocket: other.PageSocket });
+    assert.ok(!other.sent.some(({ method }) => method === "Runtime.evaluate"));
+    assert.ok(
+      other.sent.some(({ method }) => method === "Target.closeTarget"),
+      "its tab is closed again",
+    );
   });
 
   it("starts the browser link on the person's Chrome with reporting off and cookies kept out of answers", () => {

@@ -11,8 +11,10 @@ The plugin's browser tools (`mixamo-chrome__navigate_page`, `__take_snapshot`, `
 `__upload_file`, `__wait_for` and the like) drive the person's Chrome. Use them only when the
 person asked for characters or animations, and press only the site's own buttons.
 
-1. Open `https://www.mixamo.com/#/`. If the page shows Log In and Sign Up for Free, stop and ask
-   the person to log in in Chrome with their Adobe ID.
+1. Open `https://www.mixamo.com/#/`. If the page shows Log In and Sign Up for Free, or lands on
+   Adobe's sign-in page (`auth.services.adobe.com`), stop and ask the person to log in in that same
+   Chrome with their Adobe ID; Adobe sends them back to Mixamo. Then open the address again: signed
+   in, the top right corner holds their account's menu instead of Log in.
 2. The character comes first: every animation is downloaded on the character shown on the right.
    - Mixamo's own: Characters, pick one (Y Bot and X Bot are plain test dummies).
    - The game's own humanoid (a Tripo, Hunyuan or Blender model): UPLOAD CHARACTER, upload its FBX,
