@@ -16,7 +16,11 @@ import { tmpDir } from "./tmp.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const PLUGIN = "blender-production";
-const NEUTRAL = "neutral.py";
+/** The fixtures' scripts and the files each makes: the neutral figure, and the walking pair. */
+const FIXTURES = [
+  { id: "neutral", script: "neutral.py", outputs: ["figure.blend", "script.blend"] },
+  { id: "walker", script: "walker.py", outputs: ["walker.blend"] },
+] as const;
 const JOB_METHODS = /^(native|runtime)\./;
 
 /** What `run-tool` answers. */
@@ -35,34 +39,44 @@ export interface ToolAnswer {
 /** The plugin at work on a neutral game. */
 export interface LiveProduction {
   game: string;
+  /** The plugin's own storage. */
+  storage: string;
   run: (args: Record<string, unknown>) => Promise<ToolAnswer>;
+  runScript: (args: Record<string, unknown>) => Promise<ToolAnswer>;
+  /** How many Blenders its jobs started, the fixtures' included. */
+  starts: () => number;
   /** The delivered file whose path ends so. */
   made: (answer: ToolAnswer, ending: string) => string;
   dispose: () => Promise<void>;
 }
 
-/** The plugin's manifest with one more job, which makes the neutral figure. */
-function withNeutralJob(manifest: PluginManifest): PluginManifest {
+/** The plugin's manifest with one more job for each fixture. */
+function withFixtureJobs(manifest: PluginManifest): PluginManifest {
   const [first] = manifest.nativeJobs ?? [];
   if (!first) throw new Error("the plugin declares no job");
-  const script = first.args.findIndex((arg) => typeof arg === "object" && arg.name === "wrapper.py");
-  const neutral: PluginNativeJob = {
-    ...first,
-    id: "neutral",
-    args: [
-      ...first.args.slice(0, script),
-      { source: "package", name: NEUTRAL },
-      "--",
-      { source: "output", name: "figure.blend" },
-    ],
-    values: {},
-    outputs: ["figure.blend", "script.blend"],
-  };
-  return { ...manifest, nativeJobs: [...(manifest.nativeJobs ?? []), neutral] };
+  const wrapper = first.args.findIndex((arg) => typeof arg === "object" && arg.name === "wrapper.py");
+  const jobs = FIXTURES.map(
+    ({ id, script, outputs }): PluginNativeJob => ({
+      ...first,
+      id,
+      args: [
+        ...first.args.slice(0, wrapper),
+        { source: "package", name: script },
+        "--",
+        { source: "output", name: outputs[0] },
+      ],
+      values: {},
+      outputs: [...outputs],
+    }),
+  );
+  return { ...manifest, nativeJobs: [...(manifest.nativeJobs ?? []), ...jobs] };
 }
 
-/** Build the plugin, start the sandbox and make the neutral game: assets/figure.blend and assets/script.blend. */
-export async function liveProduction(): Promise<LiveProduction> {
+/**
+ * Build the plugin, start the sandbox and make the neutral game: assets/figure.blend and
+ * assets/script.blend, and with `walker` assets/walker.blend.
+ */
+export async function liveProduction({ walker = false } = {}): Promise<LiveProduction> {
   const root = await tmpDir("bprod-");
   const folder = (name: string) => path.join(root, name);
   const game = folder("game");
@@ -72,8 +86,9 @@ export async function liveProduction(): Promise<LiveProduction> {
     await mkdir(dir, { recursive: true });
   await buildPlugins(ROOT, folder("resources"), { dependencies: false });
   const pkg = path.join(folder("resources"), "plugins", PLUGIN);
-  await cp(path.join(ROOT, "tests/fixtures", PLUGIN, NEUTRAL), path.join(pkg, NEUTRAL));
-  const manifest = withNeutralJob(validateManifest(JSON.parse(await readFile(path.join(pkg, "plugin.json"), "utf8"))));
+  for (const { script } of FIXTURES)
+    await cp(path.join(ROOT, "tests/fixtures", PLUGIN, script), path.join(pkg, script));
+  const manifest = withFixtureJobs(validateManifest(JSON.parse(await readFile(path.join(pkg, "plugin.json"), "utf8"))));
   const sandbox = await ProcessSandbox.create({
     writableRoots: [game, folder("work")],
     scratchDir: folder("scratch"),
@@ -87,21 +102,29 @@ export async function liveProduction(): Promise<LiveProduction> {
   const binding = { project: "neutral", directory: game };
   const { signal } = new AbortController();
   const invocation = { method: "tool", name: "run-tool", signal } as const;
-  const host = (method: string, args: unknown = {}) =>
-    JOB_METHODS.test(method)
-      ? native.call(manifest, pkg, storage, method, args, binding, invocation, () => {})
-      : services.call(PLUGIN, method, args, binding);
+  let starts = 0;
+  const host = (method: string, args: unknown = {}) => {
+    if (!JOB_METHODS.test(method)) return services.call(PLUGIN, method, args, binding);
+    if (method === "native.run") starts++;
+    return native.call(manifest, pkg, storage, method, args, binding, invocation, () => {});
+  };
   const dispose = () => sandbox.dispose();
   try {
-    const made = (await host("native.run", { job: "neutral", inputs: {}, values: {} })) as PluginNativeResult;
-    if (made.state !== "completed") throw new Error(made.stderr || made.stdout || made.reason);
-    for (const file of made.files) await copyFile(path.join(made.output, file), path.join(game, "assets", file));
+    for (const { id } of FIXTURES.filter((fixture) => walker || fixture.id !== "walker")) {
+      const made = (await host("native.run", { job: id, inputs: {}, values: {} })) as PluginNativeResult;
+      if (made.state !== "completed") throw new Error(made.stderr || made.stdout || made.reason);
+      for (const file of made.files) await copyFile(path.join(made.output, file), path.join(game, "assets", file));
+    }
     const { activate } = await import(pathToFileURL(path.join(pkg, "backend.mjs")).href);
     const plugin = await activate({ call: host });
+    const context = { ...binding, signal, callId: 1, host };
     return {
       game,
+      storage,
       dispose,
-      run: (args) => plugin.tool("run-tool", args, { ...binding, signal, callId: 1, host }),
+      starts: () => starts,
+      run: (args) => plugin.tool("run-tool", args, context),
+      runScript: (args) => plugin.tool("run-script", args, context),
       made: (answer, ending) => answer.files.find(({ file }) => file.endsWith(ending))?.file ?? "",
     };
   } catch (error) {

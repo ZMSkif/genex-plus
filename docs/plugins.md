@@ -123,12 +123,28 @@ references of the plugin's own short skills, which map their commands to `run-to
 `character-production` skill holds the stages, the gates and the templates of a game's
 `docs/art/blender-profile.md` and production logs. `scripts/vendor-blender-production.ts` copies both
 collections at their pinned commits, and with a Blender program rewrites `catalog.json`.
-Scripts that use the person's add-ons are prepared and not yet offered: no agent tool, page or skill
-reaches them, and no add-on has run in a job. `addons.json` (`scripts/blender-addons.ts`, from the
-listing Blender keeps of the official site) is the catalogue, with no add-on in this repository;
-`addons.ts` finds the installed ones, refuses one that needs a window or the game's project, and
-copies the named ones into one file, only reading the person's Blender folder; `tools/run_script.py`
-unpacks them in the job's own. `blender-addons-live.test.ts` (opt-in) is the proof to come.
+`run-script` runs an agent's own `bpy` script from the game the same way, with Blender add-ons it names:
+`script-run.ts` copies them into one file in the plugin's storage, which the job takes as a
+`storageInputs` file and `tools/run_script.py` unpacks in the job's own user folder. A copy comes from
+Genex's checked archives, else from the person's installed add-on, which is only read. `addons.json`
+(`scripts/blender-addons.ts`, from the listing Blender keeps of the official site) is the catalogue, with
+no add-on in this repository; `addons.ts` refuses one that needs a window or the game's project, and
+answers name each add-on nobody has tried in a job. `blender-addons-live.test.ts`
+(`STUDIO_BLENDER_ADDONS=1`) runs four of them.
+The page's Add-ons section shows two states of each add-on. **For agents** (`addon-site.ts`,
+`addon-copies.ts`) downloads the archive from `extensions.blender.org` after a confirmation, follows
+redirects only within `blender.org`, keeps it when its size and SHA-256 are the listing's, and checks it
+again before each use. **In my Blender** (`own-blender.ts`) is the one place where this plugin starts a
+Blender itself, as the person and outside the sandbox, whose user can't write the person's folders: after
+a confirmation that names the add-ons, their size and the Blender version, it runs Blender's own
+`--command extension install-file --no-prefs --repo blender_org <checked archive>`, or `remove` for an
+add-on Genex installed. The command line has no part an agent controls, no agent's tool reaches it, and
+it never starts with factory settings (that deletes the packages of every add-on in the folder). It is
+refused while any Blender runs, asked before the confirmation and again before each start; the settings
+file and Blender's compatibility note are copied to `blender-before/` first. Blender's exit code proves
+nothing here, so the add-ons and Python packages in the folder are compared with before, and a loss stops
+the work with words on how to mend it. An add-on is installed without being switched on, and the Blender
+Genex downloaded for itself is never taken for the person's.
 The web-studio plugins share one Browser section on their page (`browser-check.mjs`,
 `browser-panel.html` in `hunyuan-web`): remote debugging on, Chrome's Allow answered, signed in to
 the site (where a background tab lands), each a line with its state's dot. These plugins' panels mark
