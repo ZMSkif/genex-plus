@@ -18,9 +18,9 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 const PLUGIN = "blender-production";
 /** The fixtures' scripts and the files each makes: the neutral figure, the walking pair, and the pair with a sword and faulty clips. */
 const FIXTURES = [
-  { id: "neutral", script: "neutral.py", outputs: ["figure.blend", "script.blend"] },
-  { id: "walker", script: "walker.py", outputs: ["walker.blend"] },
-  { id: "clips", script: "clips.py", outputs: ["clips.blend"] },
+  { id: "neutral", script: "neutral.py", beside: [], outputs: ["figure.blend", "script.blend"] },
+  { id: "walker", script: "walker.py", beside: [], outputs: ["walker.blend"] },
+  { id: "clips", script: "clips.py", beside: ["walker.py"], outputs: ["clips.blend"] },
 ] as const;
 const JOB_METHODS = /^(native|runtime)\./;
 
@@ -57,7 +57,7 @@ function withFixtureJobs(manifest: PluginManifest): PluginManifest {
   if (!first) throw new Error("the plugin declares no job");
   const wrapper = first.args.findIndex((arg) => typeof arg === "object" && arg.name === "wrapper.py");
   const jobs = FIXTURES.map(
-    ({ id, script, outputs }): PluginNativeJob => ({
+    ({ id, script, beside, outputs }): PluginNativeJob => ({
       ...first,
       id,
       args: [
@@ -65,6 +65,8 @@ function withFixtureJobs(manifest: PluginManifest): PluginManifest {
         { source: "package", name: script },
         "--",
         { source: "output", name: outputs[0] },
+        // A job gets a copy of the package's files its arguments name, and of no other.
+        ...beside.map((name) => ({ source: "package", name }) as const),
       ],
       values: {},
       outputs: [...outputs],
