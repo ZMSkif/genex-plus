@@ -2452,6 +2452,7 @@ export default {
   "Not finished yet": "Ещё не завершено",
   "Not for this Mac": "Не для этого Mac",
   "Not in game yet": "Ещё не в игре",
+  "Not in the build yet": "Ещё не в сборке",
   "Not in use": "Не используется",
   "Not in your game": "Нет в твоей игре",
   "Not in your game yet": "Пока не в игре",

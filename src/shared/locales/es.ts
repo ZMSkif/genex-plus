@@ -2503,6 +2503,7 @@ export default {
   "Not finished yet": "Aún sin terminar",
   "Not for this Mac": "No es para este Mac",
   "Not in game yet": "Aún no está en el juego",
+  "Not in the build yet": "Aún no está en la compilación",
   "Not in use": "Sin usar",
   "Not in your game": "No está en tu juego",
   "Not in your game yet": "Aún no está en tu juego",

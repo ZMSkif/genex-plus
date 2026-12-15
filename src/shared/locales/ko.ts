@@ -2397,6 +2397,7 @@ export default {
   "Not finished yet": "아직 끝나지 않음",
   "Not for this Mac": "이 Mac용이 아님",
   "Not in game yet": "아직 게임에 없음",
+  "Not in the build yet": "아직 빌드에 없음",
   "Not in use": "사용 안 함",
   "Not in your game": "게임에 없음",
   "Not in your game yet": "아직 게임에 없음",
