@@ -499,7 +499,7 @@
       "name": "godot-testing",
       "facts": ["godot-project"],
       "tools": ["play-scenario", "compare-stills", "test-report"],
-      "summary": "Tests of this Godot game that a machine repeats: scenarios written from its rules (mechanics, menus, saves, economy, progression), pictures against a baseline, and one report by priority. Read it before writing a file in playtests/.",
+      "summary": "How to test this Godot game by playing it the same way every time: its rules, menus, saves and shop, its pictures against ones you kept, and one report with the worst problems first. Read it before writing a file in playtests/.",
       "file": "skills/godot-testing.md"
     },
     {
