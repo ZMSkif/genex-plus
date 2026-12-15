@@ -359,6 +359,7 @@
         "tests/conformance/package-vc-runtime.test.ts",
         "tests/helpers/pe-image.ts",
         "scripts/appdmg-image-size/**",
+        "scripts/no-pixels/**",
         "tests/conformance/appdmg-image-size.test.ts",
         "scripts/package-signing.cjs",
         "tests/conformance/package-signing.test.ts",

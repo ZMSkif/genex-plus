@@ -28,7 +28,9 @@ export function packageOf(root, input) {
 export function noticeFiles(dir) {
   return fs
     .readdirSync(dir)
-    .filter((file) => /^(licen[sc]e|copying|notice)([.-]|$)/i.test(file) && fs.statSync(path.join(dir, file)).isFile());
+    .filter(
+      (file) => /^(licen[sc]e|copying|notices?)([.-]|$)/i.test(file) && fs.statSync(path.join(dir, file)).isFile(),
+    );
 }
 
 /**

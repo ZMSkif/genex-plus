@@ -104,6 +104,27 @@ covers the auto-rigger for the game's own humanoid and retargeting in Godot with
 SkeletonProfileHumanoid, or `FBXLoader` in three.js), and `import-download` takes one fresh FBX
 (binary or ASCII, by its first bytes) from Downloads, read through one checked handle, delivered as
 `<name>.fbx` with provenance naming the Mixamo FAQ's terms.
+`asset-optimizer` works on the `.glb` and `.gltf` files of a game's Godot project. `analyze-model`
+reads (the Khronos validator's word, costs, textures, keys, repeated data, the profile's budget);
+`optimize-models` writes a lighter copy of each and checks it. `worker.ts` does the work on one model in
+a thread of its own (two at once, two minutes and 3 GB of heap each, eight minutes a call, 200 models a
+look and 50 an optimization, files up to 256 MiB); the backend names files, keeps results and answers.
+`gltf-file.ts` checks the container, the lists, the counts and the node tree before the model library
+sees a file, and `model-files.ts` reads what a model names only as a plain file of the project: an
+address, a way out of it or a link refuses the model, and nothing is fetched. `extensions.ts` holds the
+extensions Godot 4.7.2 reads: compressed or quantized geometry is refused, and so is a model using one a
+rewrite would drop. `steps.ts` runs the profile's steps (duplicates, identical points, resampled keys,
+meshopt's simplifier with open edges locked, joined surfaces, unused data), each taken back when it goes
+past the profile's limit or, for the simplifier, loses a separate piece (`pieces.ts`). `check.ts` then reads source and result anew and compares them by the plugin's
+own measures (`facts.ts`, `compare-motion.ts`, `surface.ts`), never by the library's word. Textures are
+never resized: that needs a native image library, and Godot's `process/size_limit` does it at import.
+`scripts/no-pixels` stands in for the package that would install one. Results are
+`asset-optimizer/results/<the source's folder>/<name>-<profile>-vNNN.glb` with a `.json` record, a failed
+one ending in `-not-to-use`; a `.gdignore` keeps Godot from importing every model twice, so a result
+enters the game only when somebody copies it beside its source. Budgets are the game's, in
+`asset-optimizer/profiles.json` (`profiles.ts` has the starting points, each with its reason; none was
+measured on a device). Fewer keys save bytes, not frame time: Godot bakes animations at the import's
+rate. `asset-optimizer-live.test.ts` (`STUDIO_GODOT_BIN`) imports results in a real Godot.
 `blender-production` runs 49 scripts of two vendored skill collections and two of its own (`tools/`) on a
 Godot game's models: checks, review pictures, retopology, UVs, baking, rigs, clips, clothing, `.glb`
 export and loading it back. It uses the Blender (5.2 or newer) Local Blender finds or downloaded, and

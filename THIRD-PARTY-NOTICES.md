@@ -36,6 +36,10 @@ licenses and terms of included third-party software.
 - Google's chrome-devtools-mcp 1.16.0 (Apache-2.0), the browser connection of the Hunyuan 3D web
   studio and ElevenLabs plugins, keeps its `LICENSE` and its bundled packages' notices under
   each plugin's `chrome-devtools-mcp` folder in `dist/resources/plugins`.
+- The Asset Optimizer plugin's `worker.mjs` bundles glTF-Transform 4.5.1 (core, extensions and
+  functions, MIT) with its small dependencies, meshoptimizer 1.3.0 (MIT) and the Khronos glTF
+  validator 2.0.0-dev.3.10 (Apache-2.0, with the notices of the Dart packages in it). The license and
+  notice files of every package in the bundle ship in the plugin's `licenses` folder.
 
 ## Bundled plugin icons
 
@@ -60,8 +64,8 @@ licenses and terms of included third-party software.
   mark, as `src/renderer/media/tools` ships them ([Routed tool marks](#routed-tool-marks)), on a plain
   tile. They only identify the service each plugin works with and are trademarks of their owners.
   Genex is not affiliated with or endorsed by ElevenLabs or Tripo.
-- The icons of `ace-step`, `stable-audio`, `free-assets`, `hunyuan-web` and `mixamo`
-  (`src/plugins/<id>/icon.svg`) are Genex Plus's own drawings and contain no vendor mark.
+- The icons of `ace-step`, `stable-audio`, `free-assets`, `hunyuan-web`, `mixamo` and
+  `asset-optimizer` (`src/plugins/<id>/icon.svg`) are Genex Plus's own drawings and contain no vendor mark.
 - `src/plugins/unreal/icon.svg` and the `unreal` glyph in `src/renderer/ui/icons.tsx` draw a U in
   a ring to identify Unreal Engine, which the Unreal plugin runs. Unreal and Unreal Engine are
   trademarks or registered trademarks of Epic Games, Inc. in the United States and elsewhere.
