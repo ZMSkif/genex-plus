@@ -26,6 +26,7 @@ const API_KEYS = [
   "engine.hardware",
   "engine.interrupt",
   "engine.steer",
+  "engine.takeBack",
   "events.append",
   "events.head",
   "events.inbox",

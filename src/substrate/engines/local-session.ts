@@ -263,7 +263,9 @@ export class LocalSessions {
     });
     try {
       // The session has started: from here the person's messages reach it between rounds.
-      run.steer?.tell(takesSteer(request) ? run.inbox.send : null);
+      const { send, takeBack } = run.inbox;
+      if (takesSteer(request)) run.steer?.tell(send, takeBack);
+      else run.steer?.tell(null);
       await run.save();
       while (run.turns < turnLimit(request)) {
         const ending = await this.#round(run);

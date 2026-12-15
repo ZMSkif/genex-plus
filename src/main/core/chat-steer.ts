@@ -10,7 +10,9 @@
  * way, for the person's words, the session's plugin calls stop waiting for a lock (`PersonWrote`):
  * the agent reads them first. Only a chat's own session answers a turn, and a run's lead, which
  * answers the chat while its build runs (addressed by its run id, and told without recording
- * where: the queue recorded the hand-over): a builder's never.
+ * where: the queue recorded the hand-over): a builder's never. Until the session has it, the person
+ * can take a message back (`engine.takeBack`): the session says whether it was still unread, and a cut
+ * still waiting for its step is called off with its last message.
  */
 import { setTimeout as sleep } from "node:timers/promises";
 import { CustomEvent, customEventData } from "../../shared/custom-events.ts";
@@ -19,10 +21,10 @@ import type { HarnessParams, HarnessResult, HostMethod } from "../../shared/harn
 import { isMessageFrom, MessageFrom } from "../../shared/engine-requests.ts";
 import { SteerDelivery } from "../../shared/message-queue.ts";
 import { UiEvent } from "../../shared/ui-events.ts";
-import type { SteerMessage, SteerSend } from "../../substrate/engines/types.ts";
+import type { SteerMessage, SteerSend, SteerTakeBack } from "../../substrate/engines/types.ts";
 import type { StudioCore } from "../studio-core.ts";
 import type { ActiveDelegation } from "./internals.ts";
-import { personWrote, personWroteBeforeCut } from "./plugin-locks.ts";
+import { personTookBack, personWrote, personWroteBeforeCut } from "./plugin-locks.ts";
 import { cutAtNextStep } from "./steer-cut.ts";
 
 /** How long `engine.steer` waits for the session it names: the harness asks as soon as it has asked for it. */
@@ -48,6 +50,9 @@ const realSleep: SteerSleep = (ms, signal) => sleep(ms, undefined, signal ? { si
 type SteerAnswer = HarnessResult<typeof HostMethod.EngineSteer>;
 type DelegateParams = HarnessParams<typeof HostMethod.EngineDelegate>;
 
+type TakeBackParams = HarnessParams<typeof HostMethod.EngineTakeBack>;
+type TakeBackAnswer = HarnessResult<typeof HostMethod.EngineTakeBack>;
+
 /** Nothing was taken: there is no such session, or it stopped taking input. */
 const REFUSED: SteerAnswer = { how: null, accepted: [] };
 
@@ -58,6 +63,8 @@ const REFUSED: SteerAnswer = { how: null, accepted: [] };
 export interface SteerDoor {
   /** Undefined until the engine says; then its `send`, or null when it takes nothing mid-turn. */
   send?: SteerSend | null;
+  /** Takes back a message `send` handed in, while the session has not read it. */
+  takeBack?: SteerTakeBack;
   waiters: Array<(send: SteerSend | null) => void>;
 }
 
@@ -67,9 +74,10 @@ export function openDoor(): SteerDoor {
 }
 
 /** The engine says whether this session takes input mid-turn; later words are ignored. */
-export function settleDoor(door: SteerDoor | undefined, send: SteerSend | null): void {
+export function settleDoor(door: SteerDoor | undefined, send: SteerSend | null, takeBack?: SteerTakeBack): void {
   if (!door || door.send !== undefined) return;
   door.send = send;
+  if (takeBack) door.takeBack = takeBack;
   for (const waiter of door.waiters.splice(0)) waiter(send);
 }
 
@@ -121,7 +129,10 @@ function steerMessages(p: SteerParams): SteerMessage[] {
 const fromThePerson = (message: SteerMessage): boolean => message.from !== MessageFrom.Genex;
 
 /** The running session answering this chat turn, if there is one. */
-function chatSession(delegations: Iterable<ActiveDelegation>, p: SteerParams): ActiveDelegation | undefined {
+function chatSession(
+  delegations: Iterable<ActiveDelegation>,
+  p: Pick<SteerParams, "threadId" | "into">,
+): ActiveDelegation | undefined {
   for (const delegation of delegations) {
     const answers = delegation.chatTurn === p.into && delegation.threadId === p.threadId;
     if (answers && !delegation.ended) return delegation;
@@ -166,6 +177,13 @@ function sendNatively(running: ActiveDelegation, send: SteerSend, messages: read
   return { how: SteerDelivery.Native, accepted };
 }
 
+/** A cut takes these messages into the session's resume, along with those it already does. */
+function takeByCut(running: ActiveDelegation, ids: readonly string[]): SteerAnswer {
+  running.cutFor ??= new Set();
+  for (const id of ids) running.cutFor.add(id);
+  return { how: SteerDelivery.Interrupt, accepted: [...ids] };
+}
+
 /**
  * `engine.steer`: messages the person sent while the chat's turn works, into the session
  * answering it. Read mid-turn by an engine that can (`native`, recorded where it reads them), or
@@ -183,7 +201,7 @@ export async function steerIntoChat(
   if (!running || !messages.length) return REFUSED;
   const all = messages.map((m) => m.id);
   // Already cut, or to be at its next step, to take earlier messages: these join the same resume.
-  if (running.steered) return { how: SteerDelivery.Interrupt, accepted: all };
+  if (running.steered) return takeByCut(running, all);
   if (running.abort.signal.aborted) return REFUSED;
   const send = await nativeSend(running, p);
   if (send) return sendNatively(running, send, messages);
@@ -194,7 +212,37 @@ export async function steerIntoChat(
   running.steered = true;
   if (running.personWrote && messages.some(fromThePerson)) personWroteBeforeCut(running.personWrote);
   cutAtNextStep(running, wait);
-  return { how: SteerDelivery.Interrupt, accepted: all };
+  return takeByCut(running, all);
+}
+
+/**
+ * A message out of the cut that waits; the last one calls the cut off, and the session works on as
+ * if nothing had been sent. False once the cut has landed: the session is resumed with it.
+ */
+function takeFromCut(running: ActiveDelegation, messageId: string): boolean {
+  const { callOffCut, cutFor } = running;
+  if (!callOffCut || running.abort.signal.aborted || !cutFor?.delete(messageId)) return false;
+  if (cutFor.size > 0) return true;
+  callOffCut();
+  running.steered = false;
+  if (running.personWrote) personTookBack(running.personWrote);
+  return true;
+}
+
+/**
+ * `engine.takeBack`: a message `engine.steer` handed to the session answering this turn, taken back
+ * because the person removed it or is editing it. Yes only when the session will never read it; a
+ * session that has read it, is reading it, has ended or cannot say keeps it.
+ */
+export async function takeBackFromChat(
+  delegations: ReadonlyMap<string, ActiveDelegation>,
+  p: TakeBackParams,
+): Promise<TakeBackAnswer> {
+  const running = chatSession(delegations.values(), p);
+  if (!running) return { takenBack: false };
+  if (running.cutFor?.has(p.messageId)) return { takenBack: takeFromCut(running, p.messageId) };
+  const takeBack = running.steer?.takeBack;
+  return { takenBack: takeBack ? await takeBack(p.messageId).catch(() => false) : false };
 }
 
 /** The session read a steered message here: appended now, in stream order, so the chat shows it at this point. */

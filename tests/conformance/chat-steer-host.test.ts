@@ -7,7 +7,14 @@
 import assert from "node:assert/strict";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { after, describe, it } from "node:test";
-import { chatTurnOf, FIND_SESSION_MS, openDoor, settleDoor, steerIntoChat } from "../../src/main/core/chat-steer.ts";
+import {
+  chatTurnOf,
+  FIND_SESSION_MS,
+  openDoor,
+  settleDoor,
+  steerIntoChat,
+  takeBackFromChat,
+} from "../../src/main/core/chat-steer.ts";
 import type { ActiveDelegation } from "../../src/main/core/internals.ts";
 import { personWroteWatch } from "../../src/main/core/plugin-locks.ts";
 import { noteEvent, STEER_CUT_MAX_WAIT_MS, toolsInFlight } from "../../src/main/core/steer-cut.ts";
@@ -339,6 +346,85 @@ describe("a session that cannot read a message mid-turn is cut only between tool
   });
 });
 
+describe("a message handed to the running turn is taken back only while the session has not read it", () => {
+  const ducks = { threadId: "chat", into: "pond", messageId: "ducks" };
+  const geese = { ...ducks, messageId: "geese" };
+
+  it("the only message a waiting cut was for: taken back, and the session works on uncut", async () => {
+    const { session, delegations, note, wrote } = chatSession(EngineId.Codex);
+    const clock = heldClock();
+    note(codexActivity(ChatActivityPhase.Tool));
+    await steerIntoChat(delegations, ask, clock.sleep);
+    assert.deepEqual(await takeBackFromChat(delegations, ducks), { takenBack: true });
+    note(codexActivity(ChatActivityPhase.Thinking));
+    await settled();
+    await clock.pass(STEER_CUT_MAX_WAIT_MS);
+    assert.equal(session.abort.signal.aborted, false, "nothing is left to cut it for");
+    assert.equal(session.steered, false, "its ending reads as its own");
+    assert.equal(wrote.current.signal.aborted, false, "its calls wait for a lock as usual again");
+    // The next message cuts it as the first would have.
+    assert.deepEqual(await steerIntoChat(delegations, ask, clock.sleep), { how: "interrupt", accepted: ["ducks"] });
+    assert.equal(session.abort.signal.aborted, true);
+  });
+
+  it("one of two messages a cut waits for: the cut stands for the other", async () => {
+    const { session, delegations, note } = chatSession(EngineId.Codex);
+    note(codexActivity(ChatActivityPhase.Tool));
+    const both = [...ask.messages, { id: "geese", text: "and geese" }];
+    await steerIntoChat(delegations, { ...ask, messages: both }, heldClock().sleep);
+    assert.deepEqual(await takeBackFromChat(delegations, geese), { takenBack: true });
+    assert.deepEqual(await takeBackFromChat(delegations, geese), { takenBack: false }, "taken back once");
+    note(codexActivity(ChatActivityPhase.Thinking));
+    await settled();
+    assert.equal(session.abort.signal.aborted, true);
+  });
+
+  it("a session already cut for it goes on with it: refused", async () => {
+    const { session, delegations } = chatSession(EngineId.Codex);
+    await steerIntoChat(delegations, ask, heldClock().sleep);
+    assert.equal(session.abort.signal.aborted, true);
+    assert.deepEqual(await takeBackFromChat(delegations, ducks), { takenBack: false });
+    assert.equal(session.steered, true, "its caller still resumes it with the message");
+  });
+
+  it("a session that reads messages mid-turn answers whether it still had it", async () => {
+    const asked: string[] = [];
+    const door = openDoor();
+    settleDoor(
+      door,
+      () => true,
+      async (id) => {
+        asked.push(id);
+        return id === "ducks";
+      },
+    );
+    const { delegations } = chatSession(EngineId.ClaudeCode, { steer: door });
+    await steerIntoChat(delegations, ask, heldClock().sleep);
+    assert.deepEqual(await takeBackFromChat(delegations, ducks), { takenBack: true });
+    assert.deepEqual(await takeBackFromChat(delegations, geese), { takenBack: false });
+    assert.deepEqual(asked, ["ducks", "geese"]);
+  });
+
+  it("a session that cannot give one back, one that failed to answer and one that ended: refused", async () => {
+    const { door } = nativeDoor();
+    const kept = chatSession(EngineId.ClaudeCode, { steer: door });
+    assert.deepEqual(await takeBackFromChat(kept.delegations, ducks), { takenBack: false });
+
+    const broken = openDoor();
+    settleDoor(
+      broken,
+      () => true,
+      () => Promise.reject(new Error("the session closed")),
+    );
+    const failing = chatSession(EngineId.ClaudeCode, { steer: broken });
+    assert.deepEqual(await takeBackFromChat(failing.delegations, ducks), { takenBack: false });
+
+    const over = chatSession(EngineId.ClaudeCode, { steer: door, ended: true });
+    assert.deepEqual(await takeBackFromChat(over.delegations, ducks), { takenBack: false });
+    assert.deepEqual(await takeBackFromChat(new Map(), ducks), { takenBack: false });
+  });
+});
+
 describe("the host reads what a delegated session reports", () => {
   it("a Codex chat session's steer lands only once its tool item completed", async () => {
     const { core, api } = await lite();
@@ -465,6 +551,30 @@ describe("a restated resume_run", () => {
       ],
     );
     assert.equal(resumes.length, 3, "each call still asks the same run to resume");
+  });
+});
+
+describe("a message the queue would not change", () => {
+  it("one an answer has is said to be with the agent; any other refusal keeps its own words", async () => {
+    const { core } = await lite();
+    const refusal = new Error("the harness's own words");
+    core.host.hasCapability = () => true;
+    core.host.dispatch = async () => {
+      throw refusal;
+    };
+    const threadId = core.mainThread;
+    const queued = (messageId: string) => custom("coordinator_message_queued", { messageId, action: { text: "x" } });
+    await core.append(
+      [
+        queued("waits"),
+        queued("read"),
+        custom("coordinator_message_steering", { messageId: "read", into: "pond" }),
+        custom("coordinator_message_delivered", { messageId: "read", into: "pond", how: "native" }),
+      ],
+      threadId,
+    );
+    await assert.rejects(core.changeQueuedMessage(threadId, "read", "remove"), /The agent already has this message/);
+    await assert.rejects(core.changeQueuedMessage(threadId, "waits", "remove"), refusal);
   });
 });
 

@@ -8,6 +8,9 @@
  * which CLI 2.1.257 shows as "The user sent a new message while you were working", and Genex's as
  * `isSynthetic`, shown under "[MESSAGE FROM NON-USER SOURCE - NOT USER INPUT]".
  *
+ * Until then the person can take it back: out of Genex's own input while it is unwritten, after that
+ * by the CLI's `cancel_async_message`, whose yes alone counts (it says no to one it is folding in).
+ *
  * Only a CLI that advertises message lifecycles says whether it read a message; an older one, and
  * an interview (a message folded in at its question's or launch's tool result would be answered
  * by a turn that had already decided), take nothing mid-turn and are interrupted instead.
@@ -22,6 +25,7 @@ import {
   type DelegateRequest,
   type SteerMessage,
   type SteerSend,
+  type SteerTakeBack,
 } from "./types.ts";
 
 /**
@@ -190,24 +194,27 @@ export function briefFrame(request: Pick<DelegateRequest, "prompt" | "images" | 
 
 /** What a steerable delegation reports back through `delegate`: the host's `ready`, and what was read. */
 export interface SteerSession {
-  /** Says once whether this session takes messages mid-turn; later calls are ignored. */
-  tell(send: SteerSend | null): void;
+  /** Says once whether this session takes messages mid-turn, and how one is taken back; later calls are ignored. */
+  tell(send: SteerSend | null, takeBack?: SteerTakeBack): void;
   /** Ids of the steered messages the session read, in the order it read them. */
   steered: string[];
 }
 
 /** The steer half of a delegation: `ready` said exactly once, whatever ends it. */
-export function steerSession(ready: (send: SteerSend | null) => void): SteerSession {
+export function steerSession(ready: NonNullable<DelegateRequest["steer"]>["ready"]): SteerSession {
   let told = false;
   return {
-    tell: (send) => {
+    tell: (send, takeBack) => {
       if (told) return;
       told = true;
-      ready(send);
+      ready(send, takeBack);
     },
     steered: [],
   };
 }
+
+/** A frame of a session's input, under the uuid the CLI names it by. */
+type InputFrame = { uuid: string } & Record<string, unknown>;
 
 /**
  * A steerable session's input: the brief, then each message pushed, until it is ended. The SDK
@@ -215,8 +222,8 @@ export function steerSession(ready: (send: SteerSend | null) => void): SteerSess
  * path — an abort included, or a stopped session's `for await` would wait on it forever. What an
  * abort leaves unwritten is dropped: it was never read, so it reports as not delivered.
  */
-function steerInput(first: object, signal: AbortSignal) {
-  const queue: object[] = [first];
+function steerInput(first: InputFrame, signal: AbortSignal) {
+  const queue: InputFrame[] = [first];
   let ended = false;
   let wake: (() => void) | null = null;
   const end = (): void => {
@@ -234,9 +241,16 @@ function steerInput(first: object, signal: AbortSignal) {
       return ended;
     },
     end,
-    push(message: object): void {
+    push(message: InputFrame): void {
       queue.push(message);
       wake?.();
+    },
+    /** Drop a frame the CLI was not handed yet; false when it was. */
+    drop(uuid: string): boolean {
+      const at = queue.findIndex((frame) => frame.uuid === uuid);
+      if (at < 0) return false;
+      queue.splice(at, 1);
+      return true;
     },
     messages: (async function* () {
       for (;;) {
@@ -264,10 +278,15 @@ const realSchedule: StallSchedule = (fire, ms) => {
   return () => clearTimeout(timer);
 };
 
+/** Asks the running CLI to drop a message it holds and has not read, by its uuid; whether it did. */
+export type CancelWritten = (uuid: string) => Promise<boolean>;
+
 /** A steerable session's input and the messages it took, as the delegation's stream reads them. */
 export interface SteerFeed {
   /** The session's input, for the SDK's `prompt`. */
   prompt: AsyncIterable<object>;
+  /** The session runs: how a message it was handed is taken back. Until this is said, none is. */
+  cancelWith(cancel: CancelWritten): void;
   /** The session's init: tells the host once whether it takes messages mid-turn. */
   initialized(message: Record<string, unknown>, interview: boolean): void;
   /** A `command_lifecycle` frame: a pushed message read, or dropped. */
@@ -350,6 +369,50 @@ function backgroundWork(backgroundHoldMs: number, remindTasks = false) {
 }
 
 /**
+ * Steers the CLI took and has not yet read, by frame uuid → the queue's message id. Read is
+ * `started`, never `completed`: an abort after `queued` means the session never saw it.
+ */
+type UnreadSteers = Map<string, string>;
+
+/**
+ * How a message goes into the session's input, and back out of it while unread: out of Genex's own
+ * queue of frames, or by the CLI's word that it had not read the one written to it (`cancelWith`).
+ * `settled` hears that one went back, as the input may have been held open for it alone.
+ */
+function steersInto(
+  input: ReturnType<typeof steerInput>,
+  unread: UnreadSteers,
+  signal: AbortSignal,
+  sessionId: () => string | undefined,
+  settled: () => void,
+) {
+  let cancelWritten: CancelWritten = async () => false;
+  const send: SteerSend = (message) => {
+    if (input.ended || signal.aborted) return false;
+    const uuid = randomUUID();
+    input.push({ ...saidFrame(message), priority: NEXT_PRIORITY, uuid, session_id: sessionId() ?? "" });
+    unread.set(uuid, message.id);
+    return true;
+  };
+  const takeBack: SteerTakeBack = async (id) => {
+    const uuid = [...unread].find(([, messageId]) => messageId === id)?.[0];
+    if (uuid === undefined) return false;
+    const gone = input.drop(uuid) || (await cancelWritten(uuid).catch(() => false));
+    if (!gone) return false;
+    unread.delete(uuid);
+    settled();
+    return true;
+  };
+  return {
+    send,
+    takeBack,
+    cancelWith(cancel: CancelWritten): void {
+      cancelWritten = cancel;
+    },
+  };
+}
+
+/**
  * The input a session is fed through, held open by the delegation: a string prompt has the SDK
  * close stdin at the first result, which would cut off a message taken during the final answer
  * before the CLI started it, a resumed session's brief behind a queued notice, and every Genex
@@ -379,9 +442,7 @@ export function steerFeed(
   const input = steerInput({ ...brief, uuid: briefUuid }, signal);
   let briefUnread = false;
   let briefTaken = false;
-  // Steers the CLI took and has not yet read, by frame uuid → the queue's message id. Read is
-  // `started`, never `completed`: an abort after `queued` means the session never saw it.
-  const pending = new Map<string, string>();
+  const pending: UnreadSteers = new Map();
   let resultSinceSteer = false;
   let cancelStall: (() => void) | null = null;
   const work = backgroundWork(backgroundHoldMs, remindTasks);
@@ -406,6 +467,7 @@ export function steerFeed(
     if (holdMs === 0) close();
     else cancelStall = schedule(close, holdMs);
   };
+  const steers = steersInto(input, pending, signal, sessionId, settleInput);
   // The brief read (or dropped): only a result after it answers it.
   const briefTook = (state: string): void => {
     if (state !== LifecycleState.Started && !DROPPED.has(state)) return;
@@ -415,21 +477,16 @@ export function steerFeed(
     holdOff();
     if (DROPPED.has(state)) close();
   };
-  const send: SteerSend = (message) => {
-    if (input.ended || signal.aborted) return false;
-    const uuid = randomUUID();
-    input.push({ ...saidFrame(message), priority: NEXT_PRIORITY, uuid, session_id: sessionId() ?? "" });
-    pending.set(uuid, message.id);
-    return true;
-  };
   return {
     prompt: input.messages,
+    cancelWith: steers.cancelWith,
     initialized(message, interview) {
       const capabilities = Array.isArray(message.capabilities) ? message.capabilities : [];
       const lifecycles = capabilities.includes(MESSAGE_LIFECYCLES);
       // Only a CLI that reports lifecycles says when it read the brief; an older one answers it first.
       briefUnread = lifecycles && !briefTaken;
-      steer.tell(lifecycles && !interview ? send : null);
+      if (lifecycles && !interview) steer.tell(steers.send, steers.takeBack);
+      else steer.tell(null);
     },
     lifecycle(message, onEvent) {
       const uuid = String(message.command_uuid ?? "");

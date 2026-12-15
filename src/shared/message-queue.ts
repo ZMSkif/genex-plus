@@ -29,6 +29,17 @@ export type QueueState = (typeof QueueState)[keyof typeof QueueState];
 /** Every state, for the contract test that holds the harness's reader to this one. */
 export const QUEUE_STATES: readonly QueueState[] = Object.values(QueueState);
 
+/** The states of a message an answer has: one the queue refused to change stands in one of them. */
+const ANSWER_HAS: ReadonlySet<QueueState> = new Set<QueueState>([
+  QueueState.Steering,
+  QueueState.Processing,
+  QueueState.Delivered,
+  QueueState.Handled,
+]);
+
+/** Whether an answer has this message, so a refusal to change it means it was read, not that something failed. */
+export const answerHas = (state: QueueState | undefined): boolean => state !== undefined && ANSWER_HAS.has(state);
+
 /**
  * How a steered message reached the session answering the chat (`coordinator_message_delivered`
  * `how`, and the host's `engine.steer` answer): in the prompt the session was about to read, read

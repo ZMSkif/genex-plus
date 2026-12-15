@@ -64,6 +64,10 @@ export interface ActiveDelegation {
   tools?: ToolsInFlight;
   /** A cut for a steer waits for its tools in flight to end (`cutAtNextStep`). */
   cutPending?: boolean;
+  /** Calls off the cut that waits; unset while none does. */
+  callOffCut?: () => void;
+  /** The messages a cut takes into the session's resume, by id, less those taken back (`engine.takeBack`). */
+  cutFor?: Set<string>;
   /** A chat turn's session: the person's word that ends its plugin calls' waits for a lock (`engine.steer`). */
   personWrote?: PersonWrote;
   /** Its engine call has returned: nothing more is handed in. */

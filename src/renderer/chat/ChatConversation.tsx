@@ -394,8 +394,7 @@ const savedFrom = (sends: ConversationSends, clientId: string): boolean =>
 
 /**
  * Follow-ups that wait below the current work until it reads them, then those still being sent;
- * each reads Sending… either way, and one no turn has taken yet can be sent now, edited or
- * removed. A waiting message keeps the place of the bubble it was sent as; delivered, it closes
+ * until it is read, a saved one can be sent now, edited or removed. A waiting message keeps the place of the bubble it was sent as; delivered, it closes
  * here as it opens where it was read.
  */
 function WaitingFollowUps({
@@ -427,7 +426,7 @@ function WaitingFollowUps({
           <QueuedMessage
             threadId={threadId}
             messageId={queued.messageId}
-            sending={queued.state === QueueState.Steering}
+            withTurn={queued.state === QueueState.Steering}
             text={entry.text}
             {...(images ? { images: { count: images.count } } : {})}
             onNotice={onNotice}

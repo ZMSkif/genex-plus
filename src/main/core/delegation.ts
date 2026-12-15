@@ -2846,7 +2846,7 @@ function askingNoted(permissions: DelegatePermissions, tools: ToolsInFlight): De
 function steerField(session: DelegationSession): Partial<DelegateRequest> {
   const { door } = session;
   if (!door) return {};
-  return { steer: { ready: (send) => settleDoor(door, send) } };
+  return { steer: { ready: (send, takeBack) => settleDoor(door, send, takeBack) } };
 }
 
 /**

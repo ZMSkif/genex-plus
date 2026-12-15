@@ -11,12 +11,16 @@ import assert from "node:assert/strict";
 import { mkdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { MessageFrom } from "../../src/shared/engine-requests.ts";
 import { ClaudeCodeEngine } from "../../src/substrate/engines/claude-code.ts";
 import { GENEX_MARK } from "../../src/substrate/engines/genex-mark-prompts.ts";
-import type { DelegateEvent, SteerSend } from "../../src/substrate/engines/types.ts";
+import type { DelegateEvent, SteerSend, SteerTakeBack } from "../../src/substrate/engines/types.ts";
 import { type FakeAnthropic, startFakeAnthropic } from "../helpers/fake-anthropic.ts";
 import { tmpDir } from "../helpers/tmp.ts";
+
+/** Long enough for the CLI to read what was pushed, well inside the command it runs meanwhile. */
+const WRITTEN_MS = 1_000;
 
 const LIVE = process.env.STUDIO_CLAUDE_CLI_TESTS === "1";
 
@@ -86,6 +90,50 @@ describe("who wrote a message pushed into a Claude Code turn (real CLI)", {
       const person = texts.find((said) => said.text.includes("and make it red"));
       assert.match(String(person?.text), /^The user sent a new message while you were working:\nand make it red\n/);
       assert.equal(person?.role, "user");
+    });
+  });
+
+  it("a message taken back while the command runs never reaches the model; one left in does", async () => {
+    const root = await realpath(await tmpDir("studio-claude-take-back-cli-"));
+    const cwd = path.join(root, "game");
+    await mkdir(cwd, { recursive: true });
+    const engine = new ClaudeCodeEngine({
+      engineHome: path.join(root, "engine-home"),
+      systemHome: path.join(root, "no-system-login"),
+      scratchRoot: path.join(root, "scratch"),
+    });
+    await withFake("sleep 4", async (fake) => {
+      let send: SteerSend | null = null;
+      let takeBack: SteerTakeBack | undefined;
+      let pushed = false;
+      const answers: Array<Promise<boolean>> = [];
+      const result = await engine.delegate({
+        prompt: "Run the command.",
+        cwd,
+        timeoutMs: 120_000,
+        steer: {
+          ready: (ready, back) => {
+            send = ready;
+            takeBack = back;
+          },
+        },
+        onEvent: (event: DelegateEvent) => {
+          if (event.type === "steer_delivered" && takeBack) answers.push(takeBack("kept"));
+          const toolUse = event.type === "assistant" && JSON.stringify(event.payload).includes("tool_use");
+          if (!toolUse || !send || !takeBack || pushed) return;
+          pushed = true;
+          send({ id: "gone", text: "and make it red" });
+          send({ id: "kept", text: "and make it blue" });
+          // Once the CLI holds both, as it does after a moment of a command still running.
+          answers.push(delay(WRITTEN_MS).then(() => takeBack?.("gone") ?? false));
+        },
+      });
+      assert.equal(result.ok, true, `${result.stopReason}: ${result.errorText ?? result.summary}`);
+      assert.deepEqual(await Promise.all(answers), [true, false], "out while unread, never once read");
+      assert.deepEqual(result.steered, ["kept"]);
+      const sent = JSON.stringify(fake.requests.map((request) => request.body));
+      assert.ok(sent.includes("and make it blue"));
+      assert.ok(!sent.includes("and make it red"), "in no request to the model");
     });
   });
 });

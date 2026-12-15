@@ -27,6 +27,7 @@ import {
   type DelegateRequest,
   type LiveToolSpec,
   type SteerSend,
+  type SteerTakeBack,
 } from "../../src/substrate/engines/types.ts";
 import { memoryServerSettings } from "../../src/substrate/local-server/settings.ts";
 import { memoryKeyStore } from "../../src/substrate/provider-keys.ts";
@@ -152,6 +153,38 @@ describe("steering a running local session", () => {
     );
     assert.deepEqual(userTexts(saved.messages).slice(-2), ["make it red", "and the title bigger"]);
     assert.deepEqual(saved.requirements.slice(-2), ["make it red", "and the title bigger"], "a compaction keeps them");
+  });
+
+  it("gives back a message it has not read, which no round then reads, and none it has read", async () => {
+    let door: SteerSend | null = null;
+    let takeBack: SteerTakeBack | undefined;
+    const answers: Array<Promise<boolean>> = [];
+    const { result, seen } = await steerable({
+      rounds: [
+        () => looks("look1"),
+        () => {
+          answers.push(takeBack!("m2"));
+          return reply("Done");
+        },
+      ],
+      onLook: () => {
+        door!({ id: "m1", text: "make it red" });
+        door!({ id: "m2", text: "and the title bigger" });
+        answers.push(takeBack!("m1"), takeBack!("m1"));
+      },
+      request: {
+        steer: {
+          ready: (send, back) => {
+            takeBack = back;
+            door = send;
+          },
+        },
+      },
+    });
+    assert.deepEqual(await Promise.all(answers), [true, false, false], "once, and never after it was read");
+    assert.deepEqual(userTexts(seen[1]!.messages).slice(-1), ["and the title bigger"]);
+    assert.ok(!userTexts(seen[1]!.messages).includes("make it red"));
+    assert.deepEqual(result.steered, ["m2"]);
   });
 
   it("gives a message sent while the final answer is written one more round", async () => {

@@ -3791,6 +3791,8 @@ export default {
   "The Ollama library returned an unreadable manifest.": "Библиотека Ollama вернула нечитаемый манифест.",
   "The Unreal Projects folder's path is too long for Unreal on Windows, whatever the game's name. Move your Documents folder to a shorter path.":
     "Путь к папке Unreal Projects слишком длинный для Unreal на Windows, как бы ни называлась игра. Перенеси папку «Документы» по более короткому пути.",
+  "The agent already has this message. Send another one to change it.":
+    "Сообщение уже у агента. Отправь новое, чтобы его уточнить.",
   "The agent can add C++ to this game.": "Агент может добавлять C++ в эту игру.",
   "The agent carries on without it.": "Агент продолжит без этого.",
   "The agent is making it in the chat. It shows here when it’s ready.":
@@ -6745,6 +6747,8 @@ export default {
   "Sent when a player finishes the tutorial.": "Отправляется, когда игрок проходит обучение.",
   "Sent when a match starts.": "Отправляется, когда начинается матч.",
   "Sent when a match ends.": "Отправляется, когда матч заканчивается.",
+  "Received, the agent reads it after this step": "Принято, агент прочтёт после этого шага",
+  "Received, waiting its turn": "Принято, ждёт своей очереди",
   "Receiving your events": "Получаем твои события",
   "No event in a while": "Давно не было событий",
   "Your game sends no events yet": "Твоя игра пока не отправляет события",

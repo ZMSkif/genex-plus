@@ -3,10 +3,11 @@
  * (`local-session.ts`), so a message the person sends while it works waits in the run's inbox and
  * is read at the top of the next round, before the model's next call — nothing is cut. A message
  * the run can no longer read is refused (`send` says false), and one it took but never read when
- * it ends is never reported read: the host queues it again.
+ * it ends is never reported read: the host queues it again. Until a round reads it, the person can
+ * take it back out.
  */
 import type { Message } from "../types.ts";
-import type { DelegateRequest, SteerMessage, SteerSend } from "./types.ts";
+import type { DelegateRequest, SteerMessage, SteerSend, SteerTakeBack } from "./types.ts";
 import { isInterview } from "./studio-tool-prompts.ts";
 import { textAsSent } from "./genex-mark-prompts.ts";
 
@@ -14,6 +15,8 @@ import { textAsSent } from "./genex-mark-prompts.ts";
 export interface LocalInbox {
   /** The host's door: takes one message while the run still reads input. */
   readonly send: SteerSend;
+  /** The host's way to take one back while it still waits. */
+  readonly takeBack: SteerTakeBack;
   /** Something waits to be read. */
   readonly waiting: boolean;
   /** Every waiting message, in the order sent; the inbox is empty after. */
@@ -37,6 +40,12 @@ export function localInbox(signal: AbortSignal): LocalInbox {
     send: (message) => {
       if (closed || signal.aborted) return false;
       waiting.push(message);
+      return true;
+    },
+    takeBack: async (id) => {
+      const at = waiting.findIndex((message) => message.id === id);
+      if (at < 0) return false;
+      waiting.splice(at, 1);
       return true;
     },
     get waiting() {

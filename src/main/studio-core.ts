@@ -40,6 +40,7 @@ import { latestRun } from "../shared/chat-run.ts";
 import { validateCoverSurface } from "../shared/cover-shader.ts";
 import { coverLookName, coverRecipeFromTool } from "../shared/cover-recipe.ts";
 import { CustomEvent, customEventData, customPayload, ENGINE_TELEMETRY } from "../shared/custom-events.ts";
+import { answerHas, messageQueueState } from "../shared/message-queue.ts";
 import { MINUTE_MS, SECOND_MS } from "../shared/duration.ts";
 import { EngineStatusCode } from "../shared/engine-descriptor.ts";
 import { CodedError, errorMessage } from "../shared/errors.ts";
@@ -359,6 +360,7 @@ const MESSAGE = {
   recipeCoverKept: "This game already has a chosen cover. It was kept.",
   recipeCoverRaced: "The cover changed meanwhile. The newer one was kept.",
   recipeCoverSaved: (look: string) => `Saved this game’s cover: ${look}.`,
+  messageStarted: () => t("The agent already has this message. Send another one to change it."),
   queueNeedsHarness: () => t("Queue editing needs the updated conversation harness. Your message is still queued."),
   resumeUnsupported: () =>
     t("This build of the studio can't pick a build back up yet — its own loop code predates timed builds."),
@@ -3430,7 +3432,24 @@ export class StudioCore {
     if (!this.host.hasCapability(HarnessCapability.MessageQueue)) throw new Error(MESSAGE.queueNeedsHarness());
     this.#rewind.assertNotRewinding(threadId);
     await this.store.getRecord(threadId);
-    await this.host.dispatch({ type: DispatchActionType.QueueMessage, threadId, messageId, operation, text });
+    const changing = this.host.dispatch({
+      type: DispatchActionType.QueueMessage,
+      threadId,
+      messageId,
+      operation,
+      text,
+    });
+    await changing.catch(async (error: unknown) => {
+      // Refused because it was read meanwhile: said in the person's language, by the log's word.
+      const started = await this.#messageStarted(threadId, messageId).catch(() => false);
+      throw started ? new Error(MESSAGE.messageStarted()) : error;
+    });
+  }
+
+  /** Whether the chat's log says an answer has this message. */
+  async #messageStarted(threadId: string, messageId: string): Promise<boolean> {
+    const events = await this.store.listEvents(threadId, { omit: ENGINE_TELEMETRY });
+    return answerHas(messageQueueState(events).messages.get(messageId)?.state);
   }
 
   /** Manual "/compact": the harness summarises the thread's past into the log, visibly. */

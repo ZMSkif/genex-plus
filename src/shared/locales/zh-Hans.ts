@@ -3607,6 +3607,7 @@ export default {
   "The Ollama library returned an unreadable manifest.": "Ollama 库返回了无法读取的清单。",
   "The Unreal Projects folder's path is too long for Unreal on Windows, whatever the game's name. Move your Documents folder to a shorter path.":
     "无论游戏叫什么名字，Unreal Projects 文件夹的路径对 Windows 上的 Unreal 来说都太长了。请把“文档”文件夹移到更短的路径。",
+  "The agent already has this message. Send another one to change it.": "智能体已经收到这条消息。要修改，请再发一条。",
   "The agent can add C++ to this game.": "智能体可以为这个游戏添加 C++ 了。",
   "The agent carries on without it.": "智能体会跳过这一步继续。",
   "The agent is making it in the chat. It shows here when it’s ready.": "智能体正在对话中制作，完成后会显示在这里。",
@@ -6326,6 +6327,8 @@ export default {
   "Sent when a player finishes the tutorial.": "玩家完成教程时发送。",
   "Sent when a match starts.": "一局比赛开始时发送。",
   "Sent when a match ends.": "一局比赛结束时发送。",
+  "Received, the agent reads it after this step": "已收到，智能体会在这一步后阅读",
+  "Received, waiting its turn": "已收到，正在排队",
   "Receiving your events": "正在接收你的事件",
   "No event in a while": "已经有一阵子没有事件了",
   "Your game sends no events yet": "你的游戏还没有发送事件",
