@@ -59,6 +59,7 @@
   "Quit Godot to move it into this game.": "このゲームに移動するにはGodotを終了してください。",
   "Ready": "準備完了",
   "Set this Godot game up for Genex's play: add Genex's addon and its autoload to the project, bin/play, and runtime: bridge in studio.json?": "このGodotゲームを、Genexがプレイできるようにセットアップしますか？プロジェクトにGenexのアドオンとそのオートロード、bin/play、studio.jsonのruntime: bridgeを追加します。",
+  "Speed on this computer": "このコンピューターでの速度",
   "Stop installing Godot": "Godotのインストールを中止",
   "Template": "テンプレート",
   "This Mac has Godot {version}. Genex builds with Godot 4.3 or newer in the 4 line: get a current Godot 4 and put it in Applications beside yours.": "このMacのGodotは{version}です。Genexは4系のGodot 4.3以降でつくります。最新のGodot 4を入手して、今のGodotと並べて「アプリケーション」に入れてください。",
@@ -71,5 +72,7 @@
   "Web version": "Web版",
   "You can still download Godot 4 from godotengine.org and use it on its own. It's free and open source.": "Godot 4はgodotengine.orgからダウンロードして、単体で使うこともできます。無料のオープンソースです。",
   "a player that moves around the screen": "画面を動き回るプレイヤー",
-  "a player that walks and jumps under a sky": "空の下で歩いてジャンプするプレイヤー"
+  "a player that walks and jumps under a sky": "空の下で歩いてジャンプするプレイヤー",
+  "{scene}: about {fps} FPS, the measurement wasn't steady ({when})": "{scene}：約 {fps} FPS、測定が安定していません（{when}）",
+  "{scene}: {fps} FPS, {ms} ms a frame ({when})": "{scene}：{fps} FPS、1フレーム {ms} ミリ秒（{when}）"
 }

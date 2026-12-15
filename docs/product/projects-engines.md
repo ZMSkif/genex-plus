@@ -35,22 +35,23 @@ The lead works in the open editor, one holder at a time; while you play
 the chat reads “Waiting for you to finish in Unreal”. Rewind saves, closes and reopens Unreal.
 Agents play it. Mac games skip hardware ray tracing. Agents set up linked projects;
 Undo reverts both. Agents package its apps; Play runs the newest or asks them. An **Unreal plugin** project
-hosts the plugin in `Plugins/`; its tools build, test and package it.
+hosts the plugin in `Plugins/`; its tools build, test, package it.
 
 ## Godot, Roblox, Unity
 
 Godot 4.3+ (Mac, Windows; Do it for me installs it): makes a **New Godot game**
 (2D/3D, `godot/`), opens your editor (saving at save points, reloading after Rewind); **Change
-project** links one. **Multiplayer** joins web, native.
+project** links one. **Multiplayer** joins web, native. Agents measure scene speed,
+audit asset cost.
 
 **Set it up for me** readies Roblox Studio and a new place (you sign in); **Use in this
-game** links yours. Unity sets up and opens its project; agents add packages,
-**Multiplayer**, build, play (keys, mouse: Input System). Publish lists Web, Mac, Windows and Linux builds.
+game** links yours. Unity sets up, opens its project; agents add packages,
+**Multiplayer**, build, play (keys, mouse: Input System). Publish lists Web, Mac, Windows, Linux builds.
 
 ## Live's views
 
-Live shows the web preview, an engine's card (its latest shot) or run pictures; only the preview
-has web controls. A web game plus an engine project gets a tab each, the last chosen kept
+Live shows the web preview (alone with web controls), an engine's card (its latest shot) or run
+pictures. A web game and engine project get a tab each, the last kept
 per game; a chat's web build brings Web game forward.
 
 ## Where to work

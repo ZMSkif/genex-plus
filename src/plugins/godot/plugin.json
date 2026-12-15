@@ -1,7 +1,7 @@
 {
   "apiVersion": 3,
   "id": "godot",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "icon": "icon.svg",
   "name": "Godot",
   "publisher": "Genex",
@@ -199,6 +199,96 @@
         "required": ["scene"]
       },
       "facts": ["godot-project"]
+    },
+    {
+      "name": "measure-performance",
+      "facts": ["godot-project"],
+      "timeoutMs": 540000,
+      "description": "Measure how fast a scene of the Godot project really runs on this computer: it plays in real time in a window off the screen, vsync and any frame cap off, and after a warm-up its frames are counted in five windows. It answers the frame time (median, 95th and 99th percentile, worst) and the frames a second it comes to, long frames, processor and GPU time, draw calls, primitives, video and static memory, nodes and startup time, the graphics card, renderer and size they are of, whether the run can be trusted, and whether it is better, worse or within noise of the last one and of a named baseline. What Godot can't tell is unknown, with why. Measure before and after an optimization, one change at a time. The numbers are this computer's, never a phone's. run-scene and screenshot can't tell speed.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "scene": {
+            "type": "string",
+            "description": "The scene to measure, as res://levels/one.tscn. The project's main scene when left out."
+          },
+          "seconds": {
+            "type": "number",
+            "description": "How many seconds to measure after the warm-up, a whole number from 5 to 40 (10 when left out)."
+          },
+          "warmup": {
+            "type": "number",
+            "description": "Seconds played first and not counted, a whole number from 0 to 30 (3 when left out): shaders compile and a level loads in them."
+          },
+          "keys": {
+            "type": "string",
+            "description": "Keys to press from the play's start, warm-up included, as run-scene takes them: \"right 2, right+space 0.5, wait 1\"."
+          },
+          "size": {
+            "type": "string",
+            "description": "The window's size in pixels, as 1280x720 (the usual) or 1920x1080. Compare runs of one size only."
+          },
+          "targetFps": {
+            "type": "number",
+            "description": "A budget: frames a second to hold, as 60. It is met when 95% of the frames are within its time."
+          },
+          "maxDrawCalls": {
+            "type": "number",
+            "description": "A budget: the most draw calls a frame."
+          },
+          "maxVideoMemoryMb": {
+            "type": "number",
+            "description": "A budget: the most video memory, in megabytes."
+          },
+          "saveAs": {
+            "type": "string",
+            "description": "Keep this measurement as a named baseline, as \"before lods\"."
+          },
+          "compareWith": {
+            "type": "string",
+            "description": "Compare with the baseline of this name, besides the last measurement."
+          }
+        }
+      }
+    },
+    {
+      "name": "audit-assets",
+      "facts": ["godot-project"],
+      "timeoutMs": 180000,
+      "description": "Find which files of the Godot project cost most, reading it without running Godot or changing anything: textures by the video memory their imported files really take on a computer and on a phone, 3D textures kept uncompressed or without mipmaps, very large ones, models by triangles and surfaces and those without LODs, WAV sounds that are long or stereo for nothing, glTF files Godot can't read, totals by folder, and files no reference was found to. Each finding says what it means, and where an import setting helps the entry's suggest holds it with the stamp apply-import-settings asks for. Use it when the game is slow, heavy or too big to download.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "A folder or one file to look at, as res://art/props. The whole project when left out."
+          },
+          "top": {
+            "type": "number",
+            "description": "How many entries each list holds, from 1 to 50 (10 when left out)."
+          }
+        }
+      }
+    },
+    {
+      "name": "apply-import-settings",
+      "facts": ["godot-project"],
+      "timeoutMs": 540000,
+      "description": "Change import settings of named files and import them again, then answer each file's size before and after. It writes only the .import files, never a picture, model or sound, and only settings on its list. Textures: compress/mode (0 lossless, 1 lossy, 2 VRAM compressed, 3 VRAM uncompressed, 4 Basis Universal), compress/high_quality, compress/lossy_quality, compress/normal_map, mipmaps/generate, mipmaps/limit, process/size_limit, detect_3d/compress_to. Models: meshes/generate_lods, meshes/create_shadow_meshes, meshes/force_disable_compression (an OBJ: generate_lods, generate_shadow_mesh, force_disable_mesh_compression). WAV sounds: compress/mode (0 PCM, 1 IMA ADPCM, 2 QOA), force/mono, force/8_bit, force/max_rate, force/max_rate_hz, edit/trim, edit/normalize. Call audit-assets first: a file that changed since is refused. The answer's undo puts the old values back in one call. Look at the game with screenshot after it.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": "object",
+            "acceptJsonString": true,
+            "description": "Files and what to set, at most 100: {\"res://art/crate.png\": {\"stamp\": \"<from audit-assets>\", \"set\": {\"compress/mode\": 2, \"mipmaps/generate\": true}}}."
+          },
+          "restore": {
+            "type": "string",
+            "description": "Instead of changes: the undo an earlier call answered, to put its old values back."
+          }
+        }
+      }
     },
     {
       "name": "class-reference",

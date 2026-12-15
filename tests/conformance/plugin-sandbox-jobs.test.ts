@@ -3,7 +3,8 @@
  * job of an engine plugin (the Unreal plugin's package on Windows) in Genex's ProcessSandbox, answers
  * its id at once and owns it until it ends, its plugin stops it, or the plugin stops, is turned off
  * or is removed. What each job hands ProcessSandbox is asserted here: the command line, the folders
- * it writes (inside the bound game) and the ones it reads. That on Windows a confinement is not a
+ * it writes (the bound game or inside it) and the ones it reads, and what a job that writes the
+ * whole game may not write elsewhere than on Windows. That on Windows a confinement is not a
  * per-job fence is the sandbox's own residual risk (docs/windows-sandbox.md), not asserted here.
  * ProcessSandbox is a recording stand-in; a hostile request starts nothing and leaves nothing behind.
  */
@@ -17,7 +18,12 @@ import {
   PluginService,
   SandboxJobState,
 } from "../../src/shared/plugins.ts";
-import { ProcessSandbox, type RunRequest, type RunResult } from "../../src/substrate/spawn.ts";
+import { gameRootDenyWrites, ProcessSandbox, type RunRequest, type RunResult } from "../../src/substrate/spawn.ts";
+import { antigravitySandbox } from "../../src/substrate/engines/antigravity.ts";
+import { cursorSandbox } from "../../src/substrate/engines/cursor.ts";
+import { grokSandbox } from "../../src/substrate/engines/grok-cli.ts";
+import { openCodeSandbox } from "../../src/substrate/engines/opencode.ts";
+import { piSandbox } from "../../src/substrate/engines/pi.ts";
 import { COMMAND_LINE_ENV, PluginSandboxJobs } from "../../src/substrate/plugins/sandbox-jobs.ts";
 import { copyOfExample, installLocalOn, personAllowsLocalTools, PLUGIN_SDK_BACKEND } from "../helpers/plugins.ts";
 import { PluginRegistry } from "../../src/substrate/plugins/registry.ts";
@@ -210,13 +216,38 @@ describe("sandbox.run", () => {
     const w = await world();
     const linked = path.join(w.unreal, "Saved", "Linked");
     if (!LINKS) await symlink(w.outside, linked);
+    const otherGame = path.join(w.root, "Other Game");
+    const longerName = `${w.game} 2`;
+    const hidden = [
+      [w.game, ".godot", "genex-jobs", "one"],
+      [w.game, ".git"],
+      [w.game, ".claude"],
+      [w.unreal, ".vs"],
+    ];
+    for (const dir of [otherGame, longerName, ...hidden.map((parts) => path.join(...parts))])
+      await mkdir(dir, { recursive: true });
+    const junction = path.join(w.unreal, "Saved", "Junction");
+    const alias = path.join(w.root, "Alias");
+    await symlink(w.outside, junction, "junction");
+    await symlink(w.game, alias, "junction");
     const percent = path.join(w.unreal, "Saved", "100%");
     const bang = path.join(w.unreal, "Saved", "Hi!");
     await mkdir(percent, { recursive: true });
     await mkdir(bang, { recursive: true });
     const rows: Array<[string, unknown, "unbound"?]> = [
       ["a folder written outside the game", w.request({ writes: [w.outside] })],
-      ["the game folder itself written", w.request({ writes: [w.game] })],
+      ["the game's parent written", w.request({ writes: [w.root] })],
+      ["the game and its parent written", w.request({ writes: [w.game, w.root] })],
+      ["the drive's root written", w.request({ writes: [path.parse(w.root).root] })],
+      ["another game written", w.request({ writes: [otherGame] })],
+      ["a folder whose name starts with the game's", w.request({ writes: [longerName] })],
+      ["the game's .godot itself", w.request({ writes: [path.join(w.game, ".godot")] })],
+      ["a job's stage in .godot", w.request({ writes: [path.join(w.game, ".godot", "genex-jobs", "one")] })],
+      ["the game's .git", w.request({ writes: [path.join(w.game, ".git")] })],
+      ["the game's .claude", w.request({ writes: [path.join(w.game, ".claude")] })],
+      ["a hidden folder deeper in the game", w.request({ writes: [path.join(w.unreal, ".vs")] })],
+      ["the game named through a junction", w.request({ writes: [alias] })],
+      ["a written folder that is a junction out", w.request({ writes: [junction] })],
       ["a written folder that is missing", w.request({ writes: [path.join(w.unreal, "Nope")] })],
       ["a relative written folder", w.request({ writes: ["Saved/Genex"] })],
       ["a written folder on a network share", w.request({ writes: ["\\\\server\\share\\pkg"] })],
@@ -247,6 +278,80 @@ describe("sandbox.run", () => {
         assert.deepEqual(await readdir(w.scratch), [], "no scratch left");
       });
     assert.deepEqual(await readdir(w.outside), ["RunUAT.bat"], "nothing written outside");
+  });
+
+  it("lets a job write the bound game itself, the way a Godot project at the game's root is laid out", async () => {
+    const w = await world();
+    await w.run(w.request({ writes: [w.game] }));
+    const { request } = w.sandbox.runs[0] ?? assert.fail("no run");
+    assert.deepEqual(request.confine?.write, [w.game]);
+    assert.equal(request.policy, undefined, "a deny of one run's would bind every running command on Windows");
+  });
+
+  it("refuses the bound folder itself when it is a drive's root or holds the home folder", async () => {
+    const w = await world();
+    const drive = path.parse(w.root).root;
+    await assert.rejects(w.run(w.request({ writes: [drive] }), "unreal", { project: "drive", directory: drive }));
+    const jobs = new PluginSandboxJobs({
+      run: w.sandbox.run,
+      scratch: w.scratch,
+      platform: "win32",
+      home: path.join(w.game, "home"),
+    });
+    const request = w.request({ writes: [w.game], reads: [w.engine] });
+    await assert.rejects(
+      jobs.call("unreal", PluginService.SandboxRun, request, w.binding),
+      /isn't the game's own folder/,
+    );
+    assert.equal(w.sandbox.runs.length, 0);
+    assert.deepEqual(await readdir(w.scratch), []);
+  });
+
+  it("denies a job that writes the whole game its hidden entries and the settings CLIs load there, but Godot's cache", async () => {
+    const at = (w: { game: string }, names: string[]) => names.map((name) => path.join(w.game, name)).sort();
+    const kept = [".claude", ".env", ".git", ".studio"];
+    const settings = [".agents", ".cursor", ".grok", ".opencode", ".pi", "opencode.json"];
+    const start = async (platform: NodeJS.Platform, writes: (w: { game: string; unreal: string }) => string[]) => {
+      const w = await world({ platform });
+      for (const name of [".claude", ".git", ".studio", ".godot"]) await mkdir(path.join(w.game, name));
+      await writeFile(path.join(w.game, ".env"), "");
+      await w.run(w.request({ writes: writes(w) }));
+      const { policy } = w.sandbox.runs[0]?.request ?? assert.fail("no run");
+      assert.deepEqual(policy?.allowRead, [w.engine, w.unreal]);
+      return { w, denied: policy?.denyWrite };
+    };
+    const linux = await start("linux", (w) => [w.game]);
+    assert.deepEqual(linux.denied?.toSorted(), at(linux.w, kept), "Linux can deny only what is there");
+    const mac = await start("darwin", (w) => [w.unreal, w.game]);
+    const literal = mac.denied?.filter((dir) => !dir.includes("[cC]")).toSorted();
+    assert.deepEqual(literal, at(mac.w, [...kept, ...settings]).sort(), "a Mac also what isn't there yet");
+    assert.ok(
+      mac.denied?.some((dir) => dir.includes("[cC]")),
+      "a Mac's .claude in any case, as every other box denies it",
+    );
+    const below = await start("darwin", (w) => [w.unreal]);
+    assert.equal(below.denied, undefined, "a folder in the game needs none: the fence leaves the rest out");
+  });
+
+  it("denies such a job every game setting a CLI's own sandbox denies its session", () => {
+    const root = path.resolve("games");
+    const gameDir = path.join(root, "Moon");
+    const at = {
+      ...{ runDir: path.join(root, "run"), gameDir, gitDirs: [], scratchDir: path.join(root, "scratch") },
+      ...{ compileCache: path.join(root, "cache"), home: path.join(root, "home"), env: {}, secretPaths: [] },
+      platform: "darwin" as const,
+    };
+    const denied = gameRootDenyWrites(gameDir, [], "darwin");
+    for (const sandbox of [antigravitySandbox, cursorSandbox, grokSandbox, openCodeSandbox, piSandbox])
+      for (const setting of sandbox(at).denyWrite ?? []) assert.ok(denied.includes(setting), setting);
+  });
+
+  it("spells a Mac's denies for a game whose name a sandbox glob would read otherwise", async () => {
+    const w = await world({ platform: "darwin", gameName: "Moon [2]" });
+    await mkdir(path.join(w.game, ".git"));
+    await w.run(w.request({ writes: [w.game] }));
+    const denied = w.sandbox.runs[0]?.request.policy?.denyWrite ?? [];
+    assert.ok(denied.includes(path.join(w.root, "Moon [[]2]", ".git")), denied.join("\n"));
   });
 
   it("refuses a game whose folder holds a quote: cmd.exe's quoting can't carry one", {

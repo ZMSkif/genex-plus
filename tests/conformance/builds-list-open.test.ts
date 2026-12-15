@@ -53,7 +53,7 @@ const LIST: BuildsList = {
 };
 
 /** The list with `selected` open, its card the Assets card. */
-async function renderList(selected: string | null): Promise<string> {
+async function renderList(selected: string | null, list: BuildsList = LIST): Promise<string> {
   const { BuildsList: List, Panel, createElement, renderToStaticMarkup } = await compiled();
   const card = selected
     ? createElement(
@@ -64,7 +64,7 @@ async function renderList(selected: string | null): Promise<string> {
     : null;
   return renderToStaticMarkup(
     createElement(List, {
-      list: LIST,
+      list,
       project: null,
       assetJobs: [],
       runId: "run-1",
@@ -120,4 +120,13 @@ test("a card with no row above it keeps its heading and its Close button", async
   assert.match(markup, /<h2[^>]*>Your build<\/h2>/);
   assert.match(markup, /aria-label="Close \(Esc\)"/);
   assert.doesNotMatch(markup, /animation/);
+});
+
+test("steps that only wait are never headed as working now", async () => {
+  const waiting = row("step:sky:1", "Sky", RowMark.Waiting, "Ready");
+  const paused = await renderList(null, { ...LIST, working: [waiting] });
+  assert.ok(paused.includes("Not in the build yet"), "finished work that waits is headed as what it is");
+  assert.ok(!paused.includes("Working now"), "nobody works on it");
+  const busy = await renderList(null, { ...LIST, working: [...LIST.working, waiting] });
+  assert.ok(busy.includes("Working now"), "while somebody works the heading stays");
 });

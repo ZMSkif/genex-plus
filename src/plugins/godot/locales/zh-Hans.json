@@ -59,6 +59,7 @@
   "Quit Godot to move it into this game.": "退出 Godot 才能把它移到这个游戏里。",
   "Ready": "就绪",
   "Set this Godot game up for Genex's play: add Genex's addon and its autoload to the project, bin/play, and runtime: bridge in studio.json?": "要设置此 Godot 游戏，让 Genex 可以游玩吗？将向项目添加 Genex 的附加组件及其自动加载、bin/play，并在 studio.json 中写入 runtime: bridge。",
+  "Speed on this computer": "在这台电脑上的速度",
   "Stop installing Godot": "停止安装 Godot",
   "Template": "模板",
   "This Mac has Godot {version}. Genex builds with Godot 4.3 or newer in the 4 line: get a current Godot 4 and put it in Applications beside yours.": "这台 Mac 上的 Godot 是 {version}。Genex 使用 4 系列中 Godot 4.3 或更高版本制作：请获取最新的 Godot 4，并把它和你现有的一起放进“应用程序”。",
@@ -71,5 +72,7 @@
   "Web version": "网页版",
   "You can still download Godot 4 from godotengine.org and use it on its own. It's free and open source.": "你仍可以从 godotengine.org 下载 Godot 4 单独使用。它免费开源。",
   "a player that moves around the screen": "在屏幕上移动的玩家",
-  "a player that walks and jumps under a sky": "在天空下行走和跳跃的玩家"
+  "a player that walks and jumps under a sky": "在天空下行走和跳跃的玩家",
+  "{scene}: about {fps} FPS, the measurement wasn't steady ({when})": "{scene}：约 {fps} FPS，测量不稳定（{when}）",
+  "{scene}: {fps} FPS, {ms} ms a frame ({when})": "{scene}：{fps} FPS，每帧 {ms} 毫秒（{when}）"
 }

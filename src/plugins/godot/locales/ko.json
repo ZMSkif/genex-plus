@@ -59,6 +59,7 @@
   "Quit Godot to move it into this game.": "이 게임으로 옮기려면 Godot를 종료하세요.",
   "Ready": "준비됨",
   "Set this Godot game up for Genex's play: add Genex's addon and its autoload to the project, bin/play, and runtime: bridge in studio.json?": "Genex가 플레이할 수 있도록 이 Godot 게임을 설정할까요? 프로젝트에 Genex 애드온과 오토로드, bin/play, studio.json의 runtime: bridge를 추가해요.",
+  "Speed on this computer": "이 컴퓨터에서의 속도",
   "Stop installing Godot": "Godot 설치 중지",
   "Template": "템플릿",
   "This Mac has Godot {version}. Genex builds with Godot 4.3 or newer in the 4 line: get a current Godot 4 and put it in Applications beside yours.": "이 Mac의 Godot는 {version} 버전이에요. Genex는 4 버전대의 Godot 4.3 이상으로 만들어요. 최신 Godot 4를 받아서 기존 Godot 옆에, 응용 프로그램 폴더에 넣으세요.",
@@ -71,5 +72,7 @@
   "Web version": "웹 버전",
   "You can still download Godot 4 from godotengine.org and use it on its own. It's free and open source.": "그래도 godotengine.org에서 Godot 4를 다운로드해 따로 쓸 수 있어요. 무료 오픈 소스예요.",
   "a player that moves around the screen": "화면을 돌아다니는 플레이어",
-  "a player that walks and jumps under a sky": "하늘 아래에서 걷고 점프하는 플레이어"
+  "a player that walks and jumps under a sky": "하늘 아래에서 걷고 점프하는 플레이어",
+  "{scene}: about {fps} FPS, the measurement wasn't steady ({when})": "{scene}: 약 {fps} FPS, 측정이 고르지 않았음 ({when})",
+  "{scene}: {fps} FPS, {ms} ms a frame ({when})": "{scene}: {fps} FPS, 프레임당 {ms}ms ({when})"
 }

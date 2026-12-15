@@ -47,6 +47,8 @@ export const GodotJob = {
   Cutout: "cutout",
   /** A TileMapLayer's or GridMap's cells read or painted (`tiles.ts`). */
   Tiles: "tiles",
+  /** A scene's frames measured in real time (`performance.ts`). */
+  Measure: "measure",
 } as const;
 export type GodotJob = (typeof GodotJob)[keyof typeof GodotJob];
 
@@ -66,10 +68,10 @@ export const RUN_FPS = PLAY_FPS;
 /** The longest a run plays and the default, in game seconds. */
 export const MAX_RUN_SECONDS = 60;
 export const DEFAULT_RUN_SECONDS = 5;
-/** The size of a still, and where its window opens: off every screen, so it never covers the person's work. */
 /** The window a still is drawn in when the call names no size. */
 export const STILL_SIZE = "1280x720";
-const OFF_SCREEN = "-10000,-10000";
+/** Where a drawing job's window opens: off every screen, so it never covers the person's work. */
+export const OFF_SCREEN = "-10000,-10000";
 /** The most of Godot's output one job keeps, from its end. */
 const OUTPUT_BYTES = 200_000;
 const SCRATCH_PREFIX = "genex-godot-";

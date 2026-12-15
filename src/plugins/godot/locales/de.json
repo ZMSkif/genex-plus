@@ -59,6 +59,7 @@
   "Quit Godot to move it into this game.": "Beende Godot, um es in dieses Spiel zu verschieben.",
   "Ready": "Bereit",
   "Set this Godot game up for Genex's play: add Genex's addon and its autoload to the project, bin/play, and runtime: bridge in studio.json?": "Dieses Godot-Spiel so einrichten, dass Genex es spielen kann: das Genex-Addon und sein Autoload zum Projekt hinzufügen, bin/play und runtime: bridge in studio.json?",
+  "Speed on this computer": "Tempo auf diesem Computer",
   "Stop installing Godot": "Godot-Installation stoppen",
   "Template": "Vorlage",
   "This Mac has Godot {version}. Genex builds with Godot 4.3 or newer in the 4 line: get a current Godot 4 and put it in Applications beside yours.": "Auf diesem Mac ist Godot {version}. Genex baut mit Godot 4.3 oder neuer aus der 4er-Reihe: Hol dir ein aktuelles Godot 4 und leg es unter „Programme“ neben deins.",
@@ -71,5 +72,7 @@
   "Web version": "Web-Version",
   "You can still download Godot 4 from godotengine.org and use it on its own. It's free and open source.": "Du kannst Godot 4 trotzdem von godotengine.org herunterladen und selbst nutzen. Es ist kostenlos und Open Source.",
   "a player that moves around the screen": "eine Spielfigur, die sich über den Bildschirm bewegt",
-  "a player that walks and jumps under a sky": "eine Spielfigur, die unter einem Himmel läuft und springt"
+  "a player that walks and jumps under a sky": "eine Spielfigur, die unter einem Himmel läuft und springt",
+  "{scene}: about {fps} FPS, the measurement wasn't steady ({when})": "{scene}: etwa {fps} FPS, die Messung schwankte ({when})",
+  "{scene}: {fps} FPS, {ms} ms a frame ({when})": "{scene}: {fps} FPS, {ms} ms pro Bild ({when})"
 }

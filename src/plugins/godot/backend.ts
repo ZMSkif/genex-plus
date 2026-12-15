@@ -107,6 +107,19 @@ import {
   godotSetupCard,
   windowsJob,
 } from "./godot-setup.ts";
+import { auditAssets, auditRequest } from "./asset-audit.ts";
+import { applySettings, settingsRequest } from "./import-settings.ts";
+import { measureCall, measureRequest, readRun } from "./performance.ts";
+import {
+  baselineOf,
+  headCommit,
+  keepRecord,
+  previousOf,
+  readHistory,
+  shownMeasurements,
+} from "./performance-history.ts";
+import { againstBaseline, recordOf, report } from "./performance-report.ts";
+import { processorBusy } from "./processor-load.ts";
 import { gamesLinkedTo, type MoveInPlan, MoveInRefusal, moveIntoGame, planMoveIn } from "./move-into-game.ts";
 import { linkedProject, linkProject, outsideGame, projectOf, requireProject } from "./project-link.ts";
 import { findProjects, readProject } from "./find-projects.ts";
@@ -197,6 +210,9 @@ export const GodotTool = {
   Test: "test",
   CutBackground: "cut-background",
   Tiles: "tiles",
+  MeasurePerformance: "measure-performance",
+  AuditAssets: "audit-assets",
+  ApplyImportSettings: "apply-import-settings",
 } as const;
 type GodotTool = (typeof GodotTool)[keyof typeof GodotTool];
 const TOOL_NAMES: ReadonlySet<string> = new Set(Object.values(GodotTool));
@@ -254,6 +270,9 @@ const MESSAGE = {
   TestsTimedOut: "The tests ran past their time and wrote no report.",
   CutDone: (file: string, width: number, height: number) =>
     `Cut the background: ${file}, ${width}x${height}, its background clear. Use it as the sprite's texture and look at it on the game's own background with screenshot.`,
+  NoBaseline: (name: string, names: readonly string[]) =>
+    `This game has no measurement saved as "${name}"${names.length ? `; it has ${names.map((n) => `"${n}"`).join(", ")}` : ""}. Save one with saveAs.`,
+  HistoryNotKept: (why: string) => `This measurement was not kept in the game's history (${why}).`,
   TilesPainted: (scene: string, node: string) =>
     `Painted ${node} and saved ${scene}. Look at it with screenshot; call check if a script reads the level.`,
   TilesRead:
@@ -460,6 +479,8 @@ export type GodotBackendDeps = {
   };
   /** The clock a call's budget is read on (`web-export`'s); the wall clock unless a test holds it. */
   now?: () => number;
+  /** How busy the computer's processor is, 0 to 1, read before a measurement; unknown when absent or null. */
+  busy?: () => Promise<number | null>;
 };
 
 type Handler = (args: Record<string, unknown>, context: PluginContext) => Promise<unknown>;
@@ -646,6 +667,69 @@ async function paintTiles(deps: GodotBackendDeps, args: Record<string, unknown>,
   } finally {
     await staged.remove();
   }
+}
+
+/**
+ * The agent's `measure-performance`: a scene played in real time off the screen and its frames
+ * measured, kept in the game's history and compared with the run before and a named baseline.
+ */
+async function measurePerformance(deps: GodotBackendDeps, args: Record<string, unknown>, context: PluginContext) {
+  const project = await requireProject(context);
+  const request = measureRequest(args);
+  const scene = await projectScene(project, textArg(args, "scene"));
+  const asked = { ...request, scene, size: stillSize(args), keysText: textArg(args, "keys") };
+  const history = await readHistory(project);
+  const baseline = asked.compareWith === null ? null : baselineOf(history, asked.compareWith);
+  if (asked.compareWith !== null && !baseline)
+    throw new Error(
+      MESSAGE.NoBaseline(
+        asked.compareWith,
+        history.flatMap((old) => old.baseline ?? []),
+      ),
+    );
+  const install = await requireGodot(deps, context);
+  const job = jobOf(context, project);
+  await deps.run(install.binary, importCall(project), job);
+  const busy = (await deps.busy?.().catch(() => null)) ?? null;
+  const ran = await deps.run(install.binary, measureCall(project, deps.scripts, asked), job);
+  const errors = problemLines(readProblems(ran.output).filter(isError).slice(0, MAX_PROBLEMS));
+  const run = readRun(ran.output, ran.timedOut, errors.slice(0, NOTED_PROBLEMS));
+  const commit = await headCommit(project, context.directory ?? project);
+  const record = recordOf(run, asked, { at: new Date((deps.now ?? Date.now)()).toISOString(), commit, busy });
+  const answer = report(run, asked, record, { busy, previous: previousOf(history, record) });
+  const unkept = await keepRecord(project, record).then(
+    () => [],
+    (error: unknown) => [MESSAGE.HistoryNotKept(errorMessage(error))],
+  );
+  return {
+    ...answer,
+    ...(baseline ? { baseline: againstBaseline(baseline, record) } : {}),
+    commit: commit ?? "none",
+    ...(errors.length ? { errors } : {}),
+    notes: [...answer.notes, ...unkept],
+  };
+}
+
+/** The agent's `audit-assets`: what the project's imported files cost, read from them; no Godot runs. */
+async function audit(args: Record<string, unknown>, context: PluginContext) {
+  const project = await requireProject(context);
+  return auditAssets(project, auditRequest(args));
+}
+
+/**
+ * The agent's `apply-import-settings`: named files' import settings changed or put back, and the
+ * project imported again. An open editor is never asked to reload: that would drop scenes the
+ * person hasn't saved, and Godot rereads a changed import by itself.
+ */
+async function importSettings(deps: GodotBackendDeps, args: Record<string, unknown>, context: PluginContext) {
+  const project = await requireProject(context);
+  const request = settingsRequest(args);
+  const install = await requireGodot(deps, context);
+  return applySettings(project, request, {
+    importProject: () => deps.run(install.binary, importCall(project), jobOf(context, project)),
+    now: deps.now ?? Date.now,
+    editorOpen: async () => (await liveEditor(project, deps.editor)) !== null || editorOpen(deps.editor, project),
+  });
 }
 
 /** One line on how a check went: cut off, stopped short, or how much it loaded. */
@@ -1213,6 +1297,8 @@ async function status(deps: GodotBackendDeps, setup: Setup, context: PluginConte
     editorOpen: project ? await editorOpen(deps.editor, project) : false,
     setup: project && context.directory ? await addonState(context.directory, project, deps.addon) : null,
     projects: await chooserProjects(deps, context, project),
+    /** The newest measurement of each scene (`measure-performance`), at most three. */
+    measurements: project ? await shownMeasurements(project) : [],
   };
 }
 
@@ -1556,6 +1642,9 @@ export function createGodotBackend(deps: GodotBackendDeps): PluginActivation {
     [GodotTool.Test]: (args, context) => runTests(deps, args, context),
     [GodotTool.CutBackground]: (args, context) => cutBackground(deps, args, context),
     [GodotTool.Tiles]: (args, context) => paintTiles(deps, args, context),
+    [GodotTool.MeasurePerformance]: (args, context) => measurePerformance(deps, args, context),
+    [GodotTool.AuditAssets]: (args, context) => audit(args, context),
+    [GodotTool.ApplyImportSettings]: (args, context) => importSettings(deps, args, context),
     [GodotTool.Screenshot]: (args, context) => screenshot(deps, args, context),
     [GodotTool.ClassReference]: classReference(deps),
     [GodotTool.EngineStatus]: (_args, context) => engineStatus(deps, context),
@@ -1596,6 +1685,7 @@ export const activate: Activate = () => {
     env: systemGodotEnv(),
     editor: systemEditorEnv(),
     run: confinedRunner(),
+    busy: () => processorBusy(),
     scripts: path.join(here, SCRIPTS_FOLDER),
     templates: path.join(here, TEMPLATES_FOLDER),
     addon: path.join(here, ...ADDON_SOURCE),

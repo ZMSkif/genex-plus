@@ -2454,6 +2454,7 @@ export default {
   "Not finished yet": "まだ完了していません",
   "Not for this Mac": "このMacには非対応",
   "Not in game yet": "まだゲームに入っていません",
+  "Not in the build yet": "まだビルドに入っていません",
   "Not in use": "未使用",
   "Not in your game": "ゲームに未追加",
   "Not in your game yet": "ゲームに未追加",

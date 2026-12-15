@@ -165,6 +165,31 @@ boxes through Godot's own `set_cell` before saving the scene (`scripts/genex_til
 checked against the tile set first and one unknown tile changes nothing; the operations wait in the
 project's `.godot/genex-tiles/` while the job runs), and the key timeline of `run-scene` and `screenshot`
 presses a gamepad's buttons, d-pad, sticks and triggers as device 0.
+`measure-performance` (`performance.ts`, `performance-report.ts`) plays a scene in real time in the
+off-screen window of a still: `genex_play.gd` hands its frames to `scripts/genex_measure.gd`, which
+throws away a warm-up and prints five windows of samples. It takes off vsync, a frame cap and
+low-processor mode, and puts back a window or mouse the game moved, naming what it took off. Frame
+and CPU times are its own (Godot's `TIME_PROCESS` is a second's maximum), GPU time is Godot's for
+each viewport; a number Godot gives as 0 or not at all is `unknown: <why>`. A run is unreliable when
+its windows' medians are over 15% and 0.15 ms apart, or their 95th percentiles over 50% and 1 ms
+(another program on the graphics card), over half the processor was busy before it
+(`processor-load.ts`), it has under 100 frames, the game ended itself, or the driver paces it. The
+last 40 measurements and 12 named baselines are in the project's `.godot/genex-performance/history.json`
+(`performance-history.ts`): Godot's cache, so never in a commit and gone with that folder. Only runs
+of the same scene, size, renderer, graphics card, keys and lengths are compared, and a change counts
+past the larger of the two runs' spreads, 8% and a least step, and is "can't tell" when either run is
+unreliable. The plugin's page shows the newest
+measurement of three scenes.
+`audit-assets` (`asset-audit.ts`) runs no Godot and writes nothing: video memory comes from the
+headers of the imported `.ctex` files (`imported-size.ts`), model counts from glTF and OBJ files, use
+in 3D from materials, spatial shaders and a model's own pictures, and references from every text and
+binary scene, resource, script and data file (`asset-references.ts`), where a path a script builds
+only sets files apart as `maybeByName`. `apply-import-settings` (`import-settings.ts`) writes only
+settings on the list in `import-file.ts`, each on its own line of the file's `.import`, only for a
+file whose stamp is the audit's; it imports again, answers the sizes before and after, and puts the
+old bytes back when Godot can't import. The values before wait in `.godot/genex-import-undo/` (the
+last 20) for one `restore`, which leaves a setting somebody changed since. An open editor is named in
+the answer and never asked to reload, which would drop its unsaved scenes.
 All of them, and upstream's Godot plugin, start on from the first launch. A seed replaces a profile's copy only
 when its version is higher, so every change to a plugin here raises its version, and after merging
 upstream ours stays above upstream's. `npm run fork:updates` fetches upstream (read only) and lists
@@ -2257,22 +2282,24 @@ Available services are capability checked and scoped to the calling plugin:
   `sandbox.stop {id}` (capability `game-engine`, `substrate/plugins/sandbox-jobs.ts`): a long job of
   the plugin's (Unreal's package on Windows) run in the studio's ProcessSandbox. `sandbox.run` checks
   the request by real path (the program inside a folder it `reads`, no drive root or folder holding
-  the home folder read, each folder it `writes` a real folder strictly inside the bound game and
-  outside its hidden folders, no network share or device path, at most two running jobs per plugin,
-  a deadline from 1 s to `PLUGIN_SANDBOX_MAX_TIMEOUT_MS`, 60 minutes), starts it and answers `{id}`
+  the home folder read, each folder it `writes` the bound game's own folder (a Godot project kept at
+  the game's root) or a real folder inside it, outside its hidden folders, no network share or
+  device path, at most two running jobs per plugin, a deadline from 1 s to `PLUGIN_SANDBOX_MAX_TIMEOUT_MS`, 60 minutes), starts it and answers `{id}`
   at once; the host owns the job past the call, as `runtime.install` owns a download, and ends it
   with its process tree at its deadline, on `sandbox.stop`, and when the plugin's backend stops, the
   plugin is turned off or removed, or the studio stops. `sandbox.result` answers `running`, `exited`
   (with `exitCode` and each output stream's last 4 MiB, where a log's verdict is), `timed-out`,
   `stopped` or `failed` (an error code), or null for a job the host doesn't know (another plugin's
-  included). The writes go to ProcessSandbox as the run's confinement and `scratchEnv` names
-  variables set to folders in the job's own scratch. A `.bat` or `.cmd` program runs as `cmd.exe /d /v:off /s /c %GENEX_COMMAND_LINE%`:
+  included). The writes go to ProcessSandbox as the run's confinement (elsewhere than on Windows a
+  job that writes the game itself is also denied the hidden entries its root holds as the job
+  starts, but Godot's `.godot`, and the settings git, Claude Code and the other CLIs load there:
+  `gameRootDenyWrites`) and `scratchEnv` names variables set to folders in the job's own scratch. A `.bat` or `.cmd` program runs as `cmd.exe /d /v:off /s /c %GENEX_COMMAND_LINE%`:
   Git Bash would quote a prepared line again, so the host builds the line (`quotedScriptLine`: the
   file and every non-plain argument whole in double quotes, `-Name="value"`) and cmd.exe expands it;
   a quote, `%`, `!`, a control character or a backslash ending a quoted argument is refused. On
   Windows, srt-win grants writes for its whole session and refuses a per-command read grant, so the
-  confinement there is the request rather than a fence, and the engine is read with the sandbox
-  user's own rights ([Windows sandbox](windows-sandbox.md#residual-risks)).
+  confinement there is the request rather than a fence, those denies are not added, and the engine
+  is read with the sandbox user's own rights ([Windows sandbox](windows-sandbox.md#residual-risks)).
 - `credentials.read/write/clear`: plugin-scoped protected storage. Reserved account actions
   `unlock`, `connect`, `disconnect` authorize these operations; agents cannot invoke actions.
   Cache unlocked credentials only in the backend session. Background status must never unlock.
@@ -4596,8 +4623,8 @@ only the project (Godot's `.godot/` cache) and the job's own folder, gets a priv
 `user://` and Godot's caches) and a deadline, and a still is drawn in a window off every screen
 (`gpu`). On Windows each job is a host sandbox job instead (`sandbox.run`, `windowsRunner`):
 ProcessSandbox as the sandbox user, reading Godot's folder, writing the project
-(one inside the game, its own root included: a project linked from elsewhere is refused there, and the panel offers and
-links only projects inside the game); at most two at once, the host's limit, the others waiting
+(one inside the game, its own root included, as the host's own check has it: a project linked from
+elsewhere is refused there, and the panel offers and links only projects inside the game); at most two at once, the host's limit, the others waiting
 their turn;
 a folder it writes outside the game (a capture's stills, the class reference) waits in the
 project's `.godot/genex-jobs/`, and so do Genex's own scripts (the plugin's package is in the

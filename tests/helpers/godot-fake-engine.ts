@@ -4,7 +4,8 @@
  * Godot's recorded words (`tests/fixtures/godot-cli/`), and the plugin's backend over both in an
  * open Genex game, with the host calls it makes recorded. A fake Windows PC too: Godot's
  * executables where the test puts them, and the backend on it with the real Windows runner over a
- * host whose sandbox jobs and pinned-runtime install the test plays. Nothing here starts Godot.
+ * host whose sandbox jobs and pinned-runtime install the test plays, each job first checked by the
+ * host's real `PluginSandboxJobs`. Nothing here starts Godot.
  */
 import { mkdir, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -16,7 +17,10 @@ import {
   type PluginRuntimeInstall,
   type PluginSandboxJob,
   type PluginSandboxRunArgs,
+  PluginService,
 } from "../../src/shared/plugins.ts";
+import { PluginSandboxJobs } from "../../src/substrate/plugins/sandbox-jobs.ts";
+import type { RunRequest, RunResult } from "../../src/substrate/spawn.ts";
 import { createGodotBackend } from "../../src/plugins/godot/backend.ts";
 import type { EditorEnv, Launch } from "../../src/plugins/godot/editor.ts";
 import { BRIDGE_FOLDER } from "../../src/plugins/godot/editor-bridge.ts";
@@ -25,7 +29,7 @@ import type { GodotInstallDeps } from "../../src/plugins/godot/godot-setup.ts";
 import type { ColyseusRelease } from "../../src/plugins/godot/multiplayer.ts";
 import {
   type GodotCall,
-  GodotJob,
+  type GodotJob,
   type GodotResult,
   type GodotRunner,
   windowsRunner,
@@ -57,8 +61,10 @@ export const godotOutput = (name: string) => readFile(path.resolve("tests/fixtur
 /** One Godot job as the runner was asked for it: the binary and the call. */
 export type RanJob = { binary: string; call: GodotCall };
 
-/** How the fake answers a job: its words, or its words and the stills it saves; else a quiet success. */
-export type JobAnswers = Partial<Record<GodotJob, string | ((call: GodotCall) => Promise<string>)>>;
+/** How the fake answers a job: its words, its words and the stills it saves, or how it ended; else a quiet success. */
+export type JobAnswers = Partial<
+  Record<GodotJob, string | ((call: GodotCall) => Promise<string | Partial<GodotResult>>)>
+>;
 
 /** A play script argument's value (`key=value` after `--`), or "". */
 export const playArg = (call: GodotCall, key: string) =>
@@ -94,8 +100,9 @@ export function recordingRunner(answers: JobAnswers = {}, ended: Partial<GodotRe
   const run: GodotRunner = async (binary, call) => {
     jobs.push({ binary, call });
     const answer = answers[call.job];
-    const output = typeof answer === "function" ? await answer(call) : (answer ?? "");
-    return { output, timedOut: false, cancelled: false, ...ended };
+    const said = typeof answer === "function" ? await answer(call) : (answer ?? "");
+    const result = typeof said === "string" ? { output: said } : said;
+    return { output: "", timedOut: false, cancelled: false, ...result, ...ended };
   };
   return { run, jobs };
 }
@@ -256,6 +263,8 @@ export async function godotBackendFixture(
     platform?: NodeJS.Platform;
     /** The clock a call's budget is read on; the wall clock unless a test holds it. */
     now?: () => number;
+    /** How busy the computer is before a measurement, 0 to 1; unknown unless a test says. */
+    busy?: () => Promise<number | null>;
   } = {},
 ) {
   const mac = await fakeMac(options.apps);
@@ -276,6 +285,7 @@ export async function godotBackendFixture(
     multiplayer: { ...MULTIPLAYER, ...(options.release ? { release: options.release } : {}) },
     install: options.install ?? offlineInstall(mac.root),
     ...(options.now ? { now: options.now } : {}),
+    ...(options.busy ? { busy: options.busy } : {}),
   });
   const hostCalls: HostCall[] = [];
   /** The game's engine link as the host keeps it (`game.engine.link` / `game.engine.read`). */
@@ -318,7 +328,8 @@ export type SandboxEnd = Partial<Pick<PluginSandboxJob, "state" | "exitCode" | "
 /**
  * The backend on a fake Windows PC in an open game (`valley`, its folder `game/`), running Godot's
  * jobs through the real Windows runner. The host plays the rest: the sandbox jobs (`sandbox.run`,
- * each answered by `sandbox` from its request, read once while running, `sandbox.stop` recorded,
+ * each refused or accepted by the host's own `PluginSandboxJobs`, what it handed ProcessSandbox kept
+ * in `handed`, then answered by `sandbox` from its request, read once while running, `sandbox.stop` recorded,
  * refused as busy past the host's limit of jobs at once, the most at once kept in `peak`),
  * and the pinned Godot (`runtime.detect` finds it once `runtime.install` placed it, or the test
  * did; `runtime.installation` answers `record`).
@@ -356,7 +367,9 @@ export async function godotWindowsFixture(
       runtime.record = { runtime: "godot", phase: "ready", completed: 1, total: 1, active: false, updatedAt: "" };
     },
   };
+  const cmd = await pc.place({ where: "Windows/System32/cmd.exe", version: null });
   const requests: PluginSandboxRunArgs[] = [];
+  const handed: RunRequest[] = [];
   /** The removal jobs, apart from Godot's own. */
   const removals: PluginSandboxRunArgs[] = [];
   const stopped: string[] = [];
@@ -367,7 +380,7 @@ export async function godotWindowsFixture(
     env: pc.env,
     editor: recorded.editor,
     // Each wait for a job's record lets the event loop turn, as a real pause does, so other calls go on meanwhile.
-    run: windowsRunner(() => setImmediate(), WINDOWS_CMD),
+    run: windowsRunner(() => setImmediate(), cmd),
     scripts: SCRIPTS,
     templates: TEMPLATES,
     addon: ADDON,
@@ -375,11 +388,12 @@ export async function godotWindowsFixture(
     install: { ...offlineInstall(pc.root), ...(options.templates ? { fetch: options.templates } : {}) },
   });
   const hostCalls: HostCall[] = [];
-  const sandboxRun = async (request: PluginSandboxRunArgs) => {
+  const sandboxRun = async (request: PluginSandboxRunArgs, directory: string) => {
+    handed.push(await hostAccepts(request, { directory, home: pc.home, scratch: path.join(pc.root, "plugin-jobs") }));
     if (peak.running >= PLUGIN_SANDBOX_MAX_RUNNING) throw new Error("This plugin already runs 2 sandbox jobs");
     peak.running += 1;
     peak.most = Math.max(peak.most, peak.running);
-    const removed = removalOf(request);
+    const removed = removalOf(request, cmd);
     if (removed !== null) {
       removals.push(request);
       const id = `removal-${removals.length}`;
@@ -407,7 +421,8 @@ export async function godotWindowsFixture(
     return record;
   };
   const idOf = (args: unknown) => String((args as { id?: unknown })?.id);
-  const host = (async (method: string, args?: unknown) => {
+  /** The host as a call in `directory` has it: bound to that game. */
+  const hostIn = (directory: string) => async (method: string, args?: unknown) => {
     hostCalls.push({ method, args });
     if (method === "storage.root") return storage;
     if (method === "game.engine.read")
@@ -417,20 +432,20 @@ export async function godotWindowsFixture(
     if (method === "runtime.install") return runtime.install();
     if (method === "runtime.installation") return runtime.record;
     if (method === "runtime.cancelInstall") return true;
-    if (method === "sandbox.run") return sandboxRun(args as PluginSandboxRunArgs);
+    if (method === "sandbox.run") return sandboxRun(args as PluginSandboxRunArgs, directory);
     if (method === "sandbox.result") return sandboxResult(idOf(args));
     if (method === "sandbox.stop") {
       stopped.push(idOf(args));
       return { stopped: true };
     }
     throw new Error(`unexpected host call ${method}`);
-  }) as PluginContext["host"];
+  };
   const context = (more: Partial<PluginContext> = {}): PluginContext => ({
     project: "valley",
     directory: gameDir,
     signal: new AbortController().signal,
     callId: 1,
-    host,
+    host: hostIn(more.directory ?? gameDir) as PluginContext["host"],
     ...more,
   });
   return {
@@ -440,7 +455,9 @@ export async function godotWindowsFixture(
     own,
     runtime,
     backend,
+    cmd,
     requests,
+    handed,
     removals,
     stopped,
     peak,
@@ -450,12 +467,40 @@ export async function godotWindowsFixture(
   };
 }
 
-/** Windows's command interpreter as the fake PC's runner names it. */
-export const WINDOWS_CMD = "C:\\Windows\\System32\\cmd.exe";
+/** How a run the host accepted ends at once, for a check that starts nothing. */
+const NOTHING_RAN: RunResult = {
+  code: 0,
+  signal: null,
+  stdout: "",
+  stderr: "",
+  durationMs: 0,
+  timedOut: false,
+  truncated: false,
+  sandboxed: true,
+  command: "",
+  cwd: "",
+};
+
+/** What the host's own `PluginSandboxJobs` hands ProcessSandbox for `request`, or its refusal. */
+async function hostAccepts(
+  request: PluginSandboxRunArgs,
+  at: { directory: string; home: string; scratch: string },
+): Promise<RunRequest> {
+  const handed: RunRequest[] = [];
+  const run = async (asked: RunRequest) => {
+    handed.push(asked);
+    return NOTHING_RAN;
+  };
+  const jobs = new PluginSandboxJobs({ run, scratch: at.scratch, platform: "win32", env: {}, home: at.home });
+  await jobs.call("godot", PluginService.SandboxRun, request, { project: "valley", directory: at.directory });
+  const [only] = handed;
+  if (!only) throw new Error("the host accepted the job and started nothing");
+  return only;
+}
 
 /** The stage a removal job's `rd` line names, or null for any other job. */
-function removalOf(request: PluginSandboxRunArgs): string | null {
-  if (request.program !== WINDOWS_CMD) return null;
+function removalOf(request: PluginSandboxRunArgs, cmd: string): string | null {
+  if (request.program !== cmd) return null;
   const line = Object.values(request.env ?? {}).find((value) => value.startsWith("rd /s /q "));
   const quoted = line ? /^rd \/s \/q "(.+)"$/.exec(line) : null;
   return quoted?.[1] ?? null;

@@ -43,6 +43,7 @@ import { type BuildsList as List, type ListRow, madeKind, RowMark } from "./buil
 
 const MESSAGE = {
   working: t("Working now"),
+  waiting: t("Not in the build yet"),
   changed: t("What changed"),
   yourBuild: t("Your build"),
   leftOut: (count: number) => t("{count, plural, other {# left out}}", { count }),
@@ -646,6 +647,10 @@ function YourBuild({
   );
 }
 
+/** The first section's name: steps that only wait (a paused run's finished work) are not work going on. */
+const workingLabel = (rows: readonly ListRow[]): string =>
+  rows.some((row) => row.mark === RowMark.Working) ? MESSAGE.working : MESSAGE.waiting;
+
 /** The Builds tab's list. */
 export function BuildsList({ list, result, ...props }: Props): JSX.Element {
   return (
@@ -655,7 +660,7 @@ export function BuildsList({ list, result, ...props }: Props): JSX.Element {
         {result && props.selected !== GraphSelection.Final ? (
           <YourBuild result={result} onSelect={props.onSelect} />
         ) : null}
-        <Section label={MESSAGE.working} rows={list.working} props={props} />
+        <Section label={workingLabel(list.working)} rows={list.working} props={props} />
         <Section label={MESSAGE.changed} rows={list.changes} props={props} leftOut={list.leftOut} />
       </div>
     </div>

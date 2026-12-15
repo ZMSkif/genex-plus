@@ -59,6 +59,7 @@
   "Quit Godot to move it into this game.",
   "Ready",
   "Set this Godot game up for Genex's play: add Genex's addon and its autoload to the project, bin/play, and runtime: bridge in studio.json?",
+  "Speed on this computer",
   "Stop installing Godot",
   "Template",
   "This Mac has Godot {version}. Genex builds with Godot 4.3 or newer in the 4 line: get a current Godot 4 and put it in Applications beside yours.",
@@ -71,5 +72,7 @@
   "Web version",
   "You can still download Godot 4 from godotengine.org and use it on its own. It's free and open source.",
   "a player that moves around the screen",
-  "a player that walks and jumps under a sky"
+  "a player that walks and jumps under a sky",
+  "{scene}: about {fps} FPS, the measurement wasn't steady ({when})",
+  "{scene}: {fps} FPS, {ms} ms a frame ({when})"
 ]

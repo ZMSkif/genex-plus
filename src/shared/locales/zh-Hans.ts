@@ -2319,6 +2319,7 @@ export default {
   "Not finished yet": "尚未完成",
   "Not for this Mac": "不适用于这台 Mac",
   "Not in game yet": "尚未加入游戏",
+  "Not in the build yet": "尚未加入构建",
   "Not in use": "未使用",
   "Not in your game": "不在你的游戏中",
   "Not in your game yet": "尚未加入游戏",
