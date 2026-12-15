@@ -1,0 +1,95 @@
+{
+  "apiVersion": 3,
+  "id": "asset-optimizer",
+  "version": "0.1.0",
+  "icon": "icon.svg",
+  "name": "Asset Optimizer",
+  "publisher": "ZMSkif (local)",
+  "description": "Makes a game's 3D models lighter: says which are heavy for the quality you choose, makes lighter copies and checks each one against its source. Works on this computer, changes no source file, spends nothing.",
+  "backend": "backend.mjs",
+  "capabilities": ["project.read", "project.write", "jobs"],
+  "tools": [
+    {
+      "name": "analyze-model",
+      "facts": ["godot-project"],
+      "timeoutMs": 540000,
+      "description": "Look into one .glb or .gltf of the Godot project, or every one in a folder, and change nothing: errors and warnings of the Khronos glTF validator, triangles, surfaces, bones, textures with their sizes, animations with their key counts, data stored more than once, extensions Godot can't read, and where the model is over the budget of a quality profile. One model is told in full, a folder in a line for each. godot__audit-assets is the first look at a whole game and judges imported textures; this reads the model files themselves.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "A model or a folder, as res://art/hero.glb or res://art; several with commas. The whole project when left out."
+          },
+          "profile": {
+            "type": "string",
+            "description": "The quality profile whose budget to hold the models against: master, mobile-low, mobile-medium, mobile-high, pc-low, pc-high, ultra, web or custom. The game's own choice when left out."
+          }
+        }
+      }
+    },
+    {
+      "name": "optimize-models",
+      "facts": ["godot-project"],
+      "timeoutMs": 540000,
+      "description": "Make lighter copies of .glb and .gltf models of the Godot project and check each copy against its source. By the profile's steps: repeated data and points once, unused data out, animation keys that say nothing new out, surfaces of one mesh with one material joined, and a model over its triangle budget made simpler within the profile's shape limit. Nodes keep their names, extras and places. A source is never written: results get new numbers in asset-optimizer/results/, a folder Godot does not import. Each answers before and after, the validator's word on both, the largest drift of shape and animation against its limit, and what was not checked. use says look-then-use, keep-source (nothing to gain) or not-to-use (a check failed). Read the asset-optimizer skill first: a result needs a look before the game uses it.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "A model or a folder, as res://art/hero.glb or res://art; several with commas. At most 50 models a call, the largest first."
+          },
+          "profile": {
+            "type": "string",
+            "description": "master (archive: lossless steps only), mobile-low, mobile-medium, mobile-high, pc-low, pc-high, ultra, web or custom. The game's own choice when left out."
+          },
+          "ratio": {
+            "type": "number",
+            "description": "The share of the triangles to keep, from 0.01 to 1, instead of the profile's triangle budget."
+          },
+          "triangles": {
+            "type": "number",
+            "description": "The most triangles one model may have, instead of the profile's budget."
+          },
+          "join": {
+            "type": "string",
+            "description": "off, surfaces (those of one mesh with one material: the usual) or still-neighbours (also separate parts that nothing moves: their nodes stay but are empty, so a script can't hide or move one any more)."
+          }
+        },
+        "required": ["path"]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "asset-optimizer",
+      "summary": "When 3D models are too heavy: which plugin to use for what, the order (audit, optimize, look, switch the scene), how to read a result's check, and how to set a game's own budgets. Read before optimize-models.",
+      "file": "skills/asset-optimizer.md",
+      "facts": ["godot-project"]
+    }
+  ],
+  "panels": [
+    {
+      "id": "models",
+      "title": "Asset Optimizer",
+      "file": "panel.html",
+      "placement": "project"
+    }
+  ],
+  "settings": [],
+  "actions": [
+    { "name": "overview", "label": "Show heavy models" },
+    { "name": "choose-profile", "label": "Choose a quality" }
+  ],
+  "toolbar": [
+    {
+      "id": "models",
+      "label": "Asset Optimizer",
+      "ariaLabel": "Heavy 3D models",
+      "icon": "box",
+      "facts": ["godot-project"],
+      "target": { "kind": "panel", "id": "models" }
+    }
+  ]
+}

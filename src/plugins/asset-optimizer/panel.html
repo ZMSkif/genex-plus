@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<!-- STUDIO_PANEL_FONTS -->
+<!-- STUDIO_PANEL_LOOK -->
+<style>
+  /* A model a line: its name over its folder, and what it weighs at the end. */
+  .models{margin:0;padding:0;list-style:none}
+  .models > li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:10px 16px}
+  .models > li + li{border-top:1px solid var(--line)}
+  .models .name{overflow-wrap:anywhere}
+  .models .weight{text-align:end;font-variant-numeric:tabular-nums}
+  .models .more{grid-column:1 / -1;font-size:13px;line-height:18px;color:var(--quiet);overflow-wrap:anywhere}
+  .models .more.over{color:var(--warn)}
+  .models .more.bad{color:var(--err)}
+  .models:empty{display:none}
+</style>
+</head>
+<body>
+<main>
+  <div class="intro" data-panel-head>
+    <h2 data-t>Asset Optimizer</h2>
+    <p class="quiet" data-t>Makes this game's 3D models lighter. Choose the quality you build for, see which models are too heavy for it, then ask in the chat to optimize them. Your own files are never changed: each lighter copy is a new file, checked against the original.</p>
+  </div>
+  <section class="group" aria-labelledby="quality-title">
+    <h3 id="quality-title" class="label" data-t>Quality</h3>
+    <div class="block">
+      <div class="pad">
+        <div class="field">
+          <label for="profile" data-t>Build the models for</label>
+          <select id="profile" disabled></select>
+        </div>
+        <p class="quiet small" id="about"></p>
+        <p class="quiet small" id="limits"></p>
+      </div>
+      <div class="foot">
+        <div class="state" id="state" role="status"><span class="dot"></span><span class="said"></span></div>
+      </div>
+    </div>
+    <p class="error" id="problem" hidden></p>
+  </section>
+  <section class="group" aria-labelledby="heavy-title">
+    <h3 id="heavy-title" class="label" data-t>The heaviest models</h3>
+    <div class="block">
+      <ul class="models" id="heavy"></ul>
+      <p class="pad quiet small" id="heavy-note"></p>
+    </div>
+  </section>
+  <section class="group" aria-labelledby="last-title">
+    <h3 id="last-title" class="label" data-t>Last results: before and after</h3>
+    <div class="block">
+      <ul class="models" id="last"></ul>
+      <p class="pad quiet small" id="last-note"></p>
+    </div>
+  </section>
+  <!-- STUDIO_PANEL_SDK -->
+  <script type="module">
+    await studioPlugin.ready;
+    const { t } = studioPlugin;
+    studioLook.apply(await studioPlugin.call("context").catch(() => null));
+    /** How long the host lets one action run (190 s). */
+    const ACTION_WAIT_MS = 195_000;
+    const KILOBYTE = 1024;
+    /** The qualities in the person's words, by the ids of the game's budget file. */
+    const QUALITIES = {
+      master: [t("Master: the archive copy"), t("Only repeated and unused data goes. Nothing about the model changes.")],
+      "mobile-low": [t("Phone, low"), t("For models seen small or in crowds, and for weak phones.")],
+      "mobile-medium": [t("Phone, medium"), t("For most models in a phone game.")],
+      "mobile-high": [t("Phone, high"), t("For the few models a phone shows large.")],
+      "pc-low": [t("Computer, low"), t("For older computers.")],
+      "pc-high": [t("Computer, high"), t("The shape stays as it is. Too heavy models are only named.")],
+      ultra: [t("Best quality"), t("For models the camera goes close to. The shape stays as it is.")],
+      web: [t("Web"), t("For a game in the browser, where every byte is downloaded before play.")],
+      custom: [t("Custom"), t("No limits until somebody writes them into the game's budget file.")],
+    };
+    const at = (id) => document.querySelector(`#${id}`);
+    const [profile, about, limits, heavy, last] = ["profile", "about", "limits", "heavy", "last"].map(at);
+    const tenths = (value) => Math.round(value * 10) / 10;
+    const size = (bytes) => {
+      const megabytes = tenths(bytes / KILOBYTE / KILOBYTE);
+      if (megabytes > 0) return t("{size, number} MB", { size: megabytes });
+      return t("{size, number} KB", { size: tenths(bytes / KILOBYTE) });
+    };
+    /** What a model has too much of, with its number and the limit. */
+    const OVER = {
+      triangles: (is, most) => t("Too many triangles: {is, number}, the limit is {most, number}", { is, most }),
+      surfaces: (is, most) => t("Too many separate surfaces: {is, number}, the limit is {most, number}", { is, most }),
+      bones: (is, most) => t("Too many bones: {is, number}, the limit is {most, number}", { is, most }),
+      textureSide: (is, most) => t("Textures too large: {is, number} pixels, the limit is {most, number}", { is, most }),
+    };
+    const USE = {
+      "look-then-use": () => t("Passed its check. Look at it before the game uses it."),
+      "keep-source": () => t("Nothing to gain: keep the original."),
+      "not-to-use": () => t("Did not pass its check: do not use it."),
+    };
+
+    const say = (tone, words) => {
+      at("state").dataset.tone = tone;
+      at("state").querySelector(".said").textContent = words;
+    };
+    const showProblem = (error) => {
+      const words = error ? String(error.message || error) : "";
+      at("problem").textContent = words;
+      at("problem").hidden = words === "";
+    };
+
+    function line(name, weight, more) {
+      const item = document.createElement("li");
+      const parts = [["name", name.replace("res://", "")], ["weight", weight], ...more];
+      for (const [kind, words] of parts) {
+        const part = document.createElement("span");
+        part.className = kind;
+        part.textContent = words;
+        item.append(part);
+      }
+      return item;
+    }
+
+    const heavyLine = ({ file, triangles, bytes, over }) =>
+      line(file, t("{count, plural, one {# triangle} other {# triangles}}", { count: triangles }), [
+        ["more", size(bytes)],
+        ...over.map(({ what, is, budget }) => ["more over", OVER[what](is, budget)]),
+      ]);
+
+    const lastLine = ({ file, before, after, use, profile: made, result }) =>
+      line(file, `${size(before.bytes)} → ${size(after.bytes)}`, [
+        [
+          "more",
+          t("{quality}: triangles {before, number} → {after, number}", {
+            quality: QUALITIES[made]?.[0] ?? made,
+            before: before.triangles,
+            after: after.triangles,
+          }),
+        ],
+        [use === "not-to-use" ? "more bad" : "more", USE[use]?.() ?? ""],
+        ...(result ? [["more", result]] : []),
+      ]);
+
+    function limitWords({ triangles, surfaces, bones, textureSide }) {
+      const told = [
+        triangles && t("{count, plural, one {# triangle} other {# triangles}}", { count: triangles }),
+        surfaces && t("{count, plural, one {# surface} other {# surfaces}}", { count: surfaces }),
+        bones && t("{count, plural, one {# bone} other {# bones}}", { count: bones }),
+        textureSide && t("textures up to {side, number} pixels", { side: textureSide }),
+      ].filter(Boolean);
+      return told.length ? t("For one model: {limits}.", { limits: studioPlugin.formatList(told) }) : "";
+    }
+
+    function showQuality({ use, profiles, budgetsFile }) {
+      const choices = profiles.map(({ id }) => new Option(QUALITIES[id]?.[0] ?? id, id));
+      const none = new Option(t("Not chosen yet"), "");
+      none.disabled = true;
+      profile.replaceChildren(...(use ? [] : [none]), ...choices);
+      profile.value = use ?? "";
+      profile.disabled = false;
+      about.textContent = use ? (QUALITIES[use]?.[1] ?? "") : t("Choose a quality to see which models are too heavy for it.");
+      const budget = profiles.find(({ id }) => id === use)?.budget;
+      const words = budget ? limitWords(budget) : "";
+      const where = t("These limits are a starting point, not measured on a device. They are in {file}: change them there, or ask in the chat.", {
+        file: budgetsFile,
+      });
+      limits.textContent = words ? `${words} ${where}` : "";
+    }
+
+    function showModels({ scan, use, last: results }) {
+      const shown = use ? scan.models.filter(({ over }) => over.length) : scan.models;
+      heavy.replaceChildren(...shown.map(heavyLine));
+      const notes = [
+        scan.found === 0 && t("There are no .glb or .gltf models in this game yet."),
+        use && scan.found > 0 && scan.over === 0 && t("No model is over the limits."),
+        scan.over > shown.length && t("{count, number} more are over the limits.", { count: scan.over - shown.length }),
+        scan.notRead > 0 && t("{count, plural, one {# model} other {# models}} could not be read.", { count: scan.notRead }),
+        scan.found > 0 && t("The size of textures is not looked at here: ask in the chat to analyze a model."),
+      ].filter(Boolean);
+      at("heavy-note").textContent = notes.join(" ");
+      last.replaceChildren(...results.map(lastLine));
+      at("last-note").textContent = results.length
+        ? t("Every result is kept beside its check. Nothing in the game changes until a scene uses the new file.")
+        : t("No results yet. Ask in the chat: optimize the heavy models.");
+      if (scan.over > 0) return say("warn", t("{count, plural, one {# model is too heavy} other {# models are too heavy}}", { count: scan.over }));
+      return say(use ? "ok" : "", use ? t("Looked at {count, plural, one {# model} other {# models}}", { count: scan.found }) : t("Not chosen yet"));
+    }
+
+    async function load(action, args) {
+      profile.disabled = true;
+      say("", t("Looking at the models…"));
+      try {
+        const found = await studioPlugin.call("action", action, args, { timeoutMs: ACTION_WAIT_MS });
+        showProblem(null);
+        showQuality(found);
+        showModels(found);
+      } catch (error) {
+        profile.disabled = profile.options.length === 0;
+        say("bad", t("The models could not be read."));
+        showProblem(error);
+      }
+    }
+
+    profile.addEventListener("change", () => load("choose-profile", { profile: profile.value }));
+    studioPlugin.onContextChanged(async () => {
+      studioLook.apply(await studioPlugin.call("context").catch(() => null));
+      load("overview", {});
+    });
+    load("overview", {});
+  </script>
+</main>
+</body>
+</html>
