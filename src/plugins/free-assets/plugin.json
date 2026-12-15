@@ -1,7 +1,8 @@
 {
   "apiVersion": 3,
   "id": "free-assets",
-  "version": "0.2.0",
+  "version": "0.2.1",
+  "icon": "icon.svg",
   "name": "Free assets (CC0)",
   "publisher": "ZMSkif (local)",
   "description": "Free CC0 models, textures and skies from Poly Haven: search them and bring them into the game with a LICENSE.txt naming the authors. No key, no account, nothing spent.",

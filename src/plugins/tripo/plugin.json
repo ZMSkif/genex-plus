@@ -1,7 +1,8 @@
 {
   "apiVersion": 3,
   "id": "tripo",
-  "version": "0.2.1",
+  "version": "0.2.2",
+  "icon": "icon.png",
   "name": "Tripo 3D",
   "publisher": "ZMSkif (local)",
   "description": "3D models from Tripo, two ways: with your Tripo API key (saved on this page), or in your own signed-in Chrome on Tripo Studio with no key. Each GLB arrives in the game with a provenance record.",

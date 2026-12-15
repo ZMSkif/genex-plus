@@ -1,7 +1,8 @@
 {
   "apiVersion": 3,
   "id": "mixamo",
-  "version": "0.1.1",
+  "version": "0.1.2",
+  "icon": "icon.svg",
   "name": "Mixamo",
   "publisher": "ZMSkif (local)",
   "description": "Humanoid characters and animations from Adobe Mixamo, free with your Adobe ID: agents work on mixamo.com in your own signed-in Chrome, download each FBX, and bring it into the game with a provenance record. Mixamo has no API, so nothing is spent and no key is kept.",
