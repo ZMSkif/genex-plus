@@ -80,6 +80,13 @@ describe("a clip's check", { skip }, () => {
       assert.deepEqual(clip(name).found, [], name);
   });
 
+  it("takes a corner beside a surface's edge for no depth, however the rounding falls", () => {
+    const { depths } = clips as unknown as { depths: Record<string, number> };
+    assert.equal(depths["straight under a face"], 0.02);
+    assert.equal(depths["in front of it"], 0);
+    assert.ok((depths["beside its edge, level with it"] ?? 1) < 1e-6);
+  });
+
   it("says what it did not cover", () => {
     const missing = (name: string, words: RegExp) => {
       assert.equal(clip(name).pass, undefined, name);

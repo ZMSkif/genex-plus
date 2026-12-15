@@ -53,6 +53,12 @@ def turned(a, b):
     return math.degrees(2 * math.acos(min(1.0, abs(sum(i * k for i, k in zip(a, b))))))
 
 
+def depth(out, normal):
+    """How far behind a surface a corner is, from its way off the nearest spot and the surface's normal there. Measured
+    along the normal: a corner level with a face but past its edge is beside it, not behind it by that distance."""
+    return max(0.0, -sum(i * k for i, k in zip(out, normal)))
+
+
 def twist(turn):
     """How far a bone is turned about its own length, signed, or None when it points back the way it came."""
     w, _, y, _ = turn

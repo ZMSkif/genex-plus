@@ -201,9 +201,9 @@ class Scene:
         deepest = 0.0
         for i in np.unique(part.tris[sorted(tris)])[:MAX_DEPTH_CORNERS]:
             point = Vector(part.points[i])
-            spot, normal, _, away = other.tree.find_nearest(point)
-            if spot is not None and (point - spot).dot(normal) < 0:
-                deepest = max(deepest, away)
+            spot, normal, _, _ = other.tree.find_nearest(point)
+            if spot is not None:
+                deepest = max(deepest, cm.depth(point - spot, normal))
         return deepest
 
     def _swallowed(self, part, other):

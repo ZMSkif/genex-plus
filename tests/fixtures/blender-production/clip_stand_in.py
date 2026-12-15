@@ -120,4 +120,7 @@ for name, more in {"a bad step": {"step": 0.3}, "feet without a floor": {"floor"
         answers[name] = {"refused": str(error)}
 answers["words"] = {text: list(cm.part(text)) for text in ("sword=Sword", "hand.R=Body:hand.R*,wrist.R", "head=Body:lib:Head")}
 answers["directions"] = {text: list(cm.direction(text)) for text in ("-X", "+Z", "0,3,4")}
+answers["depths"] = {name: cm.depth(*case) for name, case in {
+    "straight under a face": ((0, 0, -0.02), (0, 0, 1)), "in front of it": ((0, 0, 0.02), (0, 0, 1)),
+    "beside its edge, level with it": ((0.0071, 0, -1e-8), (0, 0, 1))}.items()}
 print(json.dumps(answers))
