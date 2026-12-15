@@ -43,7 +43,7 @@ licenses and terms of included third-party software.
   official Blender mark, as Blender's own app icon shows it. The Blender logo is a registered
   trademark of the Blender Foundation; Local Blender uses it only to identify Blender, which it
   runs (https://www.blender.org/about/logo/). No endorsement is implied.
-- `src/plugins/blender-production/icon.svg` is this build's own drawing of a wireframe cube, without
+- `src/plugins/blender-production/icon.svg` is this build's own drawing of a chain of bones, without
   the Blender mark.
 - `src/plugins/genex/icon.png` is Genex's own icon from genex.games.
 - `src/plugins/godot/icon.svg` and the `godot` glyph in `src/renderer/ui/icons.tsx` redraw the
