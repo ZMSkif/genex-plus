@@ -1,0 +1,102 @@
+"""Run a bpy script of the game on the opened scene, with the add-ons it names switched on.
+
+The add-ons come in one pack made from what the person has installed, and are unpacked into this
+job's own Blender user folder: the person's is never read or written here. They are switched on
+after the scene is opened, because opening an imported model resets Blender's settings.
+
+The script finds the game's files by their game paths in ASSET_INPUTS and writes everything it wants
+to keep to OUTPUT, a folder.
+"""
+import json
+import os
+import sys
+import traceback
+
+import bpy
+
+sys.path.insert(0, os.path.dirname(__file__))
+import _bpyx as bx  # noqa: E402
+
+REPOSITORY = "blender_org"   # the official repository's module, present in factory settings
+MAX_TRACE_CHARS = 1500
+
+
+class GameFiles(dict):
+    """The staged files by their paths in the game."""
+
+    def __missing__(self, name):
+        raise KeyError(f"{name} is not staged: name it in inputs")
+
+
+def game_files(root):
+    found = GameFiles()
+    for folder, _, names in os.walk(root):
+        for name in names:
+            path = os.path.join(folder, name)
+            found[os.path.relpath(path, root).replace(os.sep, "/")] = path
+    return found
+
+
+def unpack(pack, target):
+    """Write the pack's files: one line of JSON listing each file's path and size, then their bytes in that order."""
+    target = os.path.abspath(target)
+    with open(pack, "rb") as source:
+        for entry in json.loads(source.readline()):
+            path = os.path.abspath(os.path.join(target, *entry["path"].split("/")))
+            if os.path.commonpath([path, target]) != target:
+                raise ValueError("the add-on pack names a file outside its folder")
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as out:
+                left = entry["size"]
+                while left:
+                    block = source.read(min(left, 1 << 20))
+                    if not block:
+                        raise ValueError("the add-on pack ends early")
+                    left -= len(block)
+                    out.write(block)
+
+
+def switch_on(module):
+    """Enable one add-on, in the settings too: the glTF exporter asks those which add-ons extend it."""
+    import addon_utils
+    reasons = []
+    made = addon_utils.enable(module, default_set=True, handle_error=lambda error: reasons.append(error))
+    if made is None or not addon_utils.check(module)[1]:
+        why = "; ".join(f"{type(error).__name__}: {error}" for error in reasons) or "Blender gave no reason"
+        raise RuntimeError(f"the add-on {module.rsplit('.', 1)[-1]} did not start in the background: {why}")
+
+
+def run(script, label, out, pack=None, addons=None, builtins=None):
+    extensions = bpy.utils.user_resource("EXTENSIONS")
+    if pack:
+        unpack(pack, os.path.join(extensions, REPOSITORY))
+    for module in [f"bl_ext.{REPOSITORY}.{name}" for name in addons or []] + list(builtins or []):
+        switch_on(module)
+    root = os.path.abspath(script)[:-len(label)]
+    sys.path.insert(0, os.path.dirname(script))
+    space = {"__name__": "__main__", "__file__": script, "bpy": bpy, "ASSET_INPUTS": game_files(root), "OUTPUT": out}
+    with open(script, encoding="utf-8") as source:
+        code = compile(source.read(), label, "exec")
+    try:
+        exec(code, space)
+    except Exception:
+        return {"ok": False, "error": traceback.format_exc()[-MAX_TRACE_CHARS:]}
+    if bpy.context.object and bpy.context.object.mode != "OBJECT":
+        bpy.ops.object.mode_set(mode="OBJECT")
+    meshes = [ob for ob in bpy.context.scene.objects if ob.type == "MESH"]
+    answer = space.get("result")
+    return {"ok": True, "addons": addons or [], "builtins": builtins or [],
+            "meshes": [{"name": ob.name, "tris": bx.mesh_tris(ob), "size_m": bx.r(ob.dimensions)} for ob in meshes],
+            **({"answer": answer} if isinstance(answer, dict) else {})}
+
+
+if __name__ == "__main__":
+    p = bx.parser(__doc__)
+    p.add_argument("--script", required=True, help="the bpy script in this game")
+    p.add_argument("--label", required=True, help="the script's path in the game")
+    p.add_argument("--out", required=True, help="the folder the script writes to")
+    p.add_argument("--pack", default=None, help="the named add-ons' files")
+    p.add_argument("--addons", nargs="+", default=None, help="catalogue ids")
+    p.add_argument("--builtins", nargs="+", default=None, help="add-ons that come with Blender")
+    p.add_argument("--save", default=None)
+    bx.cli(run, p)

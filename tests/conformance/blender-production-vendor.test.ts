@@ -11,6 +11,7 @@ import { describe, it } from "node:test";
 import { buildPlugins } from "../../scripts/build-plugins.mjs";
 import { CATALOG, NUMBER_LIMITS, POLICY, PROVEN, SceneNeed } from "../../src/plugins/blender-production/policy.ts";
 import type { PluginManifest } from "../../src/shared/plugins.ts";
+import { candidatePaths } from "../../src/substrate/plugins/native-candidates.ts";
 import { tmpDir } from "../helpers/tmp.ts";
 
 const PLUGIN = "src/plugins/blender-production";
@@ -85,4 +86,31 @@ describe("Blender Production's vendored skills", () => {
       for (const id of tools) assert.ok(id in POLICY, `${skill.name} names ${id}`);
     }
   });
+});
+
+it("Blender Production finds the Blender that Local Blender downloads on Windows", async () => {
+  const runtimes = async (id: string) =>
+    (JSON.parse(await readFile(`src/plugins/${id}/plugin.json`, "utf8")) as PluginManifest).nativeRuntimes ?? [];
+  const [local] = await runtimes("blender");
+  const [ours] = await runtimes("blender-production");
+  const pins = (local?.installs ?? []).filter(({ platform }) => platform?.startsWith("win32"));
+  assert.ok(pins.length > 0, "Local Blender pins a Windows Blender");
+  for (const { executable } of pins) {
+    const installed = path.win32.join("C:\\data", "native-runtimes", "blender", local?.id ?? "", executable);
+    const found = await candidatePaths(
+      ours?.candidates.find((file) => file.startsWith("studio:native-runtimes/")) ?? "",
+      {
+        platform: "win32",
+        env: {},
+        home: "",
+        studio: "C:\\data",
+        storage: "",
+        settings: {},
+        list: async () => [executable.split("/")[0] ?? ""],
+        registryValue: async () => null,
+        registryKeys: async () => [],
+      },
+    );
+    assert.deepEqual(found, [installed]);
+  }
 });
