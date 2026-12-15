@@ -271,3 +271,59 @@ describe("a game's budgets", () => {
   ];
   for (const [name, value, why] of refused) it(`refuses ${name}`, () => assert.throws(() => readProfiles(value), why));
 });
+
+describe("where a model says its numbers are", () => {
+  const data = (bytes: number) => `data:application/octet-stream;base64,${Buffer.alloc(bytes, 1).toString("base64")}`;
+  /** One triangle whose 36 bytes lie in the file as a data URI. */
+  const triangle = (change: { buffer?: object; view?: object; accessor?: object; more?: object } = {}) =>
+    json({
+      buffers: [{ byteLength: 36, uri: data(36), ...change.buffer }],
+      bufferViews: [{ buffer: 0, byteLength: 36, ...change.view }],
+      accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: "VEC3", ...change.accessor }],
+      ...change.more,
+    } as object);
+  const load = async (model: GltfJson) => loadModel((await project()).game, "art/hero.glb", new Uint8Array(glb(model)));
+  const sparse = (indices: object, values: object) => ({
+    accessor: {
+      sparse: {
+        count: 2,
+        indices: { bufferView: 0, componentType: 5123, ...indices },
+        values: { bufferView: 0, ...values },
+      },
+    },
+  });
+  const refused: Array<[string, GltfJson]> = [
+    ["a data URI shorter than its buffer", triangle({ buffer: { uri: data(3) } })],
+    ["a data URI that is no base64", triangle({ buffer: { uri: "data:application/octet-stream,%%%" } })],
+    ["a data URI with nothing in it", triangle({ buffer: { uri: "data:" } })],
+    ["a file shorter than its buffer", triangle({ buffer: { uri: "skin.png" } })],
+    ["a buffer without any bytes", triangle({ buffer: { uri: undefined } })],
+    ["a buffer of a broken length", triangle({ buffer: { byteLength: -1 } })],
+    ["a view past its buffer", triangle({ view: { byteOffset: 4 } })],
+    ["a view of a buffer that is not there", triangle({ view: { buffer: 7 } })],
+    ["a view that begins before its buffer", triangle({ view: { byteOffset: -4 } })],
+    ["more numbers than the view holds", triangle({ accessor: { count: 4 } })],
+    ["numbers that begin too late", triangle({ accessor: { byteOffset: 4 } })],
+    ["a step that leads out of the view", triangle({ view: { byteStride: 16 } })],
+    ["numbers of an unknown kind", triangle({ accessor: { componentType: 1 } })],
+    ["a view that is not there", triangle({ accessor: { bufferView: 9 } })],
+    ["changed numbers past the view", triangle(sparse({}, { byteOffset: 20 }))],
+    ["places of changed numbers past the view", triangle(sparse({ byteOffset: 34 }, {}))],
+    ["a picture past the buffer", triangle({ more: { images: [{ bufferView: 3 }] } })],
+  ];
+  for (const [name, model] of refused)
+    it(`refuses ${name}`, async () => {
+      await assert.rejects(load(model), { code: "broken-file" });
+    });
+  it("takes numbers that are there, changed ones and a picture in the file too", async () => {
+    for (const model of [
+      triangle(),
+      triangle({ view: { byteStride: 12 } }),
+      triangle({ accessor: { count: 2, byteOffset: 12 } }),
+      triangle(sparse({}, { byteOffset: 12 })),
+      triangle({ accessor: { bufferView: undefined } }),
+      triangle({ more: { images: [{ bufferView: 0 }, { uri: data(3) }] } }),
+    ])
+      assert.ok(await load(model));
+  });
+});

@@ -3,14 +3,17 @@
  * on its own, carries the licence of every package in its bundle, and no image library came with it.
  */
 import assert from "node:assert/strict";
-import { mkdir, readdir, readFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { before, describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
 import { buildPlugins } from "../../scripts/build-plugins.mjs";
 import { getPixels, savePixels } from "../../scripts/no-pixels/index.js";
 import type { Activate } from "../../src/plugin-sdk/index.d.ts";
-import { optimizerGame } from "../helpers/optimizer-game.ts";
+import { MINUTE_MS } from "../../src/shared/duration.ts";
+import { PluginSourceKind } from "../../src/shared/plugins.ts";
+import { type CoreLite, coreLite } from "../helpers/core-lite.ts";
+import { type Answer, optimizerGame } from "../helpers/optimizer-game.ts";
 import { glbOf, testModel } from "../helpers/optimizer-models.ts";
 import { tmpDir } from "../helpers/tmp.ts";
 
@@ -34,6 +37,16 @@ describe("the built Asset Optimizer", () => {
     assert.deepEqual(refused, []);
     assert.equal(models[0].use, "look-then-use", JSON.stringify(models[0].check));
     assert.equal(models[0].validator.after.errors, 0, "the bundled validator read the result");
+  });
+
+  it("has a validator that finds a fault", async () => {
+    const { activate } = (await import(pathToFileURL(path.join(built, "backend.mjs")).href)) as { activate: Activate };
+    const broken = testModel();
+    const [primitive] = broken.getRoot().listMeshes().at(-1)?.listPrimitives() ?? [];
+    primitive?.getAttribute("NORMAL")?.setElement(0, [5, 5, 5]);
+    const game = await optimizerGame({ "broken.glb": await glbOf(broken) }, activate);
+    const { models } = await game.tool("analyze-model", { path: "broken.glb" });
+    assert.ok(models[0].validator.errors > 0);
   });
 
   it("ships the licence of every package in its bundle", async () => {
@@ -65,5 +78,48 @@ describe("the built Asset Optimizer", () => {
     const native = Object.keys(lock.packages).filter((name) => /node_modules\/(sharp|@img\/)/.test(name));
     assert.deepEqual(native, []);
     for (const refuse of [getPixels, savePixels]) await assert.rejects(refuse(), /no pixels/);
+  });
+});
+
+describe("Asset Optimizer in Genex", () => {
+  let lite: CoreLite;
+  before(async () => {
+    lite = await coreLite();
+  });
+  after(async () => {
+    // A core that never started leaves its plugins' processes running when it closes.
+    lite.core.plugins.cancel();
+    await lite.close();
+  });
+
+  const ID = "asset-optimizer";
+  const HOST_TIMEOUT_MS = 2 * MINUTE_MS;
+
+  it("is there and on from the start, and works from the copy a reinstall makes", {
+    timeout: HOST_TIMEOUT_MS,
+  }, async () => {
+    const { plugins } = lite.core;
+    const entry = plugins.list().find((plugin) => plugin.manifest.id === ID);
+    assert.deepEqual([entry?.source, entry?.enabled], [PluginSourceKind.Bundled, true]);
+    const directory = path.join(lite.gamesRoot, "model-game");
+    await mkdir(directory, { recursive: true });
+    await writeFile(path.join(directory, "project.godot"), "config_version=5\n");
+    await writeFile(path.join(directory, "arm.glb"), await glbOf(testModel()));
+    const binding = { project: "model-game", directory };
+    const optimize = async () => {
+      const call = plugins.tool(`${ID}__optimize-models`, { path: "res://arm.glb", profile: "pc-high" }, binding);
+      return ((await call) as Answer).models[0];
+    };
+    assert.equal((await optimize()).result, "asset-optimizer/results/arm-pc-high-v001.glb");
+    await plugins.remove(ID);
+    await plugins.restore(ID);
+    assert.equal((await optimize()).result, "asset-optimizer/results/arm-pc-high-v002.glb");
+    const { last } = (await plugins.action(ID, "overview", {}, binding)) as {
+      last: Array<{ file: string; result: string }>;
+    };
+    assert.deepEqual(
+      last.map(({ file, result }) => [file, path.basename(result)]),
+      [["res://arm.glb", "arm-pc-high-v002.glb"]],
+    );
   });
 });

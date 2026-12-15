@@ -4,7 +4,15 @@
  * checked. A result is always one plain GLB; a picture the source kept as a file of its own stays
  * that file, so models that share a texture go on sharing it.
  */
-import { type Document, type JSONDocument, Logger, type Texture, Verbosity, WebIO } from "@gltf-transform/core";
+import {
+  BufferUtils,
+  type Document,
+  type JSONDocument,
+  Logger,
+  type Texture,
+  Verbosity,
+  WebIO,
+} from "@gltf-transform/core";
 import { errorMessage } from "../../shared/errors.ts";
 import { carriedExtensions } from "./extensions.ts";
 import {
@@ -16,6 +24,7 @@ import {
   namedFiles,
   Refusal,
 } from "./gltf-file.ts";
+import { checkRanges } from "./gltf-ranges.ts";
 import { isGlbFile, readNamed } from "./model-files.ts";
 
 /** The library's name for a GLB's own binary piece. */
@@ -52,7 +61,22 @@ export async function loadModel(project: string, file: string, bytes: Uint8Array
     if (totalBytes > MAX_MODEL_BYTES) throw new ModelRefused(Refusal.TooLarge, MESSAGE.TooMuch);
     resources[uri] = named;
   }
+  checkRanges(
+    json,
+    (json.buffers ?? []).map(({ uri }) => bytesOf(uri, resources)),
+  );
   return { json, resources, totalBytes };
+}
+
+/** How many bytes a buffer really has: of the GLB's own piece, of a file, or written into its address. */
+function bytesOf(uri: string | undefined, resources: LoadedModel["resources"]): number {
+  const named = resources[uri ?? GLB_BUFFER];
+  if (named || !uri) return named?.length ?? 0;
+  try {
+    return BufferUtils.createBufferFromDataURI(uri).length;
+  } catch {
+    return 0;
+  }
 }
 
 const modelIo = () => new WebIO().setLogger(new Logger(Verbosity.SILENT)).registerExtensions(carriedExtensions());

@@ -110,7 +110,7 @@ reads (the Khronos validator's word, costs, textures, keys, repeated data, the p
 a thread of its own (two at once, two minutes and 3 GB of heap each, eight minutes a call, 200 models a
 look and 50 an optimization, files up to 256 MiB); the backend names files, keeps results and answers.
 `gltf-file.ts` checks the container, the lists, the counts and the node tree before the model library
-sees a file, and `model-files.ts` reads what a model names only as a plain file of the project: an
+sees a file, `gltf-ranges.ts` that its numbers lie inside the bytes there are, and `model-files.ts` reads what a model names only as a plain file of the project: an
 address, a way out of it or a link refuses the model, and nothing is fetched. `extensions.ts` holds the
 extensions Godot 4.7.2 reads: compressed or quantized geometry is refused, and so is a model using one a
 rewrite would drop. `steps.ts` runs the profile's steps (duplicates, identical points, resampled keys,

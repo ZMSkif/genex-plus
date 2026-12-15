@@ -8,6 +8,7 @@ import { existsSync } from "node:fs";
 import { readdir, symlink, writeFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 import { type Document, type JSONDocument, WebIO } from "@gltf-transform/core";
+import { assetOptimizer, type OptimizeWork } from "../../src/plugins/asset-optimizer/backend.ts";
 import { compare } from "../../src/plugins/asset-optimizer/check.ts";
 import type { Validity } from "../../src/plugins/asset-optimizer/validator.ts";
 import { analyzeRequest, runWork } from "../../src/plugins/asset-optimizer/worker-run.ts";
@@ -208,6 +209,35 @@ describe("optimize-models", () => {
       });
       assert.equal(new Set(leaves).size, LEAVES);
     });
+
+  it("keeps a result that failed its check, marked, and touches neither the source nor an earlier result", async () => {
+    let fails = false;
+    // The real work, whose check finds something: no step here is known to fail one.
+    const work: OptimizeWork = async (request, allowance) => {
+      const done = await runWork(request, allowance);
+      return fails ? { ...done, check: { ...done.check, passed: false, problems: ["The shape is too far."] } } : done;
+    };
+    const game = await optimizerGame({ "arm.glb": arm }, () => assetOptimizer(work));
+    const source = await game.digest("arm.glb");
+    const optimized = async () => {
+      const answer = await game.tool("optimize-models", { path: "arm.glb", profile: "pc-high" });
+      return { row: only(answer), next: Object.keys(answer.next ?? {}) };
+    };
+    const good = (await optimized()).row.result ?? "";
+    const earlier = await game.digest(good);
+    fails = true;
+    const { row, next } = await optimized();
+    assert.deepEqual([row.use, row.result], ["not-to-use", "asset-optimizer/results/arm-pc-high-v002-not-to-use.glb"]);
+    assert.deepEqual(next, ["not-to-use"]);
+    assert.ok((await game.read(row.result ?? "")).length > 0, "the failed file stays, to be looked at");
+    const record = JSON.parse((await game.read((row.result ?? "").replace(".glb", ".json"))).toString());
+    assert.deepEqual([record.use, record.check.problems], ["not-to-use", ["The shape is too far."]]);
+    assert.deepEqual([await game.digest("arm.glb"), await game.digest(good)], [source, earlier]);
+    const { last } = await game.action("overview", {});
+    assert.equal(last[0].use, "not-to-use", "the page says so too");
+    fails = false;
+    assert.match((await optimized()).row.result ?? "", /v003\.glb$/, "a failed one's number is taken");
+  });
 
   it("numbers results, writes over none, and keeps Godot and git out of them", async () => {
     const game = await optimizerGame({ "art/arm.glb": arm });

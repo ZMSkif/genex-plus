@@ -15,7 +15,7 @@ import { type FoundModel, findModels, gamePath, type Place, placeOf, RES, readMo
 import { budgetFor, type GameProfiles, isProfileId, PROFILE_IDS, type ProfileId } from "./profiles.ts";
 import { keepResult, loadProfiles, OWN_FOLDER, projectKey, saveProfiles } from "./results.ts";
 import { scanModels } from "./scan.ts";
-import type { Analysis, Measures, Optimized } from "./work.ts";
+import type { Analysis, Measures, Optimized, OptimizeRequest } from "./work.ts";
 import { type Allowance, analyzeRequest, inTurns, runWork } from "./worker-run.ts";
 
 /** The tools and page actions plugin.json declares. */
@@ -207,13 +207,23 @@ const shortResult = ({ check, validator, ...told }: Awaited<ReturnType<typeof op
   },
 });
 
+/** Makes a lighter version of one model and checks it: {@link runWork} in the plugin. */
+export type OptimizeWork = (request: OptimizeRequest, allowance: Allowance) => Promise<Optimized>;
+
 /** Optimize one model, keep the result under a new number, and tell what became of it. */
-async function optimizeOne(place: Place, file: string, game: GameProfiles, asked: Asked, allowance: Allowance) {
+async function optimizeOne(
+  place: Place,
+  file: string,
+  game: GameProfiles,
+  asked: Asked,
+  allowance: Allowance,
+  work: OptimizeWork,
+) {
   const request = optimizeRequest(place.project, file, game, asked);
   const source = createHash("sha256")
     .update(await readModelBytes(place.project, file))
     .digest("hex");
-  const done = await runWork(request, allowance);
+  const done = await work(request, allowance);
   const { glb, check, validity, said, ownFiles } = done;
   const { profile } = asked;
   const { steps, limits, budget, ratio } = request;
@@ -244,7 +254,7 @@ async function optimizeOne(place: Place, file: string, game: GameProfiles, asked
   return { ...told, result: kept && gamePath(place, kept) };
 }
 
-async function optimizeAll(args: ToolArgs, ctx: PluginContext) {
+async function optimizeAll(args: ToolArgs, ctx: PluginContext, work: OptimizeWork) {
   const place = await placeOf(ctx.directory);
   const { game, isOwn } = await loadProfiles(place.project);
   const asked = askedOf(game, args);
@@ -254,7 +264,7 @@ async function optimizeAll(args: ToolArgs, ctx: PluginContext) {
   if (!isOwn) await saveProfiles(place.project, game);
   const allowance = allowanceOf(ctx);
   const seen = await inTurns(models, ({ file }) =>
-    orRefused(`${RES}${file}`, allowance, () => optimizeOne(place, file, game, asked, allowance)),
+    orRefused(`${RES}${file}`, allowance, () => optimizeOne(place, file, game, asked, allowance, work)),
   );
   const { done, refused } = apart(seen);
   await remember(ctx, place, done);
@@ -316,19 +326,25 @@ async function chooseProfile(args: ToolArgs, ctx: PluginContext) {
 }
 
 type Handler = (args: ToolArgs, ctx: PluginContext) => Promise<unknown>;
-const TOOLS: Readonly<Record<string, Handler>> = { [Tool.Analyze]: analyze, [Tool.Optimize]: optimizeAll };
+const toolsWith = (work: OptimizeWork): Readonly<Record<string, Handler>> => ({
+  [Tool.Analyze]: analyze,
+  [Tool.Optimize]: (args, ctx) => optimizeAll(args, ctx, work),
+});
 const ACTIONS: Readonly<Record<string, Handler>> = {
   [Action.Overview]: overview,
   [Action.ChooseProfile]: chooseProfile,
 };
 
-/** Start the plugin: agents call its tools, its page the actions. */
-export const activate: Activate = () => {
+/** The plugin over the work that makes and checks one model. */
+export const assetOptimizer = (work: OptimizeWork): ReturnType<Activate> => {
   const run =
     (handlers: Readonly<Record<string, Handler>>) => async (name: string, args: ToolArgs, ctx: PluginContext) => {
       const handler = Object.hasOwn(handlers, name) ? handlers[name] : undefined;
       if (!handler) throw new Error(MESSAGE.UnknownOperation);
       return handler(args ?? {}, ctx);
     };
-  return { tool: run(TOOLS), action: run(ACTIONS) };
+  return { tool: run(toolsWith(work)), action: run(ACTIONS) };
 };
+
+/** Start the plugin: agents call its tools, its page the actions. */
+export const activate: Activate = () => assetOptimizer(runWork);
