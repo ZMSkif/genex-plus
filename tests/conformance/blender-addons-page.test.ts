@@ -10,7 +10,6 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
-import { gzipSync } from "node:zlib";
 import type { PluginContext } from "../../src/plugin-sdk/index.d.ts";
 import { AddonAction } from "../../src/plugins/blender-production/addon-desk.ts";
 import { parseListing } from "../../src/plugins/blender-production/addon-site.ts";
@@ -41,7 +40,12 @@ const entry = (id: string, more: Record<string, unknown> = {}) => ({
 
 interface State {
   blender: { version: string; folder: string } | null;
-  addons: Array<{ id: string; copy?: string; mine?: { version: string; on?: boolean; byGenex: boolean } }>;
+  addons: Array<{
+    id: string;
+    takesKeys?: string;
+    copy?: string;
+    mine?: { version: string; on?: boolean; byGenex: boolean };
+  }>;
   work: { active: boolean; done: string[]; failures: Array<{ id?: string; code: string; facts: object }> } | null;
   refusal: { code: string } | null;
 }
@@ -51,9 +55,12 @@ interface Start {
   env: Record<string, string>;
 }
 
-/** Blender's note of the add-ons that are on, as its pickle writes their ids. */
-const compatWith = (ids: string[]) =>
-  gzipSync(Buffer.concat(ids.map((id) => Buffer.concat([Buffer.from([0x8c, id.length]), Buffer.from(id)]))));
+/** Blender's settings file with these add-ons switched on: each one's module name in a field filled up with zeros. */
+const settingsWith = (ids: string[]) =>
+  Buffer.concat([
+    Buffer.from("BLENDER17-01v0503"),
+    ...ids.map((id) => Buffer.concat([Buffer.from(`bl_ext.blender_org.${id}`), Buffer.alloc(8)])),
+  ]);
 
 /** A computer with its own Blender 5.3, the site's answers by URL, and what stands in for Blender's command. */
 async function computer(
@@ -92,6 +99,7 @@ async function computer(
   const installed = async ({ args }: Start) => {
     const id = /([^\\/]+)\.zip$/.exec(String(args.at(-1)))?.[1];
     if (args.includes("install-file") && id) await put(id);
+    if (args.includes("--enable") && id) await write(path.join(folder, "config/userpref.blend"), settingsWith([id]));
     const gone = /^blender_org\.(.+)$/.exec(String(args.at(-1)))?.[1];
     if (args.includes("remove") && gone)
       await rm(path.join(folder, "extensions/blender_org", gone), { recursive: true });
@@ -122,16 +130,16 @@ async function computer(
   const act = (name: string, args: Record<string, unknown> = {}) =>
     (backend.action ?? assert.fail())(name, args, context) as Promise<State>;
   /** Press, and wait until the work it started has ended. */
-  async function press(name: string, ids: unknown): Promise<State> {
-    let state = await act(name, { ids });
+  async function press(name: string, ids: unknown, on?: unknown): Promise<State> {
+    let state = await act(name, { ids, ...(on === undefined ? {} : { on }) });
     for (let i = 0; state.work?.active && i < 500; i++) {
       await wait(5);
       state = await act(AddonAction.State);
     }
     return state;
   }
-  const review = (name: string, ids: unknown) =>
-    (backend.review ?? assert.fail())(name, { ids } as Record<string, unknown>, context);
+  const review = (name: string, ids: unknown, on: unknown = []) =>
+    (backend.review ?? assert.fail())(name, { ids, on } as Record<string, unknown>, context);
   const tool = (name: string) => (backend.tool ?? assert.fail())(name, { ids: [LOD] } as never, context);
   return { root, folder, storage, asked, starts, put, write, act, press, review, tool, program };
 }
@@ -191,6 +199,16 @@ describe("adding an add-on for agents", () => {
   const redirect = (to: string) => (url: string) =>
     url.includes("/download/") ? new Response(null, { status: 302, headers: { location: to } }) : undefined;
   const body = (text: string) => (url: string) => (url.includes("/download/") ? new Response(text) : undefined);
+  /** An answer whose connection is lost after the first bytes. */
+  const broken = () =>
+    new Response(
+      new ReadableStream({
+        start(stream) {
+          stream.enqueue(Buffer.from("a"));
+          setImmediate(() => stream.error(new TypeError("terminated")));
+        },
+      }),
+    );
   const refusals: Array<[string, string, Parameters<typeof computer>[0]]> = [
     ["other bytes of the same length", "bad-download", { answer: body(archive(LOD).toUpperCase()) }],
     ["more bytes than the site lists", "bad-download", { answer: body(`${archive(LOD)}!`) }],
@@ -202,6 +220,12 @@ describe("adding an add-on for agents", () => {
     ["an add-on the site has no version of", "not-offered", { entries: [entry(UV)] }],
     ["a site that is down", "site-refused", { answer: () => new Response(null, { status: 503 }) }],
     ["a site that answers a page", "site-answer", { answer: () => new Response("<html>") }],
+    [
+      "a download that breaks off",
+      "site-broke",
+      { answer: (url) => (url.includes("/download/") ? broken() : undefined) },
+    ],
+    ["a listing that breaks off", "site-broke", { answer: broken }],
   ];
   for (const [what, code, options] of refusals)
     it(`keeps nothing of ${what}`, async () => {
@@ -239,8 +263,8 @@ describe("adding an add-on for agents", () => {
 describe("installing in the person's own Blender", () => {
   it("runs Blender's own command on the checked archive, as fixed words, and keeps the settings from before", async () => {
     const c = await computer();
-    await c.write(path.join(c.folder, "config/userpref.blend"), "settings");
-    await c.write(path.join(c.folder, "extensions/.cache/compat.dat"), compatWith([]));
+    await c.write(path.join(c.folder, "config/userpref.blend"), settingsWith([UV]));
+    await c.write(path.join(c.folder, "extensions/.cache/compat.dat"), "note");
     const state = await c.press(AddonAction.Install, [LOD]);
     assert.deepEqual(state.work?.failures, []);
     const [start] = c.starts;
@@ -251,11 +275,72 @@ describe("installing in the person's own Blender", () => {
     ]);
     assert.equal(start?.program, c.program);
     assert.equal(start?.env.BLENDER_USER_RESOURCES, c.folder);
-    assert.deepEqual(stateOf(state, LOD).mine, { version: "1.2.0", byGenex: true });
+    assert.deepEqual(stateOf(state, LOD).mine, { version: "1.2.0", on: false, byGenex: true });
     const [kept = ""] = await readdir(path.join(c.storage, "blender-before"));
     const before = path.join(c.storage, "blender-before", kept);
     assert.deepEqual((await readdir(before)).sort(), ["compat.dat", "userpref.blend"]);
-    assert.equal(await readFile(path.join(before, "userpref.blend"), "utf8"), "settings");
+    assert.deepEqual(await readFile(path.join(before, "userpref.blend")), settingsWith([UV]));
+  });
+
+  it("switches on at once only what the press says, and lets Blender save that", async () => {
+    const c = await computer();
+    const state = await c.press(AddonAction.Install, [LOD, UV], [LOD]);
+    assert.deepEqual(state.work?.failures, []);
+    const switches = c.starts.map(({ args }) => args.filter((word) => word.startsWith("--") && word !== "--command"));
+    assert.deepEqual(switches, [
+      ["--enable", "--repo"],
+      ["--no-prefs", "--repo"],
+    ]);
+    assert.deepEqual([stateOf(state, LOD).mine?.on, stateOf(state, UV).mine?.on], [true, false]);
+  });
+
+  it("says so when an add-on is installed and did not switch on, and still lets Genex remove it", async () => {
+    const c = await computer({ command: async () => c.put(LOD) });
+    const state = await c.press(AddonAction.Install, [LOD], [LOD]);
+    assert.deepEqual(
+      state.work?.failures.map(({ id, code }) => [id, code]),
+      [[LOD, "not-switched-on"]],
+    );
+    assert.deepEqual(stateOf(state, LOD).mine, { version: "1.2.0", on: false, byGenex: true });
+  });
+
+  it("stops when an add-on that was on is off afterwards, and says where the settings from before are", async () => {
+    const c = await computer({
+      command: async ({ args }, folder) => {
+        await c.put(String(args.at(-1)).includes(LOD) ? LOD : UV);
+        await writeFile(path.join(folder, "config/userpref.blend"), settingsWith([LOD]));
+      },
+    });
+    await c.write(path.join(c.folder, "config/userpref.blend"), settingsWith(["looptools"]));
+    const state = await c.press(AddonAction.Install, [LOD, UV], [LOD, UV]);
+    const [failure] = state.work?.failures ?? [];
+    assert.equal(failure?.code, "switched-off");
+    assert.match(JSON.stringify(failure?.facts), /looptools.*blender-before/);
+    assert.equal(c.starts.length, 1);
+  });
+
+  for (const [what, on] of [
+    ["one that is not being installed", [UV]],
+    ["no list", "lod_gen"],
+    ["a switch", ["--factory-startup"]],
+    ["the same one twice", [LOD, LOD]],
+  ] as const)
+    it(`refuses to switch on ${what}, with nothing asked or started`, async () => {
+      const c = await computer();
+      assert.equal((await c.press(AddonAction.Install, [LOD], on)).refusal?.code, "choice");
+      await assert.rejects(Promise.resolve(c.review(AddonAction.Install, [LOD], on)));
+      assert.deepEqual([c.starts.length, c.asked.length], [0, 0]);
+    });
+
+  it("names in the confirmation what is switched on, and marks the add-ons that take over keys", async () => {
+    const c = await computer();
+    const { detail = "" } = await c.review(AddonAction.Install, [LOD, UV], [LOD]);
+    assert.equal(detail.match(/switched on at once/g)?.length, 1);
+    const state = await c.act(AddonAction.State);
+    const keys = Object.fromEntries(state.addons.map(({ id, takesKeys }) => [id, takesKeys]));
+    assert.match(keys.copy_attributes_menu ?? "", /Ctrl\+C/);
+    assert.equal(keys[LOD], undefined);
+    for (const id of RECOMMENDED) assert.equal(keys[id], undefined, id);
   });
 
   for (const [what, running, code] of [
@@ -309,13 +394,19 @@ describe("installing in the person's own Blender", () => {
     assert.equal(c.starts.length, 1);
   });
 
-  it("shows which add-ons are switched on, and says nothing of it when Blender's note names none", async () => {
+  it("shows from Blender's settings which add-ons are switched on, and nothing when it can't read them", async () => {
     const c = await computer();
     for (const id of [LOD, UV]) await c.put(id);
-    assert.equal(stateOf(await c.act(AddonAction.State), LOD).mine?.on, undefined);
-    await c.write(path.join(c.folder, "extensions/.cache/compat.dat"), compatWith([UV]));
-    const state = await c.act(AddonAction.State);
-    assert.deepEqual([stateOf(state, LOD).mine?.on, stateOf(state, UV).mine?.on], [false, true]);
+    const on = async () => {
+      const state = await c.act(AddonAction.State);
+      return [stateOf(state, LOD).mine?.on, stateOf(state, UV).mine?.on];
+    };
+    const settings = path.join(c.folder, "config/userpref.blend");
+    assert.deepEqual(await on(), [false, false], "a Blender without settings has none on");
+    await c.write(settings, settingsWith([UV, `${LOD}_other`]));
+    assert.deepEqual(await on(), [false, true]);
+    await c.write(settings, Buffer.from([0x28, 0xb5, 0x2f, 0xfd, 0]));
+    assert.deepEqual(await on(), [undefined, undefined]);
   });
 
   it("leaves an add-on the person already has to Blender", async () => {
@@ -387,7 +478,7 @@ describe("removing from the person's own Blender", () => {
     await c.press(AddonAction.Install, [LOD]);
     await c.put(UV);
     await c.write(path.join(c.folder, "extensions/blender_org", UV, "wheels/shared-2.0-py3-none-any.whl"), "");
-    await c.write(path.join(c.folder, "extensions/.cache/compat.dat"), compatWith([UV]));
+    await c.write(path.join(c.folder, "config/userpref.blend"), settingsWith([UV]));
     for (const name of ["own_part-1.0.dist-info", "shared-2.0.dist-info"])
       await c.write(path.join(c.folder, site, name, "METADATA"), "");
     const [failure] = (await c.press(AddonAction.Remove, [LOD])).work?.failures ?? [];

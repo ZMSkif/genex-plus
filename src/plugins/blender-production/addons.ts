@@ -43,7 +43,11 @@ export type AddonRuns = (typeof AddonRuns)[keyof typeof AddonRuns];
  * What is known beyond `unknown`, with the reason. `background` is written here only after
  * `blender-addons-live.test.ts` ran the add-on in a real job; the rest was read in its code.
  */
-const KNOWN: Readonly<Record<string, readonly [AddonRuns, string]>> = {
+const KNOWN: Readonly<Record<string, readonly [AddonRuns, string?]>> = {
+  zeeks_auto_uv_unwrap: [AddonRuns.Background],
+  lod_gen: [AddonRuns.Background],
+  omi_physics_body_gltf_extension: [AddonRuns.Background],
+  sprite_sheet_maker: [AddonRuns.Background],
   thebetterbaker: [AddonRuns.WindowOnly, "its bake runs on a window's timer; use skills/bake_maps"],
   paws_bakery: [AddonRuns.WindowOnly, "its bake runs on a window's timer; use skills/bake_maps"],
   goblend: [
@@ -77,6 +81,20 @@ export const RECOMMENDED: readonly string[] = [
   "inplace_anim_tool",
   "antlandscape",
 ];
+
+/**
+ * The add-ons the page doesn't switch on by itself, with the keys they take over in the person's Blender,
+ * from Blender or from the person's habits. Read in their code in December 2026; `univ` is not here, as it
+ * brings its keys switched off.
+ */
+export const TAKES_KEYS: Readonly<Record<string, string>> = {
+  viewport_pie_menus: "Ctrl+S, X, M, Ctrl+A, Ctrl+C",
+  copy_attributes_menu: "Ctrl+C",
+  Bagapie: "D, J, V, Ctrl+G",
+  nd: "F, Shift+2, Alt+S, Alt+T",
+  frame_by_plane: "F12, D, X, G, S",
+  storytools: "1-7, F6",
+};
 
 /** The add-ons that come with Blender and a script may name, by their module. */
 export const BUILT_IN_ADDONS: readonly string[] = [
@@ -129,7 +147,7 @@ const refuse = (message: string, code: AddonRefusal) => Object.assign(new Error(
 /** How the add-on does in a job, and why when it can't run there. */
 export function addonRuns(id: string): { runs: AddonRuns; why?: string } {
   const known = KNOWN[id];
-  if (known) return { runs: known[0], why: known[1] };
+  if (known) return { runs: known[0], ...(known[1] ? { why: known[1] } : {}) };
   const window = WINDOW_GROUPS[ADDONS[id]?.group ?? ""];
   return window ? { runs: AddonRuns.WindowOnly, why: window } : { runs: AddonRuns.Unknown };
 }

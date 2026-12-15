@@ -14,6 +14,7 @@ export const AddonProblem = {
   SiteRefused: "site-refused",
   SiteElsewhere: "site-elsewhere",
   SiteAnswer: "site-answer",
+  SiteBroke: "site-broke",
   BadDownload: "bad-download",
   CopyChanged: "copy-changed",
   NoBlender: "no-blender",
@@ -24,9 +25,15 @@ export const AddonProblem = {
   NotOurs: "not-ours",
   CommandFailed: "command-failed",
   PackagesLost: "packages-lost",
+  SwitchedOff: "switched-off",
+  NotSwitchedOn: "not-switched-on",
+  NoSpace: "no-space",
   Unexpected: "unexpected",
 } as const;
 export type AddonProblem = (typeof AddonProblem)[keyof typeof AddonProblem];
+
+/** What the system calls a full disk. */
+const NO_SPACE = "ENOSPC";
 
 /** The facts a problem's words name. */
 export type ProblemFacts = Readonly<Record<string, string | number>>;
@@ -48,5 +55,6 @@ export const problem = (code: AddonProblem, facts?: ProblemFacts) => new AddonEr
 /** Any error as a code with facts, for the page. */
 export function problemOf(error: unknown): { code: AddonProblem; facts: ProblemFacts } {
   if (error instanceof AddonError) return { code: error.code, facts: error.facts };
+  if ((error as { code?: unknown } | null)?.code === NO_SPACE) return { code: AddonProblem.NoSpace, facts: {} };
   return { code: AddonProblem.Unexpected, facts: { detail: error instanceof Error ? error.message : String(error) } };
 }

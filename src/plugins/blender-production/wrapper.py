@@ -155,6 +155,7 @@ def without_bone_shapes(import_asset):
             bpy.data.objects.remove(shape)
         if kept and not kept.objects:
             bpy.data.collections.remove(kept)
+        bpy.context.view_layer.update()   # until then the view layer still lists the removed shape, as None
         return finished
 
     return clean
@@ -162,7 +163,7 @@ def without_bone_shapes(import_asset):
 
 def select_nothing():
     """A tool given no objects takes the selected ones first: what was selected when the file was saved is no choice."""
-    for ob in bpy.context.view_layer.objects:
+    for ob in [ob for ob in bpy.context.view_layer.objects if ob]:
         ob.select_set(False)
 
 

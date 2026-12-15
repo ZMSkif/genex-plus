@@ -6,7 +6,7 @@
 import { AddonProblem, type ProblemFacts, problem, problemOf } from "./addon-problem.ts";
 import { type Fetch, type Listing, readListing } from "./addon-site.ts";
 import { type AddonCopy, checkedCopy, dropCopy, keepCopy, readCopies } from "./addon-copies.ts";
-import { ADDONS, addonRuns, installedAddons, MIB, officialAddons, RECOMMENDED } from "./addons.ts";
+import { ADDONS, addonRuns, installedAddons, MIB, officialAddons, RECOMMENDED, TAKES_KEYS } from "./addons.ts";
 import {
   installInBlender,
   type OwnBlender,
@@ -32,7 +32,7 @@ export const AddonAction = {
 export type AddonAction = (typeof AddonAction)[keyof typeof AddonAction];
 
 /** How many add-ons a confirmation names one by one. */
-const NAMED_IN_REVIEW = 40;
+const NAMED_IN_REVIEW = 30;
 
 /** What went wrong with one add-on, or with all of them when no add-on is named. */
 interface Failure {
@@ -73,12 +73,24 @@ function chosen(value: unknown): string[] {
   return ids;
 }
 
+/** The ones among its `ids` the press asks to switch on at once; none when it says nothing. */
+function chosenOn({ ids: all, on: some }: Record<string, unknown>): string[] {
+  if (some === undefined || (Array.isArray(some) && !some.length)) return [];
+  const [ids, on] = [chosen(all), chosen(some)];
+  if (!on.every((id) => ids.includes(id))) throw problem(AddonProblem.Choice);
+  return on;
+}
+
 /** The person's own Blender; without one there is nothing to install into. */
 async function needOwnBlender(context: DeskContext, deps: OwnBlenderDeps): Promise<OwnBlender> {
   const own = await ownBlender(context.blender, deps);
   if (!own) throw problem(AddonProblem.NoOwnBlender);
   return own;
 }
+
+/** What the official site offers for the Blender the plugin found. */
+const listingFor = (context: DeskContext, deps: DeskDeps, signal: AbortSignal) =>
+  readListing(deps.fetch, context.blender?.version ?? "", deps.system, signal);
 
 /** Download the add-on into Genex's storage unless the copy there is already the site's. */
 async function addCopy(context: DeskContext, deps: DeskDeps, listing: Listing, id: string, signal: AbortSignal) {
@@ -94,15 +106,15 @@ async function addonStates(context: DeskContext, deps: OwnBlenderDeps) {
   const own = await ownBlender(context.blender, deps);
   const copies = await readCopies(context.storage);
   const installed = own ? await installedAddons(officialAddons(own.folder)) : {};
-  const on = own ? await switchedOn(own.folder, Object.keys(installed)) : new Set<string>();
+  const on = own && (await switchedOn(own.folder, Object.keys(installed)));
   const ours = own ? await readInstalledByGenex(context.storage, own.folder) : {};
-  // A note that names none of them may only be out of date, so then nothing is said about on and off.
-  const isOn = (id: string) => (on.size ? { on: on.has(id) } : {});
+  const isOn = (id: string) => (on ? { on: on.has(id) } : {});
   const addons = Object.entries(ADDONS).map(([id, addon]) => ({
     id,
     ...addon,
     ...addonRuns(id),
     recommended: RECOMMENDED.includes(id),
+    ...(Object.hasOwn(TAKES_KEYS, id) ? { takesKeys: TAKES_KEYS[id] } : {}),
     ...(copies[id] ? { copy: copies[id].version } : {}),
     ...(installed[id] ? { mine: { version: installed[id], ...isOn(id), byGenex: id in ours } } : {}),
   }));
@@ -147,13 +159,10 @@ export function addonDesk(deps: DeskDeps) {
       });
   }
 
-  const listing = (context: DeskContext) =>
-    readListing(deps.fetch, context.blender?.version ?? "", deps.system, stopper.signal);
-
   function add(context: DeskContext, ids: string[]) {
     if (!context.blender?.version) throw problem(AddonProblem.NoBlender);
     start(AddonAction.Add, ids, async (current) => {
-      const offered = await listing(context);
+      const offered = await listingFor(context, deps, stopper.signal);
       await each(current, (id) => addCopy(context, deps, offered, id, stopper.signal));
     });
   }
@@ -162,17 +171,19 @@ export function addonDesk(deps: DeskDeps) {
     start(AddonAction.Drop, ids, (current) => each(current, (id) => dropCopy(context.storage, id)));
   }
 
-  async function install(context: DeskContext, ids: string[]) {
+  async function install(context: DeskContext, ids: string[], on: readonly string[]) {
     const own = await needOwnBlender(context, deps);
     await requireClosed(deps);
     start(AddonAction.Install, ids, async (current) => {
-      const offered = await listing(context);
+      const offered = await listingFor(context, deps, stopper.signal);
       await each(current, async (id) => {
         await addCopy(context, deps, offered, id, stopper.signal);
         const copy = (await readCopies(context.storage))[id] as AddonCopy;
         const archive = await checkedCopy(context.storage, id, copy);
-        await installInBlender(own, context.storage, deps, { id, version: copy.version, archive });
+        const addon = { id, version: copy.version, archive, on: on.includes(id) };
+        const { isOn, log } = await installInBlender(own, context.storage, deps, addon);
         await rememberInstalled(context.storage, own.folder, id, copy.version);
+        if (addon.on && isOn === false) throw problem(AddonProblem.NotSwitchedOn, { log });
       });
     });
   }
@@ -191,18 +202,18 @@ export function addonDesk(deps: DeskDeps) {
     );
   }
 
-  const presses: Record<AddonAction, (ids: unknown, context: DeskContext) => Promise<void>> = {
+  const presses: Record<AddonAction, (args: Record<string, unknown>, context: DeskContext) => Promise<void>> = {
     [AddonAction.State]: async () => undefined,
     // Asked before the confirmation, so the person is not asked about work that can't start.
-    [AddonAction.Check]: async (_ids, context) => {
+    [AddonAction.Check]: async (_args, context) => {
       await needOwnBlender(context, deps);
       await requireClosed(deps);
     },
     [AddonAction.Stop]: async () => stopper.abort(),
-    [AddonAction.Add]: async (ids, context) => add(context, chosen(ids)),
-    [AddonAction.Drop]: async (ids, context) => drop(context, chosen(ids)),
-    [AddonAction.Install]: async (ids, context) => install(context, chosen(ids)),
-    [AddonAction.Remove]: async (ids, context) => remove(context, chosen(ids)),
+    [AddonAction.Add]: async ({ ids }, context) => add(context, chosen(ids)),
+    [AddonAction.Drop]: async ({ ids }, context) => drop(context, chosen(ids)),
+    [AddonAction.Install]: async (args, context) => install(context, chosen(args.ids), chosenOn(args)),
+    [AddonAction.Remove]: async ({ ids }, context) => remove(context, chosen(ids)),
   };
 
   return {
@@ -210,7 +221,8 @@ export function addonDesk(deps: DeskDeps) {
     async review(action: string, args: Record<string, unknown>, context: DeskContext) {
       const ids = chosen(args.ids);
       const own = action === AddonAction.Add ? null : await needOwnBlender(context, deps);
-      return reviewWords(action, ids, own);
+      const on = action === AddonAction.Install ? chosenOn(args) : [];
+      return reviewWords(action, ids, on, own);
     },
 
     /** Whether the plugin declares this add-on action. */
@@ -218,7 +230,7 @@ export function addonDesk(deps: DeskDeps) {
 
     /** Do what the press asks; a refusal comes back as its code, which the page says in the person's language. */
     async act(action: AddonAction, args: Record<string, unknown>, context: DeskContext) {
-      const refusal = await presses[action](args.ids, context).then(
+      const refusal = await presses[action](args, context).then(
         () => null,
         (error: unknown) => problemOf(error),
       );
@@ -235,21 +247,23 @@ const ENDS_THE_WORK: ReadonlySet<AddonProblem> = new Set([
   AddonProblem.BlenderRunning,
   AddonProblem.CannotTell,
   AddonProblem.PackagesLost,
+  AddonProblem.SwitchedOff,
 ]);
 
 const megabytes = (bytes: number) => Math.max(0.1, Math.round((bytes / MIB) * 10) / 10);
 
-/** The add-ons by name and size, the many past the first ones as a count. */
-function namedAddons(ids: readonly string[]): string {
-  const lines = ids
-    .slice(0, NAMED_IN_REVIEW)
-    .map((id) => say("{name}: {size} MB", { name: ADDONS[id]?.name ?? id, size: megabytes(ADDONS[id]?.bytes ?? 0) }));
+/** The add-ons by name and size and whether they are switched on, the many past the first ones as a count. */
+function namedAddons(ids: readonly string[], on: readonly string[] = []): string {
+  const lines = ids.slice(0, NAMED_IN_REVIEW).map((id) => {
+    const facts = { name: ADDONS[id]?.name ?? id, size: megabytes(ADDONS[id]?.bytes ?? 0) };
+    return on.includes(id) ? say("{name}: {size} MB, switched on at once", facts) : say("{name}: {size} MB", facts);
+  });
   const more = ids.length - lines.length;
   return [...lines, ...(more > 0 ? [say("and {more} more", { more })] : [])].join("\n");
 }
 
 /** A confirmation's question and the plain facts under it. */
-function reviewWords(action: string, ids: readonly string[], own: OwnBlender | null) {
+function reviewWords(action: string, ids: readonly string[], on: readonly string[], own: OwnBlender | null) {
   const count = ids.length;
   const size = megabytes(ids.reduce((sum, id) => sum + (ADDONS[id]?.bytes ?? 0), 0));
   const version = own?.version ?? "";
@@ -274,6 +288,6 @@ function reviewWords(action: string, ids: readonly string[], own: OwnBlender | n
       "Install {count, plural, one {# add-on} other {# add-ons}}, about {size} MB, in your own Blender {version}?",
       { count, size, version },
     ),
-    detail: `${say("This changes your own Blender: Genex downloads them from extensions.blender.org, checks them, and runs Blender's own install command as you, outside its sandbox. Save your work and close Blender first. The add-ons are installed, not switched on: you do that in Blender, Edit, Preferences, Add-ons.")}\n\n${namedAddons(ids)}`,
+    detail: `${say("This changes your own Blender: Genex downloads them from extensions.blender.org, checks them, and runs Blender's own install command as you, outside its sandbox. Save your work and close Blender first. An add-on that is switched on runs its own code in your Blender, and Blender saves that in its settings.")}\n\n${namedAddons(ids, on)}`,
   };
 }

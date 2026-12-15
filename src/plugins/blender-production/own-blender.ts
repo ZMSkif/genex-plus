@@ -13,7 +13,6 @@ import { execFile } from "node:child_process";
 import { copyFile, lstat, mkdir, readdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import { gunzipSync } from "node:zlib";
 import { MINUTE_MS, SECOND_MS } from "../../shared/duration.ts";
 import { windowsProcesses } from "../../substrate/windows-processes.ts";
 import { AddonProblem, problem } from "./addon-problem.ts";
@@ -35,17 +34,17 @@ const GENEX_RUNTIME = /[\\/]native-runtimes[\\/]/i;
 /** A folder beside blender.exe that a portable Blender keeps everything in. */
 const PORTABLE = "portable";
 const MANIFEST = "blender_manifest.toml";
-/** The settings a run may change, kept from before it. */
-const SETTINGS = [
-  ["config", "userpref.blend"],
-  ["extensions", ".cache", "compat.dat"],
-] as const;
+/** Blender's settings file, in its user folder. */
+const SETTINGS_FILE = ["config", "userpref.blend"] as const;
+/** What a run may change of the settings, kept from before it. */
+const SETTINGS = [SETTINGS_FILE, ["extensions", ".cache", "compat.dat"]] as const;
 const KEPT_BEFORE = 10;
 /** A Python package's folder of facts: `pillow-11.0.0.dist-info`; and a wheel: `pillow-11.0.0-cp313-…whl`. */
 const PACKAGE = /^(.+?)-[^-]+\.dist-info$/;
 const WHEEL = /^([^-]+)-.+\.whl$/;
-/** How Python's pickle writes a short text: this byte, its length, the text. */
-const PICKLED_TEXT = 0x8c;
+/** How Blender's settings file starts, and how it names an add-on that is on, in a field filled up with zeros. */
+const BLEND = "BLENDER";
+const SWITCHED_ON = /bl_ext\.(\w+)\.(\w+)\0/g;
 
 const run = promisify(execFile);
 
@@ -113,21 +112,22 @@ export async function ownBlender(
   return folder ? { program, version, folder } : null;
 }
 
-/** Blender's own note of the add-ons that are switched on, or null when it has none. */
-async function compatibility(folder: string): Promise<Buffer | null> {
-  const packed = await readFile(path.join(folder, "extensions", ".cache", "compat.dat")).catch(() => null);
-  try {
-    return packed && gunzipSync(packed, { maxOutputLength: COMMAND_MAX_BYTES });
-  } catch {
-    return null;
-  }
+/**
+ * The add-ons that are on when Blender starts, as `repository/id`, from its settings file; null when that
+ * can't be read. A Blender without a settings file has none on.
+ */
+async function enabledAddons(folder: string): Promise<Set<string> | null> {
+  const file = path.join(folder, ...SETTINGS_FILE);
+  if (!(await exists(file))) return new Set();
+  const settings = await readFile(file, "latin1").catch(() => "");
+  if (!settings.startsWith(BLEND)) return null;
+  return new Set([...settings.matchAll(SWITCHED_ON)].map(([, repository, id]) => `${repository}/${id}`));
 }
 
-/** Which of the add-ons were switched on when Blender last changed its add-ons. */
-export async function switchedOn(folder: string, ids: readonly string[]): Promise<Set<string>> {
-  const note = await compatibility(folder);
-  const isNamed = (id: string) => note?.includes(Buffer.from([PICKLED_TEXT, id.length, ...Buffer.from(id)])) ?? false;
-  return new Set(ids.filter(isNamed));
+/** Which of the official add-ons are on when Blender starts; null when its settings can't be read. */
+export async function switchedOn(folder: string, ids: readonly string[]): Promise<Set<string> | null> {
+  const on = await enabledAddons(folder);
+  return on && new Set(ids.filter((id) => on.has(`${REPOSITORY}/${id}`)));
 }
 
 /** What a run must leave in place: every installed add-on, as `repository/id`, and every unpacked Python package. */
@@ -201,6 +201,7 @@ async function change(
   await requireClosed(deps);
   const kept = await keepSettings(own, storage);
   const before = await readInstalled(own.folder);
+  const wereOn = await enabledAddons(own.folder);
   const { log } = await deps.start(own.program, [...COMMAND, ...args], blenderEnv(own.folder));
   const after = await readInstalled(own.folder);
   const lost = [
@@ -208,32 +209,43 @@ async function change(
     ...[...before.packages].filter((name) => !after.packages.has(name) && !mayLeave.packages.has(name)),
   ];
   if (lost.length) throw problem(AddonProblem.PackagesLost, { names: lost.join(", "), kept });
+  const areOn = await enabledAddons(own.folder);
+  const off = areOn ? [...(wereOn ?? [])].filter((name) => !areOn.has(name) && !mayLeave.addons.has(name)) : [];
+  if (off.length) throw problem(AddonProblem.SwitchedOff, { names: off.join(", "), kept });
   return { log: log.trim().slice(-LOG_CHARS) };
 }
 
 /** Blender's switch for leaving the person's settings file alone. */
 const KEEP_SETTINGS = "--no-prefs";
 
-/** The command line that installs a checked archive: the add-on is not switched on, and no setting is changed. */
-export const installArgs = (archive: string) => ["install-file", KEEP_SETTINGS, "--repo", REPOSITORY, archive] as const;
+/** Blender's switch for turning an add-on on as it is installed: Blender then saves its settings. */
+const SWITCH_ON = "--enable";
+
+/** The command line that installs a checked archive, and switches the add-on on or leaves the settings alone. */
+export const installArgs = (archive: string, on: boolean) =>
+  ["install-file", on ? SWITCH_ON : KEEP_SETTINGS, "--repo", REPOSITORY, archive] as const;
 /** The command line that removes one add-on; the settings change only to switch off one that is on. */
 export const removeArgs = (id: string, isOn: boolean) =>
   ["remove", ...(isOn ? [] : [KEEP_SETTINGS]), `${REPOSITORY}.${id}`] as const;
 
 const NOTHING: Installed = { addons: new Set(), packages: new Set() };
 
-/** Install one checked archive in the person's Blender; done only when the add-on is there in this version. */
+/**
+ * Install one checked archive in the person's Blender; done only when the add-on is there in this version.
+ * Answers whether it is on now, null when that can't be told, and Blender's last words.
+ */
 export async function installInBlender(
   own: OwnBlender,
   storage: string,
   deps: OwnBlenderDeps,
-  addon: { id: string; version: string; archive: string },
-): Promise<void> {
-  const { id, version, archive } = addon;
+  addon: { id: string; version: string; archive: string; on: boolean },
+): Promise<{ isOn: boolean | null; log: string }> {
+  const { id, version, archive, on } = addon;
   if (await installedVersion(officialAddons(own.folder), id)) throw problem(AddonProblem.AlreadyThere, { id });
-  const { log } = await change(own, storage, deps, installArgs(archive), NOTHING);
+  const { log } = await change(own, storage, deps, installArgs(archive, on), NOTHING);
   if ((await installedVersion(officialAddons(own.folder), id)) !== version)
     throw problem(AddonProblem.CommandFailed, { id, log });
+  return { isOn: (await switchedOn(own.folder, [id]))?.has(id) ?? null, log };
 }
 
 /** Remove one add-on from the person's Blender; done only when it is gone. */
@@ -242,10 +254,10 @@ export async function removeFromBlender(own: OwnBlender, storage: string, deps: 
   const others = [...(await readInstalled(own.folder)).addons]
     .filter((name) => name.startsWith(`${REPOSITORY}/`) && name !== `${REPOSITORY}/${id}`)
     .map((name) => name.slice(REPOSITORY.length + 1));
-  for (const other of await switchedOn(own.folder, others))
+  for (const other of (await switchedOn(own.folder, others)) ?? [])
     for (const name of await bundledPackages(own.folder, other)) mine.delete(name);
   const mayLeave = { addons: new Set([`${REPOSITORY}/${id}`]), packages: mine };
-  const isOn = (await compatibility(own.folder)) === null || (await switchedOn(own.folder, [id])).has(id);
+  const isOn = (await switchedOn(own.folder, [id]))?.has(id) ?? true; // unknown: let Blender look and switch it off
   const { log } = await change(own, storage, deps, removeArgs(id, isOn), mayLeave);
   if (await exists(path.join(officialAddons(own.folder), id, MANIFEST)))
     throw problem(AddonProblem.CommandFailed, { id, log });

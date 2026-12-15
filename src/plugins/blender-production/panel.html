@@ -29,6 +29,9 @@
   button.all:hover{background:none;text-decoration:underline}
   .foot.stick{position:sticky;bottom:0;background:var(--block)}
   .foot .said{flex:1 0 100%}
+  .foot .choice:not([hidden]){flex:1 0 100%;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;font-size:13px;line-height:20px;cursor:pointer;overflow-wrap:anywhere}
+  .foot .choice input{margin:3px 0 0;accent-color:var(--accent-fill);cursor:inherit}
+  #addons-error{white-space:pre-line}
   @media (max-width:480px){.addon,.columns{grid-template-columns:13px minmax(0,1fr)}.addon .has{grid-column:2}.addon .has::before{content:attr(data-label) ": ";color:var(--quiet)}.columns .head{display:none}summary{flex-wrap:wrap}summary .counts{margin-inline-start:18px;flex:1 0 100%;text-align:start}}
   @media (prefers-reduced-motion:reduce){summary::before{transition:none}}
 </style>
@@ -58,6 +61,8 @@
       <div id="groups"></div>
       <div class="foot stick">
         <p class="quiet small said" id="picked" role="status"></p>
+        <label class="choice" id="on-choice" hidden><input type="checkbox" id="on" checked /><span data-t>Switch on at once in my Blender</span></label>
+        <label class="choice" id="keys-choice" hidden><input type="checkbox" id="on-keys" /><span id="keys-words"></span></label>
         <button type="button" id="add" class="primary" data-t>Add for agents</button>
         <button type="button" id="install" data-t>Install in my Blender</button>
         <button type="button" id="drop" class="quiet" hidden data-t>Remove from agents</button>
@@ -74,6 +79,7 @@
     <p data-t>Install {count, plural, one {# add-on} other {# add-ons}}, about {size} MB, in your own Blender {version}?</p>
     <p data-t>Remove {count, plural, one {# add-on} other {# add-ons}} from your own Blender {version}?</p>
     <p data-t>{name}: {size} MB</p>
+    <p data-t>{name}: {size} MB, switched on at once</p>
     <p data-t>and {more} more</p>
   </template>
   <section class="group" aria-labelledby="uses-title">
@@ -212,7 +218,7 @@
       const what = make("span", "what");
       what.append(make("span", "", addon.name));
       const size = t("{size} MB", { size: sizeOf([addon]) }).replace(" ", "\u00a0");
-      const facts = [addon.line, size, canRun(addon) ? "" : t("only in Blender's window"), addon.network ? t("uses the internet") : ""];
+      const facts = [addon.line, size, canRun(addon) ? "" : t("only in Blender's window"), addon.network ? t("uses the internet") : "", addon.takesKeys ? t("takes over keys: {keys}", { keys: addon.takesKeys }) : ""];
       what.append(make("span", "quiet small", facts.filter(Boolean).join(" · ")));
       const [agents, own] = [make("span", "has agents"), make("span", "has own")];
       agents.dataset.label = t("For agents");
@@ -248,11 +254,21 @@
       showPicked();
     }
 
+    /** The two switch-on choices: for the plain add-ons, ticked, and for those that take over keys, not ticked. */
+    function showOnChoices(install) {
+      const keys = install.filter(({ takesKeys }) => takesKeys);
+      $("on-choice").hidden = install.length === keys.length;
+      $("keys-choice").hidden = !keys.length;
+      const names = keys.map(({ name, takesKeys }) => `${name} (${takesKeys})`).join("; ");
+      $("keys-words").textContent = t("Switch these on too. They stay off otherwise, because they take over keys you may be used to: {names}", { names });
+    }
+
     function showPicked() {
       for (const row of document.querySelectorAll(".addon")) row.querySelector("input").checked = picked.has(row.dataset.id);
       const can = targets();
       for (const [id, some] of Object.entries(can)) $(id).disabled = working || asking || !some.length;
       for (const id of ["drop", "remove"]) $(id).hidden = !can[id].length;
+      showOnChoices(can.install);
       if (working) return;
       const chosen = addons.filter(({ id }) => picked.has(id));
       $("picked").textContent = chosen.length
@@ -302,6 +318,10 @@
         "site-refused": () => t("extensions.blender.org refused the download (code {status}). Try again later.", facts),
         "site-elsewhere": () => t("The official site sent the download to another address ({host}), so Genex did not take it.", facts),
         "site-answer": () => t("extensions.blender.org answered something Genex can't read. Nothing was downloaded."),
+        "site-broke": () => t("The connection to extensions.blender.org broke off before the download was complete, so nothing was kept. Try again."),
+        "no-space": () => t("There is no room left on the disk. Free some space and try again."),
+        "not-switched-on": () => t("It is installed, but it did not switch on without Blender's window. Switch it on in Blender: Edit, Preferences, Add-ons. Blender said: {log}", facts),
+        "switched-off": () => t("These were switched on in your Blender and are off now: {names}. Switch them on in Blender, Edit, Preferences, Add-ons. Your settings from before are in {kept}", facts),
         "bad-download": () => t("The downloaded file is not the one the site lists, so it was deleted. Try again."),
         "copy-changed": () => t("Genex's copy has changed since it was checked. Remove it from agents and add it again."),
         "no-blender": () => t("No Blender 5.2 or newer was found."),
@@ -316,6 +336,21 @@
       return (words[code] ?? (() => t("It did not work: {detail}", { detail: facts.detail ?? code })))();
     }
 
+    /** The problems in front of any change, after which Blender itself is another way to the add-on. */
+    const NOT_FETCHED = ["site-unreachable", "site-refused", "site-elsewhere", "site-answer", "site-broke", "bad-download"];
+
+    /** Each problem once, with the add-ons it stopped, and what to do instead when the site was the trouble. */
+    function failureWords(failures) {
+      const named = new Map();
+      for (const failure of failures) {
+        const words = problemWords(failure);
+        named.set(words, [...(named.get(words) ?? []), ...(failure.id ? [nameOf(failure.id)] : [])]);
+      }
+      const lines = [...named].map(([words, names]) => (names.length ? `${names.join(", ")}: ${words}` : words));
+      const isSite = failures.some(({ code }) => NOT_FETCHED.includes(code));
+      return [...lines, ...(isSite ? [t("What was not downloaded was not installed either. Blender can get add-ons itself: Edit, Preferences, Get Extensions.")] : [])].join("\n");
+    }
+
     /** How the last press went: what is being done, or what was and what was not. */
     function showWork(work) {
       working = Boolean(work?.active);
@@ -324,7 +359,7 @@
       const doing = { "addons-add": t("Adding for agents"), "addons-drop": t("Removing from agents"), "blender-install": t("Installing in your Blender"), "blender-remove": t("Removing from your Blender") }[work.action];
       const tried = work.done.length + work.failures.length;
       if (working) $("picked").textContent = t("{doing}: {name}, {at} of {all}.", { doing, name: nameOf(work.ids[Math.min(tried, work.ids.length - 1)]), at: Math.min(tried + 1, work.ids.length), all: work.ids.length });
-      $("addons-error").textContent = work.failures.map((failure) => (failure.id ? `${nameOf(failure.id)}: ` : "") + problemWords(failure)).join("\n");
+      $("addons-error").textContent = failureWords(work.failures);
     }
 
     function showAddons(state) {
@@ -332,7 +367,7 @@
       $("addons").hidden = false;
       if (!$("groups").childElementCount) $("groups").append(...GROUPS.filter(([group]) => membersOf(group).length).map(groupOf));
       $("mine").textContent = state.blender
-        ? t("Your own Blender is {version}. Close it before you install or remove. Genex installs an add-on without switching it on: turn it on in Blender, Edit, Preferences, Add-ons.", state.blender)
+        ? t("Your own Blender is {version}. Close it before you install or remove. “On” is what its settings said when Blender last saved them.", state.blender)
         : "";
       const ended = working && !state.work?.active;
       showWork(state.work);
@@ -352,7 +387,7 @@
       if (!closed && error.code !== "cancelled") $("addons-error").textContent = String(error.message || error);
     };
 
-    async function press(action, some) {
+    async function press(action, some, more = {}) {
       if (asking || working) return;
       asking = true;
       $("addons-error").textContent = "";
@@ -360,7 +395,7 @@
       try {
         const changesBlender = action.startsWith("blender-");
         const checked = changesBlender ? await ask("addons-check", {}) : null;
-        if (!checked?.refusal) await ask(action, { ids: some.map(({ id }) => id) });
+        if (!checked?.refusal) await ask(action, { ids: some.map(({ id }) => id), ...more });
       } catch (error) {
         failed(error);
       } finally {
@@ -370,7 +405,11 @@
     }
 
     $("add").onclick = () => press("addons-add", targets().add);
-    $("install").onclick = () => press("blender-install", targets().install);
+    $("install").onclick = () => {
+      const { install } = targets();
+      const isOn = ({ takesKeys }) => $(takesKeys ? "on-keys" : "on").checked;
+      void press("blender-install", install, { on: install.filter(isOn).map(({ id }) => id) });
+    };
     $("drop").onclick = () => press("addons-drop", targets().drop);
     $("remove").onclick = () => press("blender-remove", targets().remove);
     $("stop").onclick = () => void ask("addons-stop", {}).catch(failed);

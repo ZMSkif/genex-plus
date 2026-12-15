@@ -297,7 +297,7 @@
       "name": "blender-install",
       "label": "Install in my Blender",
       "native": true,
-      "confirmation": "This changes your own Blender: Genex downloads them from extensions.blender.org, checks them, and runs Blender's own install command as you, outside its sandbox. Save your work and close Blender first. The add-ons are installed, not switched on: you do that in Blender, Edit, Preferences, Add-ons."
+      "confirmation": "This changes your own Blender: Genex downloads them from extensions.blender.org, checks them, and runs Blender's own install command as you, outside its sandbox. Save your work and close Blender first. An add-on that is switched on runs its own code in your Blender, and Blender saves that in its settings."
     },
     {
       "name": "blender-remove",

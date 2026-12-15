@@ -127,6 +127,15 @@ async function answerAt(fetch: Fetch, url: string, signal: AbortSignal): Promise
   throw problem(AddonProblem.SiteRefused, { status: 310 });
 }
 
+/** An answer's bytes as they come. A connection that breaks off or takes too long is the site's problem, not ours. */
+async function* bytesOf(response: Response, stopped: AbortSignal): AsyncGenerator<Uint8Array> {
+  try {
+    for await (const chunk of response.body ?? []) yield chunk;
+  } catch {
+    throw problem(stopped.aborted ? AddonProblem.Stopped : AddonProblem.SiteBroke);
+  }
+}
+
 /** Read what the site offers for this Blender, asking as Blender itself does. */
 export async function readListing(
   fetch: Fetch,
@@ -140,7 +149,7 @@ export async function readListing(
   const response = await answerAt(fetch, `${LISTING_URL}?${query}`, within);
   const chunks: Uint8Array[] = [];
   let total = 0;
-  for await (const chunk of response.body ?? []) {
+  for await (const chunk of bytesOf(response, signal)) {
     total += chunk.byteLength;
     if (total > MAX_LISTING_BYTES) throw problem(AddonProblem.SiteAnswer);
     chunks.push(chunk);
@@ -162,14 +171,12 @@ export async function downloadRelease(fetch: Fetch, release: Release, target: st
   const hash = createHash("sha256");
   let total = 0;
   try {
-    for await (const chunk of response.body ?? []) {
+    for await (const chunk of bytesOf(response, signal)) {
       total += chunk.byteLength;
       if (total > release.bytes) throw problem(AddonProblem.BadDownload);
       hash.update(chunk);
       await file.writeFile(chunk);
     }
-  } catch (error) {
-    throw signal.aborted ? problem(AddonProblem.Stopped) : error;
   } finally {
     await file.close();
   }
