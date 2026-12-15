@@ -86,14 +86,14 @@ export class PlayInputError extends Error {}
 export type KeyPress = { key: string; start: number; length: number };
 
 /** Whether a key name is one the play script presses. */
-const isKey = (key: string) => NAMED_KEYS.has(key) || PAD_INPUTS.has(key) || SINGLE_KEY.test(key);
+export const isPlayKey = (key: string): boolean => NAMED_KEYS.has(key) || PAD_INPUTS.has(key) || SINGLE_KEY.test(key);
 
 /** One step of a timeline as written: a key or `wait`, and its seconds. */
 function readStep(step: string): { key: string; seconds: number } {
   const [name = "", seconds, ...rest] = step.trim().toLowerCase().split(/\s+/);
   if (!name || rest.length > 0 || (seconds !== undefined && !SECONDS.test(seconds)))
     throw new PlayInputError(MESSAGE.BadStep(step.trim()));
-  if (name !== WAIT && !isKey(name)) throw new PlayInputError(MESSAGE.BadKey(name));
+  if (name !== WAIT && !isPlayKey(name)) throw new PlayInputError(MESSAGE.BadKey(name));
   return { key: name, seconds: seconds === undefined ? TAP_SECONDS : Number(seconds) };
 }
 

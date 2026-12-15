@@ -14,9 +14,13 @@
 # of each other (`GENEX_UI_OVERLAP <node> <node>`).
 # With `measure=<genex_measure.gd>` it plays in real time instead, without --fixed-fps, and that
 # script measures the frames (warmup=, seconds=, windows=) and prints what it found.
+# With `saves=<folder name>` the play starts as a player's first one does: user:// is a new folder of
+# that name, gone at the end, and the game's random numbers are the same each time (`dice=`).
 extends SceneTree
 
 const SHOT_GROUP := "genex_shot"
+## How old a folder of saves must be before another play takes it for one left behind.
+const LEFT_SECONDS := 3600
 const FPS := 60
 const SHOT_LINE := "GENEX_SHOT %s %d %s"
 const PLAYED_LINE := "GENEX_PLAYED %d"
@@ -59,8 +63,55 @@ var presses: Array[Dictionary] = []
 var shots: Array[Dictionary] = []
 
 
-func _initialize() -> void:
+func _init() -> void:
 	_read_args()
+	if args.has("saves"):
+		start_clean(String(args["saves"]), int(args.get("dice", "1")))
+
+
+## user:// as a folder of this play's own, and the same random numbers each time; called before any autoload loads.
+static func start_clean(saves: String, dice: int) -> void:
+	seed(dice)
+	ProjectSettings.set_setting("application/config/use_custom_user_dir", true)
+	ProjectSettings.set_setting("application/config/custom_user_dir_name", saves)
+	var folder := OS.get_user_data_dir()
+	if saves.contains("/") and folder.ends_with("/" + saves):
+		_sweep(folder.get_base_dir())
+	DirAccess.make_dir_recursive_absolute(folder)
+
+
+# A play that crashed or was stopped left its folder: each name starts with the second it was made,
+# and one older than any play lasts goes now.
+static func _sweep(plays: String) -> void:
+	for name in DirAccess.get_directories_at(plays):
+		var made := name.get_slice("-", 0)
+		if made.is_valid_int() and int(made) < int(Time.get_unix_time_from_system()) - LEFT_SECONDS:
+			_remove_folder(plays.path_join(name))
+
+
+## Removes the folder `start_clean` made, and only that one: the user folder must still be the one named.
+static func end_clean(saves: String) -> void:
+	var folder := OS.get_user_data_dir()
+	if saves.contains("/") and folder.ends_with("/" + saves):
+		_remove_folder(folder)
+
+
+static func _remove_folder(folder: String) -> void:
+	var dir := DirAccess.open(folder)
+	if dir == null:
+		return
+	dir.include_hidden = true
+	for name in dir.get_files():
+		dir.remove(name)
+	for name in dir.get_directories():
+		if dir.is_link(name):
+			dir.remove(name)
+		else:
+			_remove_folder(folder.path_join(name))
+	DirAccess.remove_absolute(folder)
+
+
+func _initialize() -> void:
 	var scene_path := String(args.get("scene", ""))
 	if scene_path == "":
 		scene_path = String(ProjectSettings.get_setting("application/run/main_scene", ""))
@@ -77,6 +128,8 @@ func _initialize() -> void:
 		await _measure({"scene": packed.resource_path, "engineMs": asked, "sceneMs": Time.get_ticks_msec() - asked})
 	else:
 		await _play(int(args.get("frames", "1")))
+	if args.has("saves"):
+		end_clean(String(args["saves"]))
 	quit(0)
 
 
@@ -141,7 +194,7 @@ func _press_keys(frame: int) -> void:
 			_send_key(press.key, false)
 
 
-func _send_key(key: Variant, pressed: bool) -> void:
+static func _send_key(key: Variant, pressed: bool) -> void:
 	if key is String:
 		_send_pad(key, pressed)
 		return
@@ -154,7 +207,7 @@ func _send_key(key: Variant, pressed: bool) -> void:
 	Input.flush_buffered_events()
 
 
-func _send_pad(name: String, pressed: bool) -> void:
+static func _send_pad(name: String, pressed: bool) -> void:
 	if PAD_BUTTONS.has(name):
 		var button := InputEventJoypadButton.new()
 		button.device = 0
@@ -279,12 +332,12 @@ func _parse_named_keys(text: String) -> Array[Dictionary]:
 	return found
 
 
-func _is_key(name: String) -> bool:
+static func _is_key(name: String) -> bool:
 	return KEYS.has(name) or PAD_BUTTONS.has(name) or PAD_AXES.has(name) or name.length() == 1
 
 
 ## A keyboard key's code, or a gamepad input's name as it is (`_send_pad` presses it).
-func _keycode(name: String) -> Variant:
+static func _keycode(name: String) -> Variant:
 	if PAD_BUTTONS.has(name) or PAD_AXES.has(name):
 		return name
 	if KEYS.has(name):

@@ -49,6 +49,8 @@ export type StillsRequest = {
   /** The window's size and the UI check, as `PlayRequest` takes them. */
   size?: string;
   ui?: boolean;
+  /** A play that starts clean, as `PlayRequest` takes it. */
+  saves?: string;
 };
 
 /** What a capture took: the stills, the recording's frames in order, and what Godot printed. */
@@ -77,7 +79,18 @@ function playOf(request: StillsRequest, out: string): PlayRequest {
   const frames = Math.max(keysEnd(request.keys), ...shots.map((shot) => shot.frame + 1), 1);
   const most = Math.max(1, Math.min(MAX_STILLS, request.most));
   const window = { ...(request.size ? { size: request.size } : {}), ...(request.ui ? { ui: true } : {}) };
-  return { scene: request.scene, frames, keys: request.keys, shots, out, most, hero: request.hero, ...window };
+  const clean = request.saves ? { saves: request.saves } : {};
+  return {
+    scene: request.scene,
+    frames,
+    keys: request.keys,
+    shots,
+    out,
+    most,
+    hero: request.hero,
+    ...window,
+    ...clean,
+  };
 }
 
 /** Stills and a recording of a scene in the game's project, as the play script says it saved them. */

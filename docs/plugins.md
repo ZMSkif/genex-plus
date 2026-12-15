@@ -4655,6 +4655,20 @@ A test folder named outside the project is refused before anything runs.
 play script for its UI check (`ui=1`): at the stills' moment it names each visible control past the
 screen's edge and each pair of labels, buttons or text fields on top of each other, by node path,
 and the answer carries them as `ui` only when it found any.
+`play-scenario`, `compare-stills` and `test-report` (`game-tests.ts`) test a game from files it keeps in
+its project's `playtests/` (a `.gdignore` there keeps Godot from importing it; the `godot-testing` skill
+documents the formats). A scenario (`scenario-file.ts`) is refused by field before Godot starts, then
+played by `scripts/genex_scenario.gd`, which Genex runs as Godot's own main loop: headless, at a fixed
+60 frames a second, with `user://` a new folder for each start, removed after it, and the random
+generator seeded. A `restart` step ends that Godot and starts another with the files the first one saved. The plan and what
+the script said lie in `.godot/genex-scenarios/<uuid>/` while it runs, so a game that closes or hangs
+still leaves its steps. `visual.ts` takes the stills `visual.json` names through the play script
+(`saves=`: the same clean start) and counts the pixels past a step of 24 in any colour outside the
+masks; only `keep` writes `playtests/visual/<name>.png`. `test-report` runs the check, the game's own
+tests, the main scene's first two seconds, every scenario and every picture one after another inside
+the call's nine minutes, gives each finding its priority by the one table in `test-priority.ts`, and
+replaces `playtests/report.md`; what had no time, no file or no way to be tested is listed as not tested. A
+Godot older than 4.5 has no `Logger`, so its errors carry no moment.
 A game set up for Genex's play (`genex-addon.ts`: `runtime: bridge`, the plugin's Godot as its
 engine) starts only when an agent's `computer` makes its first move, never because a chat turn
 began, and stops when that session lets go. Its observer is a `card` whose `stage-status` says where the game stands (get Godot, set

@@ -120,6 +120,7 @@ import {
 } from "./performance-history.ts";
 import { againstBaseline, recordOf, report } from "./performance-report.ts";
 import { processorBusy } from "./processor-load.ts";
+import { compareStills, type GameTestsBase, playScenarios, testReport } from "./game-tests.ts";
 import { gamesLinkedTo, type MoveInPlan, MoveInRefusal, moveIntoGame, planMoveIn } from "./move-into-game.ts";
 import { linkedProject, linkProject, outsideGame, projectOf, requireProject } from "./project-link.ts";
 import { findProjects, readProject } from "./find-projects.ts";
@@ -213,6 +214,9 @@ export const GodotTool = {
   MeasurePerformance: "measure-performance",
   AuditAssets: "audit-assets",
   ApplyImportSettings: "apply-import-settings",
+  PlayScenario: "play-scenario",
+  CompareStills: "compare-stills",
+  TestReport: "test-report",
 } as const;
 type GodotTool = (typeof GodotTool)[keyof typeof GodotTool];
 const TOOL_NAMES: ReadonlySet<string> = new Set(Object.values(GodotTool));
@@ -600,12 +604,17 @@ const TEST_OUTPUT_TAIL_CHARS = 4000;
  * The agent's `test`: the game's own GUT or gdUnit4 tests, headless after an import, read from the
  * JUnit report the run wrote. A run that wrote none failed (a parse error, a crash, a timeout).
  */
-async function runTests(deps: GodotBackendDeps, args: Record<string, unknown>, context: PluginContext) {
+async function runTests(
+  deps: GodotBackendDeps,
+  args: Record<string, unknown>,
+  context: PluginContext,
+  budget?: GodotJobScope["budget"],
+) {
   const project = await requireProject(context);
   const framework = (await findTestFramework(project)) ?? noFramework();
   const folder = await testFolder(project, args.path);
   const install = await requireGodot(deps, context);
-  const job = jobOf(context, project);
+  const job = { ...jobOf(context, project), ...(budget ? { budget } : {}) };
   await deps.run(install.binary, importCall(project), job);
   await clearReports(project);
   const ran = await deps.run(install.binary, testCall(project, framework, folder), job);
@@ -731,6 +740,21 @@ async function importSettings(deps: GodotBackendDeps, args: Record<string, unkno
     editorOpen: async () => (await liveEditor(project, deps.editor)) !== null || editorOpen(deps.editor, project),
   });
 }
+
+/** What the playtest tools (`game-tests.ts`) take from this backend: the open game, its check and its own tests. */
+const testsBase = (deps: GodotBackendDeps): GameTestsBase => ({
+  run: deps.run,
+  scripts: deps.scripts,
+  now: deps.now ?? Date.now,
+  open: async (context) => {
+    const project = await requireProject(context);
+    const install = await requireGodot(deps, context);
+    return { project, install, job: jobOf(context, project), storage: await storageOf(context) };
+  },
+  importProject: (install, project, job) => deps.run(install.binary, importCall(project), job),
+  check: (install, project, job) => runCheck(deps, install, project, job),
+  test: (context, { budget }) => runTests(deps, {}, context, budget),
+});
 
 /** One line on how a check went: cut off, stopped short, or how much it loaded. */
 function checkSummary(result: { checked: number | null; timedOut: boolean }): string {
@@ -1645,6 +1669,9 @@ export function createGodotBackend(deps: GodotBackendDeps): PluginActivation {
     [GodotTool.MeasurePerformance]: (args, context) => measurePerformance(deps, args, context),
     [GodotTool.AuditAssets]: (args, context) => audit(args, context),
     [GodotTool.ApplyImportSettings]: (args, context) => importSettings(deps, args, context),
+    [GodotTool.PlayScenario]: (args, context) => playScenarios(testsBase(deps), args, context),
+    [GodotTool.CompareStills]: (args, context) => compareStills(testsBase(deps), args, context),
+    [GodotTool.TestReport]: (args, context) => testReport(testsBase(deps), args, context),
     [GodotTool.Screenshot]: (args, context) => screenshot(deps, args, context),
     [GodotTool.ClassReference]: classReference(deps),
     [GodotTool.EngineStatus]: (_args, context) => engineStatus(deps, context),

@@ -49,6 +49,8 @@ export const GodotJob = {
   Tiles: "tiles",
   /** A scene's frames measured in real time (`performance.ts`). */
   Measure: "measure",
+  /** A start of one of the game's scenarios (`scenario-run.ts`). */
+  Scenario: "scenario",
 } as const;
 export type GodotJob = (typeof GodotJob)[keyof typeof GodotJob];
 
@@ -240,6 +242,8 @@ export type PlayRequest = {
   ui?: boolean;
   /** Node properties to read each whole second and at the end, as `watchArg` writes them. */
   watch?: string;
+  /** A play with no saves and the same random numbers each time: the name of its own user:// folder (`genex_play.gd`). */
+  saves?: string;
 };
 
 /** The play script's arguments for a request, each one `key=value`. */
@@ -254,6 +258,7 @@ function playArgs(request: PlayRequest): string[] {
     ...(request.hero ? ["hero=1"] : []),
     ...(request.ui ? ["ui=1"] : []),
     ...(request.watch ? [`watch=${request.watch}`] : []),
+    ...(request.saves ? [`saves=${request.saves}`] : []),
   ];
 }
 

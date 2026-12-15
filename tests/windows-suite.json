@@ -164,6 +164,7 @@
   "tests/conformance/godot-import-settings.test.ts",
   "tests/conformance/godot-measure.test.ts",
   "tests/conformance/godot-multiplayer.test.ts",
+  "tests/conformance/godot-playtests.test.ts",
   "tests/conformance/godot-setup.test.ts",
   "tests/conformance/godot-studio-plugin.test.ts",
   "tests/conformance/godot-tiles.test.ts",

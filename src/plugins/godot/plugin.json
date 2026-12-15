@@ -1,7 +1,7 @@
 {
   "apiVersion": 3,
   "id": "godot",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "icon": "icon.svg",
   "name": "Godot",
   "publisher": "Genex",
@@ -291,6 +291,59 @@
       }
     },
     {
+      "name": "play-scenario",
+      "timeoutMs": 540000,
+      "description": "Play this game's own scenarios (playtests/<name>.json: steps with keys, pointer, touch or a gamepad, waits, restarts with the game's saves, and checks on node properties) headless, and answer each step and check with its moment, a failure naming the node and the value found. A scenario starts with no saves and the same random numbers each time, so a result repeats. Use it after a change to rules, menus, saves, economy or progression; read the godot-testing skill to write one. Without name it plays them all. Changes nothing in the game but Godot's .godot cache.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "One scenario, its file's name without .json. Leave it out for all of them."
+          },
+          "size": {
+            "type": "string",
+            "description": "Play at this one window size instead of the scenario's own, as 720x1280: each side 160 to 3840."
+          }
+        }
+      },
+      "facts": ["godot-project"]
+    },
+    {
+      "name": "compare-stills",
+      "timeoutMs": 540000,
+      "description": "Take the pictures playtests/visual.json names (a scene, a genex_shot camera, a moment, keys, a window size) and compare each with its baseline in playtests/visual/: the share of pixels changed outside its masks, and for a change past its tolerance the difference drawn in red and the picture now. Use it after a change that should not alter how the game looks. keep: true writes the pictures as the new baseline instead: only after you looked at them and the change is wanted.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "view": {
+            "type": "string",
+            "description": "One picture by its name in visual.json. Leave it out for all of them."
+          },
+          "keep": {
+            "type": "boolean",
+            "description": "Keep the pictures taken now as the baseline, replacing the old one. Left out: compare only."
+          }
+        }
+      },
+      "facts": ["godot-project"]
+    },
+    {
+      "name": "test-report",
+      "timeoutMs": 540000,
+      "description": "Test this game and say what is wrong, worst first: Godot's check, the game's own GUT or gdUnit4 tests, the main scene's start, every scenario and every picture, as one list of findings from P0 (does not start, crashes or hangs) to P3 (a warning), each with the call that shows it again, and what was not tested. Also written to playtests/report.md in the project. Use it before you say a game or a large change is done.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "only": {
+            "type": "string",
+            "description": "The parts to run, comma-separated: check, tests, scenarios, pictures. Leave it out for all of them."
+          }
+        }
+      },
+      "facts": ["godot-project"]
+    },
+    {
       "name": "class-reference",
       "facts": ["godot-project"],
       "timeoutMs": 540000,
@@ -443,6 +496,13 @@
       "file": "skills/godot-multiplayer.md"
     },
     {
+      "name": "godot-testing",
+      "facts": ["godot-project"],
+      "tools": ["play-scenario", "compare-stills", "test-report"],
+      "summary": "Tests of this Godot game that a machine repeats: scenarios written from its rules (mechanics, menus, saves, economy, progression), pictures against a baseline, and one report by priority. Read it before writing a file in playtests/.",
+      "file": "skills/godot-testing.md"
+    },
+    {
       "name": "godot",
       "facts": ["godot-project"],
       "tools": [
@@ -518,10 +578,25 @@
       "confirmation": "Move this Godot project's folder into this game's folder, as godot/, where Rewind and Loops reach it. Nothing is copied or replaced.",
       "native": true
     },
-    { "name": "steps", "label": "Godot setup" },
-    { "name": "install-godot", "label": "Install Godot", "native": true },
-    { "name": "stop-install", "label": "Stop installing Godot", "native": true },
-    { "name": "skip", "label": "Don't use Godot", "native": true },
+    {
+      "name": "steps",
+      "label": "Godot setup"
+    },
+    {
+      "name": "install-godot",
+      "label": "Install Godot",
+      "native": true
+    },
+    {
+      "name": "stop-install",
+      "label": "Stop installing Godot",
+      "native": true
+    },
+    {
+      "name": "skip",
+      "label": "Don't use Godot",
+      "native": true
+    },
     {
       "name": "download-godot",
       "label": "Download Godot 4.7.2",
