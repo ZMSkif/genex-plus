@@ -8,6 +8,9 @@
 # leaves what it did. `saves/` and `kept.json` in it carry the game's save files and the remembered
 # values over a `restart`: a real second start of the game, which reads its saves as a player's does.
 # The player's own saves are never touched: user:// is a new folder for each start, removed after it.
+# One copy of a scenario with players (genex_players.gd starts it) has `limit` in its plan and `since=`,
+# the moment every copy counts from: it plays in real time, without --fixed-fps, waits for the others
+# before its checks and before it closes, and closes by itself past the limit.
 # Keys and gamepads are pressed by genex_play.gd, whose tables and senders it uses.
 extends SceneTree
 
@@ -55,6 +58,9 @@ var told_errors := 0
 var lock := Mutex.new()
 var logger: Object
 var pointer := Vector2.ZERO
+## Whether this is one copy of several, and what its clock adds to Godot's to count from their moment.
+var together := false
+var shift := 0
 
 
 func _init() -> void:
@@ -65,7 +71,9 @@ func _init() -> void:
 	if not read is Dictionary:
 		return
 	plan = read
-	frame = int(plan.frame)
+	together = plan.has("limit")
+	shift = int(Time.get_unix_time_from_system() * 1000) - int(args.get("since", "0")) - Time.get_ticks_msec()
+	frame = _clock() if together else int(plan.frame)
 	said = FileAccess.open("%s/said-%d.jsonl" % [folder, part], FileAccess.WRITE)
 	_listen()
 	player = load(String(args.get("player", "")))
@@ -117,14 +125,27 @@ func _run() -> void:
 		found.merge({"type": "step", "index": int(step.index)})
 		_say(found)
 		if not found.ok and step.do != "check":
+			await _gate("steps")
+			await _gate("checks")
 			return
 	if not plan.last:
 		return
+	await _gate("steps")
 	await _tick()
 	for index in plan.checks.size():
 		var found := _holds(plan.checks[index], firsts)
 		found.merge({"type": "check", "index": index})
 		_say(found)
+	await _gate("checks")
+
+
+# One copy of several stays in the game until the others are as far, so none sees it leave too early.
+func _gate(gate: String) -> void:
+	if not together:
+		return
+	_say({"type": "gate", "gate": gate})
+	while not FileAccess.file_exists(folder.get_base_dir().path_join(gate)):
+		await _tick()
 
 
 # The end of this start: the game is told it is closing and its scene leaves, as when a player closes
@@ -143,13 +164,21 @@ func _finish() -> void:
 
 func _tick() -> void:
 	await process_frame
-	frame += 1
+	frame = maxi(frame, _clock()) if together else frame + 1
+	if together and frame > plan.limit * FPS:
+		quit(1)
 	_note_firsts()
 	_tell_errors()
 
 
+# The moment of a copy of several, as frames of real time from the one they all count from.
+func _clock() -> int:
+	return (Time.get_ticks_msec() + shift) * FPS / 1000
+
+
 func _wait(seconds: float) -> void:
-	for _n in maxi(1, roundi(seconds * FPS)):
+	var ends := frame + maxi(1, roundi(seconds * FPS))
+	while frame < ends:
 		await _tick()
 
 
@@ -176,6 +205,8 @@ func _step(step: Dictionary) -> Dictionary:
 			return _holds(step.check, firsts)
 		"remember":
 			return _remember(step)
+		"ready":
+			_say({"type": "ready"})
 	await _tick()
 	return {"ok": true}
 
@@ -230,9 +261,8 @@ func _until(step: Dictionary) -> Dictionary:
 	var from := {}
 	_note_first(step.check, from)
 	var found := _holds(step.check, from)
-	for _n in roundi(step.within * FPS):
-		if found.ok:
-			return found
+	var ends := frame + roundi(step.within * FPS)
+	while not found.ok and frame < ends:
 		await _tick()
 		_note_first(step.check, from)
 		found = _holds(step.check, from)

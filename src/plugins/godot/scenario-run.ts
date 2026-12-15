@@ -166,7 +166,9 @@ export function stepWords(step: Step): string {
     case StepKind.Remember:
       return `remember ${step.node}:${step.property} as ${step.as}`;
     case StepKind.Restart:
-      return "restart the game";
+      return step.away > 0 ? `leave for ${step.away}s and come back` : "restart the game";
+    case StepKind.Ready:
+      return "ready for the next player";
   }
 }
 
@@ -205,7 +207,7 @@ function valueFailure(said: Said, what: string, found: string): string {
 }
 
 /** Each start's steps: a `restart` ends one. The step keeps its place in the scenario. */
-function startsOf(steps: readonly Step[]): Array<Array<Step & { index: number }>> {
+export function startsOf(steps: readonly Step[]): Array<Array<Step & { index: number }>> {
   const starts: Array<Array<Step & { index: number }>> = [[]];
   for (const [index, step] of steps.entries()) {
     if (step.do === StepKind.Restart) starts.push([]);
@@ -247,7 +249,7 @@ export function scenarioCall(
 }
 
 /** What the script said of one start, line by line; a last line cut off by a crash is left out. */
-async function readSaid(project: string, folder: string, part: number): Promise<Said[]> {
+export async function readSaid(project: string, folder: string, part: number): Promise<Said[]> {
   const file = path.join(folder, `said-${part}.jsonl`);
   const bytes = await readStaged(project, folder, file).catch(() => null);
   return (bytes?.toString("utf8") ?? "").split("\n").flatMap((line) => {
@@ -263,7 +265,7 @@ async function readSaid(project: string, folder: string, part: number): Promise<
 }
 
 /** A run's own folder in the project's cache, and its removal. */
-async function runFolder(project: string) {
+export async function runFolder(project: string) {
   const id = randomUUID();
   const folder = await ensureDirBelow(project, [...RUNS_FOLDER, id]);
   return {
@@ -278,7 +280,7 @@ async function runFolder(project: string) {
 export type ScenarioDeps = { run: GodotRunner; scripts: string; left: () => number };
 
 /** One start of the game as it went: what was said, what Godot printed, and whether it was stopped at its deadline. */
-type Start = { said: Said[]; output: string; timedOut: boolean };
+export type Start = { said: Said[]; output: string; timedOut: boolean };
 
 /** Plays one scenario at one size, start after start, until it ends or one start doesn't reach its end. */
 export async function playScenario(
@@ -348,7 +350,7 @@ function notesOf(scenario: Scenario, said: readonly Said[], told: { steps: numbe
 }
 
 /** A scenario's answer from what each start said. */
-function playedOf(scenario: Scenario, size: string, starts: readonly Start[]): Played {
+export function playedOf(scenario: Scenario, size: string, starts: readonly Start[]): Played {
   const said = starts.flatMap((start) => start.said);
   const lines = said.flatMap((one) => saidLine(scenario, one) ?? []);
   const steps = lines.filter(({ step }) => step).map(({ line }) => line);

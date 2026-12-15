@@ -81,6 +81,38 @@ It plays headless at 60 steps a second: physics, input, signals, timers and save
 
 `godot__test-report` before you call a game or a large change done. Fix P0 and P1; tell the person what stays open and what it lists as not tested. It is written to `playtests/report.md`, replaced each time.
 
-## Multiplayer
+## Several players: `players` in a scenario
 
-A scenario plays one copy of the game. Rooms, two players and lag stay in the game's own multiplayer tests: do not imitate a second player here. A scenario may still cover what one player sees: the menu, the waiting room, the message when a room is closed.
+Two to four copies of the game on this computer, each a player of its own, or a headless server the project has. Windows only: on a Mac Genex runs Godot with no network at all, and the answer lists such a scenario as not played.
+
+```json
+{
+  "about": "Everyone sees the same score, and a player who left finds it again",
+  "players": [
+    { "name": "host", "args": ["--host", "--port={port}"],
+      "steps": [
+        { "until": { "node": "/root/Net", "property": "players", "equals": 3 }, "within": 15 },
+        { "until": { "node": "/root/Net", "property": "players", "equals": 2 }, "within": 15 },
+        { "until": { "node": "/root/Net", "property": "players", "equals": 3 }, "within": 15 } ],
+      "checks": [{ "node": "HUD/Score", "property": "text", "equals": "1" }] },
+    { "name": "anna", "args": ["--join", "--port={port}"],
+      "steps": [{ "until": { "node": "/root/Net", "property": "players", "equals": 3 }, "within": 15 }, { "press": "space" }],
+      "checks": [{ "node": "HUD/Score", "property": "text", "equals": "1" }] },
+    { "name": "ben", "args": ["--join", "--port={port}"],
+      "steps": [{ "until": { "node": "HUD/Score", "property": "text", "equals": "1" }, "within": 15 }, { "restart": true, "away": 2 }],
+      "checks": [{ "node": "HUD/Score", "property": "text", "equals": "1" }] }
+  ]
+}
+```
+
+Each player has `name`, `args`, `steps`, `checks` and, when it is not the scenario's, `scene`. The other fields stay beside `players`.
+
+- The game must take its part and its port from start arguments: `OS.get_cmdline_user_args()`. Genex puts a free port in place of `{port}`; no other port is open between the copies, and nothing outside this computer is. A game without such arguments needs a few lines for them in the script that opens the connection: ask the person first when that code is theirs. Let the host listen on 127.0.0.1 when it is started so (`set_bind_ip`), or Windows may ask about its firewall. ENet and WebSocket both work.
+- Every copy is headless, so do not let "no display" mean "I am the server": go by the argument.
+- They start in the order listed, each once the scene of the one before it runs. `{"ready": true}` in a player's steps holds the next ones back until then: put it after the click that opens the room.
+- A player waits for the others with `until` on what its own copy shows; give it `within` 10 to 15. Seconds here are real ones, counted from one moment for all, so lines of different players compare. A run lasts 4 minutes at most.
+- `{"restart": true, "away": 2}`: this player leaves, stays away 2 seconds (at most 30) and comes back with the same arguments and its own saves. Let the others check both: one player fewer, then all again.
+- Nobody leaves early: a player who is done stays until all are done, then all run their `checks`, then all close.
+- Each line of the answer starts with the player's name. When one copy crashes or hangs, the others fail after it: read the first failure first.
+
+Cover at least: everyone gets into the match, a change made by one is seen by all, one leaves and comes back, and what the host must refuse (a full room, a wrong name). Not tested here, so say so: play over the internet, rooms of Genex or of another online service (there is no network), lag and lost packets, and more than four players.

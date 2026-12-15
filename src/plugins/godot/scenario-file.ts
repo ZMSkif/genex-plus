@@ -40,6 +40,14 @@ const TAP_SECONDS = 0.1;
 const DRAG_SECONDS = 0.3;
 const UNTIL_SECONDS = 5;
 const MAX_DICE = 2 ** 31 - 1;
+/** The copies of the game one scenario starts, and what each may be started with. */
+const PLAYERS = { least: 2, most: 4 } as const;
+const MAX_PLAYER_ARGS = 16;
+const MAX_ARG_CHARS = 200;
+/** The longest a player stays away between its leaving and its coming back, in seconds. */
+const MAX_AWAY_SECONDS = 30;
+/** What Genex puts the run's free port in place of, in a player's start arguments. */
+export const PORT_WORD = "{port}";
 
 /** A scenario's or picture's name: what its file is called, on every system. */
 const NAME = /^[a-z0-9][a-z0-9_-]{0,47}$/;
@@ -47,6 +55,9 @@ const WINDOWS_DEVICES = /^(con|prn|aux|nul|com\d|lpt\d)$/;
 /** A node in the scene, "." for the scene itself, or one from the root (an autoload): Godot's own path words. */
 const NODE = /^(\.|(\/root\/)?[\p{L}\p{N}_@%][\p{L}\p{N}_@% ./-]{0,159})$/u;
 const PROPERTY = /^[A-Za-z_][A-Za-z0-9_]{0,59}(:[A-Za-z_][A-Za-z0-9_]{0,29})?$/;
+const PLAYER_NAME = /^[a-z][a-z0-9_-]{0,19}$/;
+/** A start argument: one line, without the quotes and backslashes Windows would read in its own way. */
+const ARGUMENT = /^[^\p{C}"\\]+$/u;
 const WORD = /^[A-Za-z_][A-Za-z0-9_]{0,39}$/;
 const SIZE = /^(\d{3,4})x(\d{3,4})$/;
 
@@ -59,6 +70,7 @@ export const Covers = {
   Progression: "progression",
   States: "states",
   Interface: "interface",
+  Multiplayer: "multiplayer",
 } as const;
 export type Covers = (typeof Covers)[keyof typeof Covers];
 
@@ -75,6 +87,8 @@ export const StepKind = {
   Check: "check",
   Remember: "remember",
   Restart: "restart",
+  /** One player of several: the copies after it start now. */
+  Ready: "ready",
 } as const;
 export type StepKind = (typeof StepKind)[keyof typeof StepKind];
 
@@ -104,7 +118,11 @@ export type Step =
   | { do: "until"; check: Check; within: number }
   | { do: "check"; check: Check }
   | { do: "remember"; node: string; property: string; as: string }
-  | { do: "restart" };
+  | { do: "restart"; away: number }
+  | { do: "ready" };
+
+/** One copy of the game in a scenario with players: how it is started, what it does and what it must see. */
+export type Player = { name: string; args: string[]; scene: string; steps: Step[]; checks: Check[] };
 
 /** A scenario, checked. */
 export type Scenario = {
@@ -121,6 +139,8 @@ export type Scenario = {
   allowErrors: boolean;
   steps: Step[];
   checks: Check[];
+  /** The copies of the game that play together, in the order they start; empty for one that plays alone. */
+  players: Player[];
 };
 
 const MESSAGE = {
@@ -145,6 +165,15 @@ const MESSAGE = {
     `${where} must be a window's width and height, as "1280x720", each ${SIDE.least} to ${SIDE.most}`,
   Step: (where: string) =>
     `${where} must do one thing: press, hold, release, click, tap, drag, wait, until, check, remember or restart`,
+  OnlyPlayers: (where: string) => `${where} is only for a scenario with players`,
+  Players: `players must be a list of ${PLAYERS.least} to ${PLAYERS.most} copies of the game`,
+  PlayerName: (where: string) =>
+    `${where} must be a name of its own: small letters, digits, - and _, starting with a letter, at most 20`,
+  PlayerSteps: (key: string) => `a scenario with players keeps ${key} in each player, not beside them`,
+  Argument: (where: string) =>
+    `${where} must be text of at most ${MAX_ARG_CHARS} characters on one line, without " or a backslash`,
+  Port: (where: string) =>
+    `${where} must hold ${PORT_WORD}, as "--port=${PORT_WORD}": Genex gives each run a free port, and the copies reach each other on no other`,
   Key: (where: string, key: string) =>
     `${where} names the key "${key}", which Genex can't press; it takes the keys run-scene does`,
   Node: (where: string) =>
@@ -159,8 +188,9 @@ const MESSAGE = {
   Measure: (where: string) => `${where} must be a number or {"remembered": "<name>", "plus": <number>}`,
   NotKept: (where: string, name: string) => `${where} uses "${name}", which no earlier remember step keeps`,
   Word: (where: string) => `${where} must be a word: letters, digits and _, at most 40`,
-  TooLong: `its steps may take at most ${MAX_SCENARIO_SECONDS} seconds together, until steps at their longest`,
-  Restarts: `it restarts the game more than ${MAX_RESTARTS} times`,
+  TooLong: (where: string) =>
+    `${where}its steps may take at most ${MAX_SCENARIO_SECONDS} seconds together, until steps at their longest`,
+  Restarts: (where: string) => `${where}it restarts the game more than ${MAX_RESTARTS} times`,
   ChecksNothing: "it checks nothing: add checks, or an until or check step",
 } as const;
 
@@ -270,8 +300,8 @@ function comparedWith(op: Compare, value: unknown, where: string, kept: Readonly
 const COMPARES = Object.values(Compare);
 const CHECK_FIELDS = ["node", "property", "exists", "scene", ...COMPARES] as const;
 
-/** What a check needs of the file it is in: the project (its scenes) and the values kept so far. */
-type Known = { project: string; kept: ReadonlySet<string> };
+/** What a check needs of the file it is in: the project (its scenes), the values kept so far, and whether several play. */
+type Known = { project: string; kept: ReadonlySet<string>; several: boolean };
 
 /** The scene a file names, as `res://…`, once it is there. */
 async function sceneOf(project: string, value: unknown, where: string): Promise<string> {
@@ -318,7 +348,8 @@ const STEP_FIELDS: Record<StepKind, readonly string[]> = {
   [StepKind.Until]: ["within"],
   [StepKind.Check]: [],
   [StepKind.Remember]: ["property", "as"],
-  [StepKind.Restart]: [],
+  [StepKind.Restart]: ["away"],
+  [StepKind.Ready]: [],
 };
 
 async function stepOf(value: unknown, where: string, known: Known & { kept: Set<string> }): Promise<Step> {
@@ -351,8 +382,18 @@ async function stepOf(value: unknown, where: string, known: Known & { kept: Set<
     case StepKind.Remember:
       return rememberOf(asked, where, known.kept);
     case StepKind.Restart:
-      return asked.restart === true ? { do: kind } : fail(MESSAGE.Flag(at));
+      return restartOf(asked, where, known.several);
+    case StepKind.Ready:
+      if (!known.several) return fail(MESSAGE.OnlyPlayers(at));
+      return asked.ready === true ? { do: kind } : fail(MESSAGE.Flag(at));
   }
+}
+
+function restartOf(asked: Fields, where: string, several: boolean): Step {
+  if (asked.restart !== true) return fail(MESSAGE.Flag(`${where}.restart`));
+  if (asked.away === undefined) return { do: StepKind.Restart, away: 0 };
+  if (!several) return fail(MESSAGE.OnlyPlayers(`${where}.away`));
+  return { do: StepKind.Restart, away: secondsOf(asked.away, `${where}.away`, null, MAX_AWAY_SECONDS) };
 }
 
 const dragOf = (asked: Fields, where: string): Step => ({
@@ -378,6 +419,7 @@ function rememberOf(asked: Fields, where: string, kept: Set<string>): Step {
 /** The most game seconds a step can take. */
 export function stepSeconds(step: Step): number {
   if (step.do === StepKind.Until) return step.within;
+  if (step.do === StepKind.Restart) return TAP_SECONDS + step.away;
   return "seconds" in step ? step.seconds : TAP_SECONDS;
 }
 
@@ -395,36 +437,80 @@ const SCENARIO_FIELDS = [
   "allowErrors",
   "steps",
   "checks",
+  "players",
 ] as const;
+const PLAYER_FIELDS = ["name", "args", "scene", "steps", "checks"] as const;
+
+/** The steps and checks of one start of the game, the scenario's own or a player's (`where` names it). */
+async function playOf(asked: Fields, where: string, project: string, several: boolean) {
+  const known = { project, kept: new Set<string>(), several };
+  const steps: Step[] = [];
+  for (const [index, step] of listOf(asked.steps, `${where}steps`, MAX_STEPS).entries())
+    steps.push(await stepOf(step, `${where}steps[${index}]`, known));
+  const checks: Check[] = [];
+  for (const [index, check] of listOf(asked.checks, `${where}checks`, MAX_CHECKS).entries())
+    checks.push(await checkOf(check, `${where}checks[${index}]`, known));
+  const named = where && `${where.slice(0, -1)}: `;
+  if (scenarioSeconds(steps) > MAX_SCENARIO_SECONDS) fail(MESSAGE.TooLong(named));
+  if (steps.filter((step) => step.do === StepKind.Restart).length > MAX_RESTARTS) fail(MESSAGE.Restarts(named));
+  return { steps, checks };
+}
+
+const looksAtAnything = ({ steps, checks }: Pick<Player, "steps" | "checks">): boolean =>
+  checks.length > 0 || steps.some((step) => step.do === StepKind.Check || step.do === StepKind.Until);
+
+/** A copy's own start arguments, one of them with the port. */
+function argumentsOf(value: unknown, where: string): string[] {
+  const args = listOf(value, where, MAX_PLAYER_ARGS).map((arg, index) => {
+    const plain = typeof arg === "string" && arg.length <= MAX_ARG_CHARS && ARGUMENT.test(arg);
+    return plain ? arg : fail(MESSAGE.Argument(`${where}[${index}]`));
+  });
+  return args.some((arg) => arg.includes(PORT_WORD)) ? args : fail(MESSAGE.Port(where));
+}
+
+/** The copies of the game a scenario starts together; none when the file names none. `scene` is what one that names none plays. */
+async function playersOf(asked: Fields, project: string, scene: string): Promise<Player[]> {
+  if (asked.players === undefined) return [];
+  for (const key of ["steps", "checks"]) if (asked[key] !== undefined) fail(MESSAGE.PlayerSteps(key));
+  const named = listOf(asked.players, "players", PLAYERS.most);
+  if (named.length < PLAYERS.least) return fail(MESSAGE.Players);
+  const players: Player[] = [];
+  for (const [index, value] of named.entries()) {
+    const where = `players[${index}]`;
+    const own = fieldsOf(value, where, PLAYER_FIELDS);
+    const { name } = own;
+    const fits = typeof name === "string" && PLAYER_NAME.test(name) && !players.some((other) => other.name === name);
+    players.push({
+      name: fits ? name : fail(MESSAGE.PlayerName(`${where}.name`)),
+      args: argumentsOf(own.args, `${where}.args`),
+      scene: own.scene === undefined ? scene : await sceneOf(project, own.scene, `${where}.scene`),
+      ...(await playOf(own, `${where}.`, project, true)),
+    });
+  }
+  return players;
+}
 
 /** A scenario's JSON, checked against the project; throws what to fix, by field. */
 export async function readScenario(project: string, name: string, value: unknown): Promise<Scenario> {
   const asked = fieldsOf(value, "the scenario", SCENARIO_FIELDS);
-  const known = { project, kept: new Set<string>() };
-  const steps: Step[] = [];
-  for (const [index, step] of listOf(asked.steps, "steps", MAX_STEPS).entries())
-    steps.push(await stepOf(step, `steps[${index}]`, known));
-  const checks: Check[] = [];
-  for (const [index, check] of listOf(asked.checks, "checks", MAX_CHECKS).entries())
-    checks.push(await checkOf(check, `checks[${index}]`, known));
-  const looks = checks.length > 0 || steps.some((step) => step.do === StepKind.Check || step.do === StepKind.Until);
-  if (!looks) fail(MESSAGE.ChecksNothing);
-  if (scenarioSeconds(steps) > MAX_SCENARIO_SECONDS) fail(MESSAGE.TooLong);
-  if (steps.filter((step) => step.do === StepKind.Restart).length > MAX_RESTARTS) fail(MESSAGE.Restarts);
+  const play = await playOf(asked, "", project, false);
+  const scene = await sceneOf(project, asked.scene ?? "", "scene");
+  const players = await playersOf(asked, project, scene);
+  if (![play, ...players].some(looksAtAnything)) fail(MESSAGE.ChecksNothing);
   const sizes = listOf(asked.sizes, "sizes", MAX_SIZES).map((size, index) => sizeOf(size, `sizes[${index}]`));
   const dice = asked.dice ?? 1;
   const plain = typeof dice === "number" && Number.isInteger(dice) && dice >= 0 && dice <= MAX_DICE;
   return {
     name,
     about: textOf(asked.about, "about"),
-    covers: oneOf(asked.covers, "covers", Covers, Covers.Mechanics),
-    scene: await sceneOf(project, asked.scene ?? "", "scene"),
+    covers: oneOf(asked.covers, "covers", Covers, players.length ? Covers.Multiplayer : Covers.Mechanics),
+    scene,
     sizes: sizes.length ? [...new Set(sizes)] : [USUAL_SIZE],
     dice: plain ? dice : fail(MESSAGE.Number("dice")),
     priority: oneOf(asked.priority, "priority", Priority, Priority.P1),
     allowErrors: flagOf(asked.allowErrors, "allowErrors"),
-    steps,
-    checks,
+    ...play,
+    players,
   };
 }
 

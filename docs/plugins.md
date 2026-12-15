@@ -4673,6 +4673,15 @@ tests, the main scene's first two seconds, every scenario and every picture one 
 the call's nine minutes, gives each finding its priority by the one table in `test-priority.ts`, and
 replaces `playtests/report.md`; what had no time, no file or no way to be tested is listed as not tested. A
 Godot older than 4.5 has no `Logger`, so its errors carry no moment.
+A scenario with `players` (`scenario-players.ts`) is one job too: `scripts/genex_players.gd`, run in the
+run's folder as a project of its own, starts two to four copies of the game, each with the scenario
+script, its own arguments, plans and saves, in real time (`--max-fps 60`, no `--fixed-fps`), and ends every one
+of them, at its limit (240 seconds at most) too. A copy that is done waits for the others before its checks
+and before it closes. Windows alone: the copies reach each other only on srt-win's loopback ports,
+60080-60089 for TCP and UDP ([Windows sandbox](windows-sandbox.md)), of which the launcher takes one that is free
+and no other run has claimed (a listener 100 above it, held while the run lasts) and puts it in
+place of `{port}` in the arguments. On a Mac `runNativeProcess` denies all network, loopback
+included, so there it is listed as not played, as it is when no port is free.
 A game set up for Genex's play (`genex-addon.ts`: `runtime: bridge`, the plugin's Godot as its
 engine) starts only when an agent's `computer` makes its first move, never because a chat turn
 began, and stops when that session lets go. Its observer is a `card` whose `stage-status` says where the game stands (get Godot, set

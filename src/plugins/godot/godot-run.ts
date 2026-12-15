@@ -51,6 +51,8 @@ export const GodotJob = {
   Measure: "measure",
   /** A start of one of the game's scenarios (`scenario-run.ts`). */
   Scenario: "scenario",
+  /** The copies of a scenario with players, started and ended by one launcher (`scenario-players.ts`). */
+  Players: "players",
 } as const;
 export type GodotJob = (typeof GodotJob)[keyof typeof GodotJob];
 
@@ -112,7 +114,7 @@ const COPY_OUT_MAX_FILES = 5000;
 const COPY_OUT_DEPTH = 4;
 /** A terminal's colour sequence, which Godot's Windows build prints into a file too. */
 // biome-ignore lint/suspicious/noControlCharactersInRegex: the escape character is what this removes
-const COLOUR = /\x1b\[[0-9;]*m/g;
+export const COLOUR = /\x1b\[[0-9;]*m/g;
 
 const MESSAGE = {
   Unsupported: "Genex runs Godot on a Mac and on Windows.",
