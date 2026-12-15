@@ -178,14 +178,31 @@ describe("Blender Production's run-tool", () => {
     assert.ok(!("pass" in (await silent.run({ tool: "skills/env_report", file: CHAIR }))));
   });
 
-  it("says which tools no test has run in a real Blender", async () => {
+  it("says which tools' results nobody has checked in a real Blender", async () => {
     const { run, call } = await game();
     const notes = async (tool: string) => (await run({ tool, file: CHAIR })).notes.join(" ");
-    assert.match(await notes("skills/scene_audit"), /not been run inside Genex/);
-    assert.doesNotMatch(await notes("skills/qa_check"), /not been run inside Genex/);
-    const { tools } = (await call("list-tools")) as unknown as { tools: Array<{ id: string; untested?: string }> };
+    assert.match(await notes("skills/scene_audit"), /Nobody has checked/);
+    assert.doesNotMatch(await notes("skills/qa_check"), /Nobody has checked/);
+    const { tools } = (await call("list-tools")) as unknown as {
+      tools: Array<{ id: string; untested?: string; proven?: string }>;
+    };
     assert.ok(tools.find(({ id }) => id === "skills/scene_audit")?.untested);
-    assert.ok(!tools.find(({ id }) => id === "skills/qa_check")?.untested);
+    assert.match(tools.find(({ id }) => id === "skills/qa_check")?.proven ?? "", /^Blender \d.*\d{4}-\d\d-\d\d$/);
+    assert.ok(tools.every(({ untested, proven }) => Boolean(untested) !== Boolean(proven)));
+  });
+
+  it("keeps no copy of the scene when the call only asks what is there", async () => {
+    const { run, jobs } = await game();
+    const asks: Array<[string, Record<string, unknown>]> = [
+      ["skills/bake_action", { list: true }],
+      ["skills/garment", { body: "Body", check: "Shirt" }],
+      ["skills/retarget", { source: "A", target: "B", "show-map": true }],
+      ["skills/shapekeys", { mesh: "Face", report: true }],
+    ];
+    for (const [tool, values] of asks) await run({ tool, file: CHAIR, arguments: values });
+    for (const job of jobs) assert.ok(!said(unpack(job)).some((piece) => piece.startsWith("--save")));
+    await run({ tool: "skills/retarget", file: CHAIR, arguments: { source: "A", target: "B" } });
+    assert.ok(said(unpack(jobs.at(-1) ?? assert.fail())).some((piece) => piece.startsWith("--save")));
   });
 
   it("gives a failed run a code that says why, and delivers nothing", async () => {
@@ -256,6 +273,12 @@ describe("what run-tool refuses before anything runs", () => {
     ["an argument every object has", uv({ constructor: "x" })],
     ["the scene's own argument", { tool: "image-to-3d/validate", file: CHAIR, arguments: { blend: "a.blend" } }],
     ["a save path", uv({ save: "C:/x.blend" })],
+    ["a splat tool with no scan", { tool: "skills/splat", arguments: { "header-only": true } }],
+    [
+      "a splat tool with a scan and an object",
+      { tool: "skills/splat", arguments: { file: "assets/a.ply", object: "A" } },
+    ],
+    ["a format Godot can't read", { tool: "skills/export_asset", file: CHAIR, arguments: { draco: true } }],
     ["an output path", { tool: "skills/review_shots", file: CHAIR, arguments: { out: "../x.png" } }],
     ["exporter properties", { tool: "skills/export_asset", file: CHAIR, arguments: { set: ["filepath=C:/x"] } }],
     ["another engine's export", { tool: "skills/export_asset", file: CHAIR, arguments: { preset: "unity" } }],
@@ -293,6 +316,11 @@ describe("what run-tool refuses before anything runs", () => {
     assert.deepEqual(asked, []);
   });
 
+  it("a splat tool with nothing to work on, in words that say what to pass", async () => {
+    const { run } = await game();
+    await assert.rejects(run({ tool: "skills/splat", arguments: { "header-only": true } }), /file \(a \.ply or \.spz/);
+  });
+
   it("a call outside a game", async () => {
     const plugin = await activate({} as never);
     const context = { signal: new AbortController().signal, host: assert.fail } as unknown as PluginContext;
@@ -320,10 +348,11 @@ describe("Blender Production's other tools", () => {
   it("describe a tool without what the plugin decides itself", async () => {
     const { call } = await game();
     const described = (await call("list-tools", { tool: "skills/export_asset" })) as unknown as {
-      arguments: Record<string, { choices?: string[] }>;
+      arguments: Record<string, { choices?: string[]; help?: string }>;
     };
     assert.deepEqual(Object.keys(described.arguments), agentArguments("skills/export_asset"));
-    for (const own of ["out", "set"]) assert.ok(!(own in described.arguments), own);
-    assert.deepEqual(described.arguments.preset?.choices, ["godot", "gltf", "web"]);
+    for (const own of ["out", "set", "draco"]) assert.ok(!(own in described.arguments), own);
+    assert.deepEqual(described.arguments.preset?.choices, ["godot", "gltf"]);
+    assert.match(described.arguments.batch?.help ?? "", /one file per topmost object/);
   });
 });

@@ -15,5 +15,6 @@ These make pictures: concept shots, icons, store art, review renders. Godot ligh
 - `skills/render_batch` renders from the scene's camera: place one with `skills/camera_frame` (`create`,
   `activate`, `save: true`) and render the `.blend` it delivers.
 - At most 31 files come out of a job: render a long clip in parts with `frames`.
+- The `preview` preset renders at half of `res`: pass `percent` 100 for the size you asked.
 - Start small: a quarter of the size and few samples. Pass `device` CPU to Cycles when another program uses the graphics card.
 - For a quick check of a shape use `skills/review_shots`, not a beauty render.

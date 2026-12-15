@@ -59,12 +59,16 @@ export interface ToolPolicy {
   files?: Readonly<Record<string, readonly string[]>>;
   /** What a file argument's contents may hold, checked before the job. */
   contents?: Readonly<Record<string, (file: string) => Promise<void>>>;
+  /** Arguments a call must name one of, and the words that say so. */
+  oneOf?: readonly [readonly string[], string];
   /** Words a file argument takes in a path's place. */
   words?: Readonly<Record<string, readonly string[]>>;
   /** Arguments the plugin fills with a path of its own. */
   outputs?: Readonly<Record<string, OutputName>>;
   /** The values an argument takes here, when that is fewer than the script's own choices. */
   choices?: Readonly<Record<string, readonly string[]>>;
+  /** What an argument does, where the script's own help does not say it. */
+  explained?: Readonly<Record<string, string>>;
   /** Arguments an agent may not use, and what to do instead. */
   refused?: Readonly<Record<string, string>>;
   /** Text arguments held to a pattern, with the rule in words. */
@@ -81,10 +85,13 @@ const asked =
   (stem, values) =>
     values[flag] === true ? name(stem) : null;
 
+/** Keeps the scene unless the call only asks for what is there (`flag`). */
+const unlessAsking = (flag: string) => (values: Values) => !values[flag];
+
 const exported: OutputName = (stem, values) => (values.batch === true ? `${stem}/` : `${stem}.glb`);
 
-/** The presets of `export_asset` that write a .glb, and the formats Godot reads: other engines are not served here. */
-const GLB_PRESETS = ["godot", "gltf", "web"] as const;
+/** The presets of `export_asset` that write a .glb Godot reads, and its formats: other engines are not served here. */
+const GLB_PRESETS = ["godot", "gltf"] as const;
 const GODOT_FORMATS = ["GLB", "GLTF"] as const;
 
 /** These become part of a file's name. */
@@ -145,7 +152,7 @@ export const POLICY: Readonly<Record<string, ToolPolicy>> = {
   },
   "skills/apply_stack": edit,
   "skills/auto_retopo": edit,
-  "skills/bake_action": edit,
+  "skills/bake_action": { ...edit, saves: unlessAsking("list") },
   "skills/bake_maps": { ...edit, outputs: { out: folder }, patterns: { name: FILE_WORD } },
   "skills/bind_mesh": edit,
   "skills/build_pbr_material": { ...edit, files: { textures: FileKind.Picture } },
@@ -162,9 +169,13 @@ export const POLICY: Readonly<Record<string, ToolPolicy>> = {
     ...look,
     outputs: { out: exported },
     choices: { preset: GLB_PRESETS },
-    refused: { set: EXPORTER_OVERRIDES },
+    explained: {
+      batch:
+        "one file per topmost object, named after it and moved to the origin: meshes on the same rig come out together in the rig's file",
+    },
+    refused: { set: EXPORTER_OVERRIDES, draco: "Godot does not read Draco-compressed meshes" },
   },
-  "skills/garment": { ...edit, patterns: { frames: FRAMES } },
+  "skills/garment": { ...edit, saves: unlessAsking("check"), patterns: { frames: FRAMES } },
   "skills/gn_builder": {
     scene: SceneNeed.Optional,
     saves: (values) => values.spec !== undefined,
@@ -184,7 +195,12 @@ export const POLICY: Readonly<Record<string, ToolPolicy>> = {
     outputs: { out: (stem) => `${stem}/####` },
     patterns: { frames: FRAMES, engine: RENDER_ENGINE },
   },
-  "skills/retarget": { ...edit, files: { map: FileKind.Json }, words: { map: ["auto"] } },
+  "skills/retarget": {
+    ...edit,
+    saves: unlessAsking("show-map"),
+    files: { map: FileKind.Json },
+    words: { map: ["auto"] },
+  },
   "skills/review_shots": { ...look, outputs: { out: picture } },
   "skills/rig_check": check,
   "skills/rigify_build": { scene: SceneNeed.Optional, saves: true },
@@ -195,10 +211,18 @@ export const POLICY: Readonly<Record<string, ToolPolicy>> = {
   "skills/scene_audit": check,
   "skills/scene_mood": edit,
   "skills/sculpt_ops": { ...edit, patterns: { ops: SCULPT_STEP } },
-  "skills/shapekeys": edit,
+  "skills/shapekeys": { ...edit, saves: unlessAsking("report") },
   "skills/sim_setup": edit,
   "skills/smart_material": { ...edit, files: { "curvature-map": FileKind.Picture, "ao-map": FileKind.Picture } },
-  "skills/splat": { scene: SceneNeed.Optional, saves: false, files: { file: FileKind.Splat } },
+  "skills/splat": {
+    scene: SceneNeed.Optional,
+    saves: false,
+    files: { file: FileKind.Splat },
+    oneOf: [
+      ["file", "object"],
+      "pass the scan in arguments as file (a .ply or .spz in this game, not the call's own file), or open a .blend with the call's file and name its point cloud in arguments as object",
+    ],
+  },
   "skills/stress_poses": edit,
   "skills/surface_weather": edit,
   "skills/terrain": {
@@ -216,20 +240,41 @@ export const POLICY: Readonly<Record<string, ToolPolicy>> = {
   "skills/uv_pack": edit,
 };
 
+/** The runs inside Genex whose results were looked at. */
+const SWEEP = "Blender 5.3.0, 2026-12-15";
+
 /**
- * The tools `blender-production-live.test.ts` runs in a real Blender through the app's own sandbox.
- * Every other one is listed as untested: add a tool here together with its run there.
+ * The tools whose result someone looked at after a run in a real Blender through the app's own sandbox:
+ * the pictures, or what the saved scene or model holds, against what the call asked. A run that only
+ * finished is no proof. Every other tool is listed as untested.
  */
-export const PROVEN: ReadonlySet<string> = new Set([
-  "image-to-3d/roundtrip",
-  "image-to-3d/validate",
-  "skills/check_export",
-  "skills/env_report",
-  "skills/export_asset",
-  "skills/qa_check",
-  "skills/review_shots",
-  "skills/uv_pack",
-]);
+export const PROVEN: Readonly<Record<string, string>> = Object.fromEntries(
+  [
+    "genex/compare",
+    "image-to-3d/export_delivery",
+    "image-to-3d/init_master",
+    "image-to-3d/review_render",
+    "image-to-3d/roundtrip",
+    "image-to-3d/validate",
+    "image-to-3d/world_gate",
+    "skills/bake_maps",
+    "skills/camera_frame",
+    "skills/check_export",
+    "skills/env_report",
+    "skills/export_asset",
+    "skills/kit_check",
+    "skills/mesh_stats",
+    "skills/qa_check",
+    "skills/render_batch",
+    "skills/review_shots",
+    "skills/rig_check",
+    "skills/scatter",
+    "skills/scene_mood",
+    "skills/terrain",
+    "skills/texel_density",
+    "skills/uv_pack",
+  ].map((id) => [id, SWEEP]),
+);
 
 /** The argument that names the .blend for the scripts that open it themselves. */
 export const SCENE_FLAG = "blend";

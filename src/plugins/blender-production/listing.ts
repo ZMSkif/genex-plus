@@ -25,21 +25,22 @@ const MESSAGE = {
   },
   Saves: "delivers the edited scene as a new .blend unless save is false",
   CanSave: "keeps no scene unless save is true",
-  Untested: "not yet run inside Genex: check what it makes with particular care",
+  Untested: "nobody has checked its results inside Genex: check what it makes with particular care",
   OneTool: "Pass tool for one tool's arguments before its first run.",
 } as const;
 
 /** How many tools there are to run. */
 export const toolCount = () => Object.keys(POLICY).length;
 
-/** The mark of a tool no test has run in a real Blender. */
-const untestedMark = (id: string) => (PROVEN.has(id) ? {} : { untested: MESSAGE.Untested });
+/** When the tool's result was last looked at, or the mark of one nobody has checked. */
+const provenMark = (id: string) =>
+  Object.hasOwn(PROVEN, id) ? { proven: PROVEN[id] } : { untested: MESSAGE.Untested };
 
 /** Every tool with its purpose, or one pack's. */
 export function listTools(pack: string) {
   if (pack && !PACKS.some((known) => known === pack)) throw new Error(MESSAGE.UnknownPack(pack));
   const ids = Object.keys(POLICY).filter((id) => !pack || id.startsWith(`${pack}/`));
-  const tools = ids.map((id) => ({ id, purpose: CATALOG[id]?.purpose, ...untestedMark(id) }));
+  const tools = ids.map((id) => ({ id, purpose: CATALOG[id]?.purpose, ...provenMark(id) }));
   return { tools, next: MESSAGE.OneTool };
 }
 
@@ -49,12 +50,14 @@ function describeOption(id: string, flag: string, option: ToolOption) {
   const words = POLICY[id]?.words?.[flag];
   const rule = POLICY[id]?.patterns?.[flag]?.[1];
   const choices = POLICY[id]?.choices?.[flag];
+  const help = POLICY[id]?.explained?.[flag];
   const isAskedOutput = POLICY[id]?.outputs?.[flag] !== undefined;
   const { nargs, type, ...rest } = option;
   return {
     type: isAskedOutput ? "switch" : type,
     ...(nargs === undefined ? {} : { list: typeof nargs === "number" ? nargs : true }),
     ...rest,
+    ...(help ? { help } : {}),
     ...(choices ? { choices } : {}),
     ...(files ? { files: files.join(", ") } : {}),
     ...(words ? { or: words.join(", ") } : {}),
@@ -72,10 +75,11 @@ export function describeTool(id: string) {
   return {
     id,
     purpose: tool.purpose,
-    ...untestedMark(id),
+    ...provenMark(id),
     scene: MESSAGE.Scene[policy.scene],
     ...(policy.saves === undefined ? {} : { [SAVE_FLAG]: keeps }),
     arguments: Object.fromEntries(options),
+    ...(policy.oneOf ? { needs: policy.oneOf[1] } : {}),
     ...(policy.refused ? { refused: policy.refused } : {}),
   };
 }

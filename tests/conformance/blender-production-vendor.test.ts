@@ -62,7 +62,7 @@ describe("Blender Production's vendored skills", () => {
       for (const flag of Object.keys(options)) limited.add(flag);
     }
     for (const flag of Object.keys(NUMBER_LIMITS)) assert.ok(limited.has(flag), `some tool has --${flag}`);
-    for (const id of PROVEN) assert.ok(id in POLICY, id);
+    for (const id of Object.keys(PROVEN)) assert.ok(id in POLICY, id);
   });
 
   it("reach the built package unchanged, every script in the file a job is handed", async () => {

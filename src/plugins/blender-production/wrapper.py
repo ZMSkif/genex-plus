@@ -19,6 +19,7 @@ import errno
 import io
 import json
 import os
+import re
 import runpy
 import secrets
 import shutil
@@ -38,6 +39,11 @@ MAX_LINE_CHARS = 400
 MAX_REPORT_BYTES = 64 * 1024  # a JSON file this small is also answered in the result
 COLLECTION_OF = {"ARMATURE": "RIG_DEF", "EMPTY": "SOCKETS"}  # where `sort` puts what is no mesh
 COLLIDER_PREFIXES = ("COL_", "UCX_", "UBX_", "USP_", "UCP_")
+BONE_SHAPES = "glTF_not_exported"   # the collection Blender's glTF importer keeps its bone shape in
+LOD = re.compile(r"_LOD[1-9]\d*$")
+LOD_ZERO = re.compile(r"_LOD0$")
+# A path into this job's own folders as a saved .blend spells it, from the .blend's folder.
+RELATIVE = re.compile(r"//(?:\.\.[\\/])+(?:out|game)[\\/]")
 
 started = time.time()
 sys.dont_write_bytecode = True
@@ -131,16 +137,47 @@ def sort_into_collections():
         collection.objects.link(ob)
 
 
+def without_bone_shapes(import_asset):
+    """The shared import, less the two-metre ball the glTF importer adds to draw bones as.
+
+    It is a mesh like any other to a tool: it was measured, drawn in silhouettes and sorted into LOW.
+    """
+    def clean(path):
+        before = set(bpy.data.objects)
+        finished = import_asset(path)
+        kept = bpy.data.collections.get(BONE_SHAPES)
+        shapes = [ob for ob in kept.objects if ob not in before] if kept else []
+        for rig in [ob for ob in bpy.data.objects if ob.type == "ARMATURE"]:
+            for bone in rig.pose.bones:
+                if bone.custom_shape and bone.custom_shape in shapes:
+                    bone.custom_shape = None
+        for shape in shapes:
+            bpy.data.objects.remove(shape)
+        if kept and not kept.objects:
+            bpy.data.collections.remove(kept)
+        return finished
+
+    return clean
+
+
+def select_nothing():
+    """A tool given no objects takes the selected ones first: what was selected when the file was saved is no choice."""
+    for ob in bpy.context.view_layer.objects:
+        ob.select_set(False)
+
+
 def open_scene(file, sort, scratch):
     """Start from the file, or from nothing. Answers the .blend a tool that opens its own file should open."""
     if file and file.lower().endswith(".blend"):
         bpy.ops.wm.open_mainfile(filepath=file, load_ui=False, use_scripts=False)
+        select_nothing()
         return file
     bpy.ops.wm.read_factory_settings(use_empty=True)
     if not file:
         return None
     import _bpyx
     _bpyx.import_asset(file)
+    select_nothing()
     if not sort:
         return file
     sort_into_collections()
@@ -152,11 +189,49 @@ def open_scene(file, sort, scratch):
 def forget_stored_scripts():
     """Rigify runs a text block the file itself names when it generates a rig: no file may bring one."""
     import addon_utils
-    addon_utils.enable("rigify")
+    # Rigify reads its own preferences while it starts: without default_set there are none, and it stops half-way.
+    if addon_utils.enable("rigify", default_set=True) is None:
+        raise RuntimeError("Rigify, which comes with Blender, did not start")
     dropped = [a.name for a in bpy.data.armatures if getattr(a, "rigify_finalize_script", None)]
     for name in dropped:
         bpy.data.armatures[name].rigify_finalize_script = None
     return [f"{name}: the Rigify script stored in the file was left out" for name in dropped]
+
+
+def rest_skins():
+    """Switch every Armature modifier off; answers each mesh's, by the name its LODs start with.
+
+    make_lods applies the source's modifiers to its copies and clears them: with the armature among
+    them an LOD held the pose of the moment and no longer followed the rig.
+    """
+    skins = {}
+    for ob in bpy.context.scene.objects:
+        for modifier in ob.modifiers:
+            if modifier.type == "ARMATURE" and modifier.object and modifier.show_viewport:
+                modifier.show_viewport = False
+                skins.setdefault(LOD_ZERO.sub("", ob.name), []).append((ob, modifier.name, modifier.object))
+    return skins
+
+
+def give_skins(skins):
+    """Switch the Armature modifiers on again, and give each LOD its source's."""
+    for found in skins.values():
+        for ob, name, _ in found:
+            ob.modifiers[name].show_viewport = True
+    for lod in [ob for ob in bpy.context.scene.objects if ob.type == "MESH" and LOD.search(ob.name)]:
+        if any(modifier.type == "ARMATURE" for modifier in lod.modifiers):
+            continue
+        for _, name, rig in skins.get(LOD.sub("", lod.name), []):
+            lod.modifiers.new(name, "ARMATURE").object = rig
+
+
+def colliders_in_ao():
+    """This bake's AO counts every mesh that renders, a collider around the model included."""
+    colliders = bpy.data.collections.get("COLLISION")
+    shading = [ob.name for ob in colliders.all_objects if ob.type == "MESH" and not ob.hide_render] if colliders else []
+    if not shading:
+        return []
+    return [f"{', '.join(shading)} renders, so an AO map made here is dark where it covers the model: bake AO with skills/bake_maps, which leaves other meshes out"]
 
 
 def run_tool(script, argv):
@@ -212,10 +287,11 @@ def without_folders(value, folders):
         return [without_folders(item, folders) for item in value]
     if not isinstance(value, str):
         return value
+    cut = RELATIVE.sub("", value)
     for folder in folders:
         for spelled in (folder, folder.replace("\\", "/")):
-            value = value.replace(spelled + os.sep, "").replace(spelled + "/", "")
-    return value
+            cut = cut.replace(spelled + os.sep, "").replace(spelled + "/", "")
+    return value if cut == value else cut.replace("\\", "/")
 
 
 def written(folder):
@@ -271,9 +347,13 @@ def work(request, toolbox, staged, slots):
     lay_out(request["inputs"], staged, game)
     script = unpack(toolbox, request["script"], os.path.join(scratch, "tool"))
     sys.path.insert(0, os.path.dirname(script))
+    import _bpyx
+    _bpyx.import_asset = without_bone_shapes(_bpyx.import_asset)
     at = lambda file: os.path.join(game, *file.split("/"))  # noqa: E731
     scene = open_scene(at(request["open"]) if request["open"] else None, request["sort"], scratch)
     warnings = forget_stored_scripts() if request["tool"] == "skills/rigify_build" else []
+    warnings += colliders_in_ao() if request["tool"] == "image-to-3d/bake_maps" else []
+    skins = rest_skins() if request["tool"] == "skills/make_lods" else {}
 
     def argument(token):
         if isinstance(token, str):
@@ -287,6 +367,7 @@ def work(request, toolbox, staged, slots):
         return token.get("flag", "") + (target + ("" if not token["out"].endswith("/") or target.endswith(os.sep) else os.sep))
 
     code, said, log = run_tool(script, [argument(token) for token in request["argv"]])
+    give_skins(skins)   # before the scene is saved again below
     # The image-to-3d tools pass over a collection that is not there in silence: the backend says so.
     missing = [name for name in request["collections"] if name not in bpy.data.collections]
     warnings += pack_pictures(out)

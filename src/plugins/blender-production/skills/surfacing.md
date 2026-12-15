@@ -14,4 +14,7 @@ Read `overview` first: it says how a tool is run. Open the reference for the wor
 - Bake small first (`res` 512, few `samples`, `device` CPU), look at the result, then bake at the final
   size. A job ends after 5 minutes: ask for one map at a time when it does not fit.
 - Put the detailed and the light mesh into one scene with `genex/assemble` before baking.
+- `skills/bake_maps` bakes one light mesh from the detailed ones you name and keeps other meshes out of the AO:
+  prefer it. `image-to-3d/bake_maps` does a whole `LOW` collection: pass `match-by-name`, or every light mesh takes
+  its detail from every heavy one, and no AO there while a collider covers the model: it comes out black.
 - Look at every seam and at each place where two parts touch, up close, under a low light.

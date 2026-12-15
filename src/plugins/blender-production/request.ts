@@ -46,6 +46,7 @@ const MESSAGE = {
   PluginsOwn: (flag: string) =>
     `Leave ${flag} out: the plugin sets it (file names the scene, name the results, save keeps the scene).`,
   Refused: (flag: string, why: string) => `${flag} can't be used here: ${why}.`,
+  OneOf: (id: string, why: string) => `${id} needs something to work on: ${why}.`,
   Required: (id: string, flag: string) => `${id} needs the argument ${flag}.`,
   Switch: (flag: string) => `${flag} is a switch: pass true, or leave it out.`,
   Number: (flag: string, whole: boolean) => `${flag} takes ${whole ? "a whole number" : "a number"}.`,
@@ -251,6 +252,8 @@ export async function buildRequest(call: RunArguments, directory: string, stem: 
   for (const [flag, value] of Object.entries(values)) addArgument(building, flag, value);
   const forgotten = agentArguments(id).find((flag) => tool.options[flag]?.required && !(flag in values));
   if (forgotten) throw new Error(MESSAGE.Required(id, forgotten));
+  const [either, why] = policy.oneOf ?? [[], ""];
+  if (either.length && either.filter((flag) => flag in values).length !== 1) throw new Error(MESSAGE.OneOf(id, why));
   addPluginsOwn(building, values, stem, call.save);
   for (const file of call.inputs) building.files.push({ file, kinds: COMPANION_KINDS });
   return {

@@ -113,9 +113,12 @@ closed list: a tool runs with the arguments its own parser declares (`catalog.js
 game by real path, numbers within limits, and output paths the plugin sets; what could run other code
 or write elsewhere is refused (`export_asset --set`, text and file nodes of `gn_builder`). `run-tool`
 delivers `<name>-vNNN` files with a provenance record and overwrites nothing; `retrieve` reads a
-finished job again. `PROVEN` in `policy.ts` names the 8 tools the live test
-(`STUDIO_BLENDER_TESTS=1`, `blender-production-live.test.ts`) runs in a real Blender; the other 43
-are marked untested in `list-tools` and in their answers. The vendored texts stay unmodified and are
+finished job again. `PROVEN` in `policy.ts` names the 23 tools whose result somebody looked at after a
+run in a real Blender (5.3.0, 2026-12-15), not merely saw finish; `list-tools` gives that date, and the
+other 28 are marked untested there and in their answers. `blender-production-live.test.ts`
+(`STUDIO_BLENDER_TESTS=1`) runs the main path. `wrapper.py` mends what the shared scripts leave: it
+drops the bone shape the glTF importer adds, clears a file's stored selection, and gives skinned LODs
+their armature back. The vendored texts stay unmodified and are
 references of the plugin's own short skills, which map their commands to `run-tool`; the plugin's
 `character-production` skill holds the stages, the gates and the templates of a game's
 `docs/art/blender-profile.md` and production logs. `scripts/vendor-blender-production.ts` copies both

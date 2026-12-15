@@ -67,7 +67,7 @@ const MESSAGE = {
     `The scene has no collection ${names}, and this tool passes over a missing one in silence: nothing there was checked, so this is not a pass. Put the objects into the collections the tool reads (its collections, low or high argument).`,
   Next: "Paths are relative to the game. Look at every picture yourself. Numbers alone approve nothing: shape, deformation and motion need eyes from several angles, and the final look needs the person. Log the attempt in the game's production log. Godot tries to import every .blend inside its project: keep the source .blend files in a folder that holds an empty .gdignore file.",
   Untested:
-    "This tool has not been run inside Genex by its tests yet: check what it made with particular care, and say so in your report.",
+    "Nobody has checked this tool's results inside Genex yet: check what it made with particular care, and say so in your report.",
   Failed: "The check did not pass: fix what result and reports name, then run it again on the new version.",
 } as const;
 
@@ -143,7 +143,7 @@ async function runJob(ctx: PluginContext, request: WrapperRequest) {
 
 /** What the agent should know about a finished run before it trusts it. */
 function notesFor(tool: string, result: JobResult, pass: boolean | null): string[] {
-  const notes = PROVEN.has(tool) ? result.warnings : [...result.warnings, MESSAGE.Untested];
+  const notes = Object.hasOwn(PROVEN, tool) ? result.warnings : [...result.warnings, MESSAGE.Untested];
   if (result.missing.length) return [...notes, MESSAGE.MissingCollections(result.missing.join(", "))];
   return pass === false ? [...notes, MESSAGE.Failed] : notes;
 }

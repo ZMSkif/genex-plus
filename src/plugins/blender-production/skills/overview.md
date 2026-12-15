@@ -27,8 +27,9 @@ project profile names before you put them together.
 - Every tool works on a copy. Its results are new files, `<name>-v001`, `-v002` and so on, under `assets/blender-production/<job>/`, with a `-provenance.json` beside them. Pass the new `.blend` to the next tool, never the old one.
 - The scene and every output path belong to the plugin: leave `--blend`, `--out` and `--save` out. `save: false` keeps an edit from being stored.
 - A job may take 5 minutes and makes at most 31 files. Long clips go in parts (`frames`).
+- Name the `objects`. Left out, a tool takes every visible object of its kind, colliders and detailed meshes too.
 - `pass` is the tool's verdict. `notes` says when something was not covered: that is not a pass.
-- A tool marked `untested` in `list-tools` has not yet been run inside Genex: check what it made with particular care, and say so in your report.
+- `list-tools` gives each tool `proven`, the Blender and the day somebody checked its result inside Genex, or `untested`: check what an untested tool made with particular care, and say so in your report.
 
 **Never start Blender from a shell**, and never ask the person to run a script for you. The skills below
 were written for agents that do; in the person's own profile such a run can break their add-ons.

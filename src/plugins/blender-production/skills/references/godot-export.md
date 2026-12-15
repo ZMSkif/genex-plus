@@ -2,7 +2,7 @@
 
 1. Apply scale and rotation, and make sure the newest version passed `skills/qa_check`.
 2. `skills/export_asset` with `{"preset": "godot", "objects": ["SK_Hero", "Rig"]}`. Name the meshes **and** the
-   armature: what is not named is not exported. `batch: true` makes one file per object for a kit.
+   armature: what is not named is not exported. `batch: true` makes one file per topmost object for a kit: meshes on one rig stay together in the rig's file.
 3. `skills/check_export` on the same `file` with
    `{"file": "<the .glb>", "source-objects": ["SK_Hero"], "require": ["uv", "materials", "skin", "animation"], "frames": "1,12,24"}`:
    it compares sizes, materials and the moving vertices with the source.
