@@ -64,13 +64,16 @@ export type AddonRuns = (typeof AddonRuns)[keyof typeof AddonRuns];
 
 /**
  * What is known beyond `unknown`, with the reason. `background` is written here only after
- * `blender-addons-live.test.ts` ran the add-on in a real job; the rest was read in its code.
+ * `blender-addons-live.test.ts` ran the add-on in a real job, or `blender-clean-install-live.test.ts` ran its
+ * operators in a Blender without a window; the rest was read in its code.
  */
 const KNOWN: Readonly<Record<string, readonly [AddonRuns, string?]>> = {
   zeeks_auto_uv_unwrap: [AddonRuns.Background],
   lod_gen: [AddonRuns.Background],
   omi_physics_body_gltf_extension: [AddonRuns.Background],
   sprite_sheet_maker: [AddonRuns.Background],
+  cloudrig: [AddonRuns.Background],
+  mixamo_rig: [AddonRuns.Background],
   thebetterbaker: [AddonRuns.WindowOnly, "its bake runs on a window's timer; use skills/bake_maps"],
   paws_bakery: [AddonRuns.WindowOnly, "its bake runs on a window's timer; use skills/bake_maps"],
   goblend: [

@@ -301,6 +301,23 @@ describe("installing in the person's own Blender", () => {
     assert.deepEqual([stateOf(state, LOD).mine?.on, stateOf(state, UV).mine?.on], [true, false]);
   });
 
+  it("switches on an add-on that needs graphics with a second start, which gives Blender them", async () => {
+    const c = await computer({
+      command: async ({ args }) => {
+        if (args.includes("install-file")) return c.put(LOD);
+        await c.write(path.join(c.folder, "config/userpref.blend"), settingsWith([LOD]));
+      },
+    });
+    const state = await c.press(AddonAction.Install, [LOD], [LOD]);
+    assert.deepEqual(state.work?.failures, []);
+    assert.equal(stateOf(state, LOD).mine?.on, true);
+    const [, second] = c.starts;
+    assert.equal(c.starts.length, 2);
+    assert.deepEqual(second?.args.slice(0, 2), ["--background", "--python-expr"]);
+    assert.match(second?.args[2] ?? "", /gpu.*addon_enable\(module='bl_ext\.blender_org\.lod_gen'\).*save_userpref/);
+    assert.equal(second?.env.BLENDER_USER_RESOURCES, c.folder);
+  });
+
   it("says so when an add-on is installed and did not switch on, and still lets Genex remove it", async () => {
     const c = await computer({ command: async () => c.put(LOD) });
     const state = await c.press(AddonAction.Install, [LOD], [LOD]);

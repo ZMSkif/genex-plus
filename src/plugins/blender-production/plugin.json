@@ -1,7 +1,7 @@
 {
   "apiVersion": 3,
   "id": "blender-production",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "name": "Blender Production",
   "publisher": "ZMSkif (local)",
   "description": "Takes game models from a first shape to a checked export with Blender on this computer: cleanup, UVs, textures, rigs, animation, clothing, quality checks and game files. Runs scripts with Blender add-ons, which you add on its page from extensions.blender.org. For any Godot 4 game. No account or credits.",

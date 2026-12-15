@@ -2,7 +2,8 @@
 // from the official site, and the rig add-ons then rig a figure. It runs in a user folder of its own, made
 // empty and removed afterwards, so the person's Blender, its add-ons and settings are never touched and may be
 // open. Opt-in: STUDIO_BLENDER_TESTS=1 and STUDIO_BLENDER_INSTALL=1, Windows with Blender 5.3. It downloads
-// about 133 MB and starts one windowless Blender for each add-on and one more.
+// about 133 MB and starts one windowless Blender for each add-on and one more. Add-on ids in place of the 1,
+// with commas between them, install only those and rig nothing.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -21,7 +22,9 @@ import { tmpDir } from "../helpers/tmp.ts";
 
 const run = promisify(execFile);
 const PROGRAM = path.join(process.env.ProgramFiles ?? "", "Blender Foundation", "Blender 5.3", "blender.exe");
-const isAsked = process.env.STUDIO_BLENDER_TESTS === "1" && process.env.STUDIO_BLENDER_INSTALL === "1";
+const WANTED = process.env.STUDIO_BLENDER_INSTALL ?? "";
+const IDS = WANTED === "1" ? RECOMMENDED : WANTED.split(",").filter(Boolean);
+const isAsked = process.env.STUDIO_BLENDER_TESTS === "1" && IDS.length > 0;
 const isLive = process.platform === "win32" && isAsked && existsSync(PROGRAM);
 const INSTALL_TIMEOUT_MS = 40 * MINUTE_MS;
 const MARK = "RIGGED ";
@@ -80,7 +83,7 @@ interface State {
 }
 
 describe("a computer where nobody has set Blender up", { skip: !isLive && "opt-in" }, () => {
-  it("gets the whole set from one press, and the rig add-ons rig a figure", {
+  it("gets the set from one press, and the rig add-ons rig a figure", {
     timeout: INSTALL_TIMEOUT_MS,
   }, async (t) => {
     const home = await tmpDir("studio-clean-blender-");
@@ -101,21 +104,23 @@ describe("a computer where nobody has set Blender up", { skip: !isLive && "opt-i
     const act = (name: string, args: Record<string, unknown> = {}) =>
       (backend.action ?? assert.fail())(name, args, context as unknown as PluginContext) as Promise<State>;
 
-    let state = await act(AddonAction.Install, { ids: RECOMMENDED, on: RECOMMENDED });
+    let state = await act(AddonAction.Install, { ids: IDS, on: IDS });
     assert.equal(state.refusal, null);
     let told = 0;
     while (state.work?.active) {
       await wait(SECOND_MS);
       state = await act(AddonAction.State);
       const done = state.work?.done.length ?? 0;
-      if (done > told) t.diagnostic(`${done} of ${RECOMMENDED.length} installed`);
+      if (done > told) t.diagnostic(`${done} of ${IDS.length} installed`);
       told = done;
     }
     t.diagnostic(`failures: ${JSON.stringify(state.work?.failures)}`);
     const mine = new Map(state.addons.map((addon) => [addon.id, addon.mine]));
-    t.diagnostic(`not switched on: ${RECOMMENDED.filter((id) => !mine.get(id)?.on).join(", ") || "none"}`);
-    const missing = RECOMMENDED.filter((id) => !mine.get(id));
+    const missing = IDS.filter((id) => !mine.get(id));
     assert.deepEqual(missing, [], "installed");
+    const off = IDS.filter((id) => !mine.get(id)?.on);
+    assert.deepEqual(off, [], "switched on");
+    if (WANTED !== "1") return;
 
     const script = path.join(home, "rig.py");
     await writeFile(script, RIG);

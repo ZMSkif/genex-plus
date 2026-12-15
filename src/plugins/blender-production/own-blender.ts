@@ -188,8 +188,8 @@ function blenderEnv(folder: string): Record<string, string> {
 }
 
 /**
- * Run one of Blender's extension commands and compare the user folder with before. `mayLeave` names what
- * the command is there to remove.
+ * Start Blender without a window and compare the user folder with before. `mayLeave` names what
+ * it is there to remove.
  */
 async function change(
   own: OwnBlender,
@@ -202,7 +202,7 @@ async function change(
   const kept = await keepSettings(own, storage);
   const before = await readInstalled(own.folder);
   const wereOn = await enabledAddons(own.folder);
-  const { log } = await deps.start(own.program, [...COMMAND, ...args], blenderEnv(own.folder));
+  const { log } = await deps.start(own.program, args, blenderEnv(own.folder));
   const after = await readInstalled(own.folder);
   const lost = [
     ...[...before.addons].filter((name) => !after.addons.has(name) && !mayLeave.addons.has(name)),
@@ -223,10 +223,24 @@ const SWITCH_ON = "--enable";
 
 /** The command line that installs a checked archive, and switches the add-on on or leaves the settings alone. */
 export const installArgs = (archive: string, on: boolean) =>
-  ["install-file", on ? SWITCH_ON : KEEP_SETTINGS, "--repo", REPOSITORY, archive] as const;
+  [...COMMAND, "install-file", on ? SWITCH_ON : KEEP_SETTINGS, "--repo", REPOSITORY, archive] as const;
 /** The command line that removes one add-on; the settings change only to switch off one that is on. */
 export const removeArgs = (id: string, isOn: boolean) =>
-  ["remove", ...(isOn ? [] : [KEEP_SETTINGS]), `${REPOSITORY}.${id}`] as const;
+  [...COMMAND, "remove", ...(isOn ? [] : [KEEP_SETTINGS]), `${REPOSITORY}.${id}`] as const;
+
+/**
+ * The command line that switches on an installed add-on which draws as it starts: without a window Blender
+ * has no graphics until `gpu.init()`, and its own command never calls that. The id is a plain name (`ADDON_ID`).
+ */
+export const switchOnArgs = (id: string) => {
+  const steps = [
+    "import bpy, gpu",
+    "getattr(gpu, 'init', lambda: None)()",
+    `bpy.ops.preferences.addon_enable(module='bl_ext.${REPOSITORY}.${id}')`,
+    "bpy.ops.wm.save_userpref()",
+  ];
+  return ["--background", "--python-expr", steps.join("; ")] as const;
+};
 
 const NOTHING: Installed = { addons: new Set(), packages: new Set() };
 
@@ -245,6 +259,12 @@ export async function installInBlender(
   const { log } = await change(own, storage, deps, installArgs(archive, on), NOTHING);
   if ((await installedVersion(officialAddons(own.folder), id)) !== version)
     throw problem(AddonProblem.CommandFailed, { id, log });
+  return { isOn: (await switchedOn(own.folder, [id]))?.has(id) ?? null, log };
+}
+
+/** Try once more to switch on an installed add-on, with graphics. Answers as `installInBlender` does. */
+export async function switchOnInBlender(own: OwnBlender, storage: string, deps: OwnBlenderDeps, id: string) {
+  const { log } = await change(own, storage, deps, switchOnArgs(id), NOTHING);
   return { isOn: (await switchedOn(own.folder, [id]))?.has(id) ?? null, log };
 }
 

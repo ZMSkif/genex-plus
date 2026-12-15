@@ -23,6 +23,7 @@ import { rememberOthers } from "./other-addons.ts";
 import { MINUTE_MS } from "../../shared/duration.ts";
 import {
   installInBlender,
+  switchOnInBlender,
   type OwnBlender,
   type OwnBlenderDeps,
   ownBlender,
@@ -178,7 +179,9 @@ async function installCopy(context: DeskContext, deps: DeskDeps, own: OwnBlender
   const addon = { id, version: copy.version, archive, on };
   const { isOn, log } = await installInBlender(own, context.storage, deps, addon);
   await rememberInstalled(context.storage, own.folder, id, copy.version);
-  if (on && isOn === false && !isLibrary(id)) throw problem(AddonProblem.NotSwitchedOn, { log });
+  if (!on || isOn !== false || isLibrary(id)) return;
+  const again = await switchOnInBlender(own, context.storage, deps, id);
+  if (again.isOn === false) throw problem(AddonProblem.NotSwitchedOn, { log: again.log || log });
 }
 
 /** The desk: one per running backend. */
