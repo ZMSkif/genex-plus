@@ -36,6 +36,7 @@ import {
 } from "../../shared/plugins.ts";
 import { commandInterpreter, isCommandScript, quotedScriptLine } from "../command-launch.ts";
 import { isBelow, isInside } from "../paths.ts";
+import { isEnvName } from "./env-names.ts";
 import { OutputKept, type RunRequest, type RunResult, shellQuote } from "../spawn.ts";
 import { mixedPath } from "../windows-sandbox.ts";
 
@@ -48,22 +49,6 @@ const MAX_FOLDERS = 4;
 const MAX_ARGS = 32;
 const MAX_ARG_CHARS = 4096;
 const MAX_ENV = 16;
-const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
-/** Variables the sandbox and cmd.exe own, compared without case. */
-const RESERVED_ENV = new Set([
-  "PATH",
-  "PATHEXT",
-  "HOME",
-  "TMP",
-  "TEMP",
-  "TMPDIR",
-  "SYSTEMROOT",
-  "COMSPEC",
-  "USERPROFILE",
-  "APPDATA",
-  "LOCALAPPDATA",
-]);
-const RESERVED_ENV_PREFIXES = ["GENEX_", "MSYS", "SRT_"];
 /** A network share or a device path (`\\server\share`, `\\?\C:\`, `//server`): never a job's folder. */
 const NETWORK_PATH = /^(?:\\\\|\/\/)/;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this refuses
@@ -121,10 +106,6 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const isLine = (value: unknown, max: number): value is string =>
   typeof value === "string" && value.length > 0 && value.length <= max && !CONTROL.test(value);
-const isReservedEnv = (name: string) =>
-  RESERVED_ENV.has(name.toUpperCase()) || RESERVED_ENV_PREFIXES.some((prefix) => name.toUpperCase().startsWith(prefix));
-const isEnvName = (name: unknown): name is string =>
-  typeof name === "string" && ENV_NAME.test(name) && !isReservedEnv(name);
 
 /** Only an error's code (ENOENT, EACCES): its message names a path. */
 function errorCode(failure: unknown): string {

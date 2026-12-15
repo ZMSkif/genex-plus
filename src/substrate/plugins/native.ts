@@ -827,7 +827,10 @@ export class PluginNativeServices {
     invocation: NativeInvocation,
   ): Promise<void> {
     const binaryRoot = runtimeRoot(binary);
+    const env = Object.fromEntries((recipe.scratchEnv ?? []).map((name) => [name, path.join(dirs.scratch, name)]));
+    await Promise.all(Object.values(env).map((folder) => mkdir(folder)));
     const request = {
+      env,
       binary,
       binaryRoot,
       args: argv,

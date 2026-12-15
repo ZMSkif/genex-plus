@@ -358,6 +358,8 @@ export interface NativeProcessRequest {
   writePrefixes?: string[];
   denyRead: string[];
   gpu?: boolean;
+  /** Further variables, under the ones every job gets. */
+  env?: Record<string, string>;
   signal: AbortSignal;
   timeoutMs: number;
   maxOutputBytes: number;
@@ -554,7 +556,15 @@ export async function runNativeProcess(p: NativeProcessRequest): Promise<NativeP
   return new Promise<NativeProcessResult>((resolve, reject) => {
     const child = spawn("/usr/bin/sandbox-exec", ["-f", profile, p.binary, ...p.args], {
       cwd: p.cwd,
-      env: { HOME: home, TMPDIR: p.scratch, TMP: p.scratch, TEMP: p.scratch, PATH: JOB_PATH, LANG: "en_US.UTF-8" },
+      env: {
+        ...p.env,
+        HOME: home,
+        TMPDIR: p.scratch,
+        TMP: p.scratch,
+        TEMP: p.scratch,
+        PATH: JOB_PATH,
+        LANG: "en_US.UTF-8",
+      },
       detached: true,
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -586,7 +596,7 @@ export async function runSandboxedNativeProcess(
   const result = await sandbox.run({
     command,
     cwd: p.cwd,
-    env: { TMPDIR: p.scratch, TMP: p.scratch, TEMP: p.scratch },
+    env: { ...p.env, TMPDIR: p.scratch, TMP: p.scratch, TEMP: p.scratch },
     timeoutMs: p.timeoutMs,
     maxOutputBytes: p.maxOutputBytes,
     signal: p.signal,

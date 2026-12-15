@@ -1,7 +1,7 @@
 {
   "apiVersion": 3,
   "id": "blender",
-  "version": "1.9.3",
+  "version": "1.9.4",
   "name": "Local Blender",
   "publisher": "Studio",
   "description": "Model 3D assets with Blender on this computer. No account or credits.",
@@ -217,7 +217,8 @@
       "timeoutMs": 120000,
       "maxOutputBytes": 64000,
       "maxAssetBytes": 104857600,
-      "gpu": true
+      "gpu": true,
+      "scratchEnv": ["BLENDER_USER_RESOURCES"]
     },
     {
       "id": "transform",
@@ -276,7 +277,8 @@
       "timeoutMs": 120000,
       "maxOutputBytes": 64000,
       "maxAssetBytes": 104857600,
-      "gpu": true
+      "gpu": true,
+      "scratchEnv": ["BLENDER_USER_RESOURCES"]
     },
     {
       "id": "compose",
@@ -384,7 +386,8 @@
       "timeoutMs": 120000,
       "maxOutputBytes": 64000,
       "maxAssetBytes": 104857600,
-      "gpu": true
+      "gpu": true,
+      "scratchEnv": ["BLENDER_USER_RESOURCES"]
     }
   ],
   "workerTypes": [

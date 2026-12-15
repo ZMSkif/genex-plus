@@ -4477,6 +4477,11 @@ stages only declared project input files; the child receives no full-project rea
 `timeoutMs` is 1,000–300,000 milliseconds. `maxOutputBytes` retains the last 1–256,000 bytes
 of each process log stream; it does not limit asset files. `maxAssetBytes` limits the combined
 declared generated files to 1–104,857,600 bytes. Delivery additionally enforces `assetLimits`.
+`scratchEnv` names up to 8 variables the host points at a fresh folder of the job's own each, before
+the program starts: Blender's `BLENDER_USER_RESOURCES`, so that nothing a job does in Blender's user
+folder reaches the person's (a script that resets Blender empties its add-ons' packages there). A name
+the host sets (`PATH`, `HOME`, `APPDATA`) or that steers a runtime or the linker (`NODE_*`, `PYTHON*`,
+`LD_*`, `DYLD_*`, `GIT_*`) is refused (`isScratchVariable` in `env-names.ts`).
 Set `gpu: true` for GPU rendering, including Blender EEVEE; it permits GPU services and the
 runtime's own Metal cache, which the job may also hand to Metal's shader compiler as a read-write
 sandbox extension (no other folder): the compiler builds Metal's shader module there, and without

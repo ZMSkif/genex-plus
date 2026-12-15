@@ -208,6 +208,7 @@
   "tests/conformance/native-platform-candidates.test.ts",
   "tests/conformance/native-policy.test.ts",
   "tests/conformance/native-sandbox.test.ts",
+  "tests/conformance/native-scratch-env.test.ts",
   "tests/conformance/native-updates.test.ts",
   "tests/conformance/native-zip.test.ts",
   "tests/conformance/notifications.test.ts",
