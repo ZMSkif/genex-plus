@@ -197,6 +197,22 @@ describe("a worker's picture", () => {
         verdict: WorkerVerdict.Used,
       }),
       logged(CustomEvent.WorkerFinished, { workerId: poolWorkerId("w2"), title: "Look at it", state: WorkerEnd.Done }),
+      logged(CustomEvent.WorkerStarted, {
+        workerId: poolWorkerId("w3"),
+        title: "Open a pull request",
+        isolation: WorkerIsolation.Copy,
+      }),
+      logged(CustomEvent.WorkerFinished, {
+        workerId: poolWorkerId("w3"),
+        title: "Open a pull request",
+        state: WorkerEnd.Done,
+      }),
+      logged(CustomEvent.WorkerFinished, {
+        workerId: poolWorkerId("w3"),
+        title: "Open a pull request",
+        verdict: WorkerVerdict.Used,
+        elsewhere: true,
+      }),
     ];
     const graph = buildRunGraph(events) as RunGraph;
     const rows = partRows(graph, null);
@@ -204,6 +220,7 @@ describe("a worker's picture", () => {
     assert.equal(stepWord(empty, graph.active), "Nothing made");
     assert.equal(empty.onLine, false, "nothing of it to stand on the line with");
     assert.equal(stepWord(stepOf(rows, worker(2)), graph.active), "Done", "a reader changes nothing by design");
+    assert.equal(stepWord(stepOf(rows, worker(3)), graph.active), "Done", "its work went out on its own");
   });
 });
 

@@ -170,8 +170,8 @@ export interface WorkerStartedPayload extends RunScope {
  * A worker's end (`worker_finished`: `state`, why it stopped as the harness's text for the lead and
  * as the code the app words (`stopCode`), its first sentence, whether it delivered work to hand
  * back, and `inGame` when it finished work it wrote in place in the game folder), or the lead's
- * later verdict on it (`verdict`, `note`, and `merged` when its work was added to the game), a
- * second record without `state`. Every field optional.
+ * later verdict on it (`verdict`, `note`, `merged` when its work was added to the game, `elsewhere`
+ * when that work went out on its own, such as a pull request), a second record without `state`. Every field optional.
  */
 export interface WorkerFinishedPayload extends RunScope {
   workerId?: string;
@@ -185,6 +185,7 @@ export interface WorkerFinishedPayload extends RunScope {
   verdict?: WorkerVerdict;
   note?: string | null;
   merged?: boolean;
+  elsewhere?: boolean;
   turn?: string;
   at?: string;
 }

@@ -572,6 +572,7 @@ describe("why a worker stopped short, on its card", () => {
     verdict: null,
     note: null,
     merged: false,
+    elsewhere: false,
     startedSeq: null,
     settledSeq: null,
     startedAt: null,

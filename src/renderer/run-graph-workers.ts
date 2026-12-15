@@ -44,6 +44,8 @@ export interface WorkerInfo {
   note: string | null;
   /** its work is in the game: the lead added it, or it wrote it there in place and finished; a later verdict never clears it */
   merged: boolean;
+  /** the lead used its work, and that work went out on its own (a pull request it opened) */
+  elsewhere: boolean;
   /** its latest start's place in the log; null when no start of it is on the page */
   startedSeq: number | null;
   /** the place in the log of its last record, its end or the lead's word on it; null while it works */
@@ -110,6 +112,7 @@ function emptyInfo(): WorkerInfo {
     verdict: null,
     note: null,
     merged: false,
+    elsewhere: false,
     startedSeq: null,
     settledSeq: null,
     startedAt: null,
@@ -200,6 +203,7 @@ function foldVerdict(node: FacetNode, info: WorkerInfo, payload: Payload): void 
   // Added by the lead, or written in place by the worker itself: either way its work is in the game,
   // and a rejection after that takes nothing out, as on the worker's chat line.
   if (payload.merged === true || payload.inGame === true) info.merged = true;
+  if (payload.elsewhere === true) info.elsewhere = true;
   // A worker the lead did not use stopped there, for the lead's reason.
   if (verdict === WorkerVerdict.Rejected && info.note && !info.merged) node.stoppedBecause = info.note;
 }

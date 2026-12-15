@@ -320,6 +320,7 @@ describe("workers on the graph", () => {
       verdict: null,
       note: null,
       merged: false,
+      elsewhere: false,
       startedSeq: 3,
       settledSeq: 5,
       startedAt: physicsStarted.created_at,

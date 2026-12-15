@@ -170,7 +170,11 @@ describe("the worker pool", { timeout: TEST_TIMEOUT_MS }, () => {
     assert.equal((await shell("git rev-parse HEAD", repo)).stdout.trim(), head, "nothing merged");
     assert.equal(existsSync(copy), false, "its copy goes");
     const ends = host.appended.filter((row) => row.type === CustomEvent.WorkerFinished);
-    assert.deepEqual([ends.at(-1)?.payload.verdict, ends.at(-1)?.payload.merged ?? false], [WorkerVerdict.Used, false]);
+    const verdict = ends.at(-1)?.payload;
+    assert.deepEqual(
+      [verdict?.verdict, verdict?.merged ?? false, verdict?.elsewhere],
+      [WorkerVerdict.Used, false, true],
+    );
   });
 
   it("a verdict stands once given, and work that went into the game can no longer be rejected", async () => {

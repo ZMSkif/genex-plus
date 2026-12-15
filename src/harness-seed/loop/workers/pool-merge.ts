@@ -119,7 +119,7 @@ async function dirtyOverlap(state: PoolState, commit: string): Promise<string[]>
  * What a verdict came to: the lead's answer, whether the verdict stands (a merge that failed leaves
  * none), and whether the worker's work was merged into the lead's folder.
  */
-type Marked = { text: string; settled: boolean; merged?: boolean };
+type Marked = { text: string; settled: boolean; merged?: boolean; elsewhere?: boolean };
 
 /**
  * Merge a copy worker's commit into the lead's folder: merged, or why not, with the files. The look
@@ -192,7 +192,7 @@ async function markCopy(
   }
   if (went === WorkWent.Elsewhere) {
     await removeCopy(state, record);
-    return { text: POOL_WORDS.elsewhere(record.id), settled: true };
+    return { text: POOL_WORDS.elsewhere(record.id), settled: true, elsewhere: true };
   }
   const commit = await commitCopy(state, record);
   if (!commit) {
@@ -232,14 +232,15 @@ export async function markWorker(state: PoolState, args: AnyRecord): Promise<str
   if (marked.settled) record.verdict = verdict;
   if (marked.settled && hasText(args.note)) record.note = clip(args.note.trim(), CLIP_DETAIL);
   await persist(state);
-  if (marked.settled) await recordVerdict(state, record, marked.merged === true);
+  if (marked.settled) await recordVerdict(state, record, marked);
   return marked.text;
 }
 
-/** The lead's verdict on the chat's log, a second end record of the worker: added to the game when merged. */
-function recordVerdict(state: PoolState, record: WorkerRecord, merged: boolean): Promise<void> {
+/** The lead's verdict on the chat's log, a second end record of the worker, and where its used work went. */
+function recordVerdict(state: PoolState, record: WorkerRecord, marked: Marked): Promise<void> {
   const { id, title, verdict, note } = record;
   if (!verdict) return Promise.resolve();
-  const worker = { workerId: poolWorkerId(id), title, verdict, note: note ?? null, merged };
+  const { merged, elsewhere } = marked;
+  const worker = { workerId: poolWorkerId(id), title, verdict, note: note ?? null, merged, elsewhere };
   return recordWorkerFinished(eventScope(state, record), worker, state.scope.clock.now());
 }

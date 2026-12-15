@@ -517,12 +517,12 @@ function workerPicture(
 /**
  * A worker that finished, changed nothing and delivered nothing: no files handed back, nothing of
  * it in the game, no asset it asked for made. A reader changes nothing by design and is never one,
- * nor is one whose work the lead used where it went (a pull request): nothing of that comes back here.
+ * nor is one whose work went out on its own (a pull request): nothing of that comes back here.
  */
 function madeNothing(facet: FacetNode, made: Delivery[]): boolean {
   const worker = facet.worker;
   if (worker?.ended !== WorkerEnd.Done || worker.isolation === WorkerIsolation.Read) return false;
-  if (worker.verdict === WorkerVerdict.Used) return false;
+  if (worker.elsewhere) return false;
   return !facet.delivered && !worker.merged && made.length === 0;
 }
 

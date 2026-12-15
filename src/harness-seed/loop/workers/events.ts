@@ -62,6 +62,8 @@ export interface WorkerFinish {
   verdict?: WorkerVerdict;
   note?: string | null;
   merged?: boolean;
+  /** Its used work went out on its own (a pull request the worker opened): nothing of it came back. */
+  elsewhere?: boolean;
 }
 
 /** A pool worker's id in its records: apart from every id a lead names itself. */
@@ -141,6 +143,7 @@ export function workerFinishedPayload(scope: WorkerEventScope, worker: WorkerFin
     ...(worker.verdict ? { verdict: worker.verdict } : {}),
     ...(hasText(worker.note) ? { note: worker.note } : {}),
     ...(worker.merged ? { merged: true } : {}),
+    ...(worker.elsewhere ? { elsewhere: true } : {}),
     ...(turn ? { turn } : {}),
     at: new Date(at).toISOString(),
   };

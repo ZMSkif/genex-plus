@@ -218,7 +218,8 @@ describe("the chat-workers dev fixture", () => {
     assert.deepEqual(
       cardRows(events, loopGame.name, graph.runId).map((row) => [row.title, row.mark, row.status]),
       [
-        ["Study the web game", PartMark.Next, BUILD_CHECKLIST_WORDS.done],
+        // Flipped: a worker that finished stood under the waiting mark, and is ticked now.
+        ["Study the web game", PartMark.Done, BUILD_CHECKLIST_WORDS.done],
         ["Port the car", PartMark.Added, BUILD_CHECKLIST_WORDS.added],
         ["Build the track", PartMark.Working, BUILD_CHECKLIST_WORDS.working],
       ],
