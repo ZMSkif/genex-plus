@@ -165,12 +165,6 @@ export default {
     "Un shooter arcade donde tus balas rebotan en las paredes",
   "A new build is ready to play.": "Hay un build nuevo listo para jugar.",
   "A new build is ready — reload to play it": "Hay un build nuevo: recarga para jugarlo",
-  "A new version is downloading. Genex offers the relaunch when it's ready.":
-    "Se está descargando una nueva versión. Genex te ofrecerá reiniciar cuando esté lista.",
-  "A new version of Genex is downloaded. Click to restart now, or it installs the next time you quit.":
-    "Ya se descargó una nueva versión de Genex. Haz clic para reiniciar ahora, o se instalará la próxima vez que salgas.",
-  "A new version of Genex is downloading.": "Se está descargando una nueva versión de Genex.",
-  "A new version of Genex is ready and may fix this.": "Hay una nueva versión de Genex lista que puede solucionarlo.",
   "A night-vision security camera, its timestamp burned in":
     "Una cámara de seguridad con visión nocturna y la hora grabada encima",
   "A ninja who can only move when the music plays": "Un ninja que solo puede moverse cuando suena la música",
@@ -1324,7 +1318,6 @@ export default {
   "Download Blender {version} (about {size}) for Studio. The Blender you have stays as it is.":
     "Descarga Blender {version} (unos {size}) para Studio. El Blender que tienes queda como está.",
   "Download Bonsai 2 to build locally": "Descarga Bonsai 2 para crear en local",
-  "Download Genex {version}": "Descargar Genex {version}",
   "Download a local model": "Descargar un modelo local",
   "Download cancelled. Verified files and resumable partials are retained.":
     "Descarga cancelada. Se conservan los archivos verificados y las partes que se pueden reanudar.",
@@ -1333,7 +1326,6 @@ export default {
     "Descárgala desde la página de la versión e instálala sobre la actual.",
   "Download luau-lsp, selene and StyLua from GitHub (about {megabytes} MB) for checking this game's scripts?":
     "¿Descargar luau-lsp, selene y StyLua de GitHub (unos {megabytes} MB) para revisar los scripts de este juego?",
-  "Download the new Genex": "Descargar el nuevo Genex",
   "Download the packages this game needs": "Descargar los paquetes que necesita este juego",
   "Download {model}": "Descargar {model}",
   "Downloaded for the agent to read": "Descargado para que el agente lo lea",
@@ -1640,7 +1632,6 @@ export default {
   "Genex color tokens or VS Code UI colors": "Tokens de color de Genex o colores de interfaz de VS Code",
   "Genex connects to servers on this computer or your local network. For a hosted API, use OpenRouter or OpenCode.":
     "Genex se conecta a servidores en este equipo o en tu red local. Para una API alojada, usa OpenRouter u OpenCode.",
-  "Genex couldn't check for updates.": "Genex no pudo buscar actualizaciones.",
   "Genex couldn't download Roblox's installer. Check the connection and press Get Roblox Studio again.":
     "Genex no pudo descargar el instalador de Roblox. Revisa la conexión y vuelve a pulsar Obtener Roblox Studio.",
   "Genex couldn't download the Luau checks. Check the connection and press Add Luau checks again.":
@@ -1729,18 +1720,11 @@ export default {
     "Genex inicia aquí un historial de Git para que puedas deshacer cualquier cambio.",
   "Genex terms updated": "Términos de Genex actualizados",
   "Genex terms, section 4": "Términos de Genex, sección 4",
-  "Genex the new version is available.": "Hay una nueva versión de Genex disponible.",
-  "Genex the new version is ready to install.": "La nueva versión de Genex está lista para instalarse.",
   "Genex tokens or VS Code JSON/JSONC. UI colors only; missing colors use Genex defaults.":
     "Tokens de Genex o JSON/JSONC de VS Code. Solo colores de la interfaz; los que falten usan los de Genex.",
   "Genex took back what it set up in Roblox Studio and left {count, plural, one {# file} other {# files}} changed since as they are.":
     "Genex deshizo lo que había configurado en Roblox Studio y dejó tal cual {count, plural, one {# archivo que cambió} other {# archivos que cambiaron}} desde entonces.",
   "Genex took back what it set up in Roblox Studio.": "Genex deshizo lo que había configurado en Roblox Studio.",
-  "Genex update is available.": "Hay una actualización de Genex disponible.",
-  "Genex update is ready to install.": "La actualización de Genex está lista para instalarse.",
-  "Genex updates with your system.": "Genex se actualiza con tu sistema.",
-  "Genex updates with your system: Software Updater, apt or dnf.":
-    "Genex se actualiza con tu sistema: Software Updater, apt o dnf.",
   "Genex uses your own Studio.": "Genex usa tu propio Studio.",
   "Genex will add its addon to the project ({where}/addons/genex: a script that sleeps unless Genex starts the game, and an editor plugin that saves your open scenes before a save point and reloads them after a Rewind), list them in project.godot, write bin/play (starts the game for Genex) and mark the game in studio.json, so Genex's computer tool, playtesters and judges can play it. A Genex file you changed is kept beside the new one as .mine.":
     "Genex añadirá su addon al proyecto ({where}/addons/genex: un script que no hace nada salvo que Genex inicie el juego, y un plugin del editor que guarda tus escenas abiertas antes de un punto de guardado y las recarga tras retroceder), los registrará en project.godot, escribirá bin/play (inicia el juego para Genex) y marcará el juego en studio.json, para que la herramienta de control del equipo, los testers y los jueces de Genex puedan jugarlo. Si cambiaste un archivo de Genex, se guarda junto al nuevo como .mine.",
@@ -1749,13 +1733,6 @@ export default {
     "Genex pondrá r.RayTracing=False en el Config/DefaultEngine.ini de {name}. En Mac, Unreal 5.8 puede fallar mientras renderiza un juego con trazado de rayos detrás de otra app. Lumen sigue iluminando el nivel por software, y puedes volver a activar el trazado de rayos en Project Settings. Unreal aplica el cambio la próxima vez que se inicia.",
   "Genex will take back what it added to {name}: its plugin entries, the MCP server start-up lines and the Genex editor helper. Anything else you changed stays.":
     "Genex quitará lo que añadió a {name}: sus entradas de plugins, las líneas de arranque del servidor MCP y el módulo de Genex para el editor. Todo lo demás que cambiaste se queda.",
-  "Genex {version} is available": "Genex {version} está disponible",
-  "Genex {version} is available.": "Genex {version} está disponible.",
-  "Genex {version} is downloaded. Click to restart now, or it installs the next time you quit.":
-    "Genex {version} ya se descargó. Haz clic para reiniciar ahora, o se instalará la próxima vez que salgas.",
-  "Genex {version} is ready and may fix this.": "Genex {version} está listo y puede que lo solucione.",
-  "Genex {version} is ready to install.": "Genex {version} está listo para instalarse.",
-  "Genex {version} is the latest version.": "Genex {version} es la versión más reciente.",
   "Genex's folder for the Luau checks isn't a plain folder, so Genex wrote nothing.":
     "La carpeta de Genex para las comprobaciones de Luau no es una carpeta normal, así que Genex no escribió nada.",
   "Get Godot": "Descargar Godot",
@@ -2038,8 +2015,6 @@ export default {
   "It ended before it could write up the build.": "Terminó antes de poder redactar el resumen del build.",
   "It finishes its own setup the first time it opens.": "Termina su propia configuración la primera vez que se abre.",
   "It hasn't started yet.": "Todavía no ha empezado.",
-  "It installs when you relaunch; Genex tells you when it's ready.":
-    "Se instalará al reiniciar; Genex te avisará cuando esté lista.",
   "It is on and stays on: its new code runs as soon as it loads, and each of its tools asks you again before it runs.":
     "Está activado y seguirá así: su código nuevo se ejecuta en cuanto se carga, y cada una de sus herramientas te volverá a preguntar antes de ejecutarse.",
   "It isn’t on this Mac any more. Install it again.": "Ya no está en este Mac. Vuelve a instalarlo.",
@@ -4115,7 +4090,6 @@ export default {
   "This build doesn't check for updates.": "Esta versión no busca actualizaciones.",
   "This build is your game now": "Este build ahora es tu juego",
   "This build is your game now — open Live to play it.": "Este build ya es tu juego. Abre Live para jugarlo.",
-  "This build of Genex doesn't check for updates.": "Esta versión de Genex no busca actualizaciones.",
   "This build of Genex doesn’t include its license files.":
     "Esta versión de Genex no incluye sus archivos de licencia.",
   "This build of Genex has build metrics sharing removed.":
@@ -4499,8 +4473,6 @@ export default {
     "Instrucciones de Studio actualizadas. Los resultados en juegos futuros aún no se han verificado.",
   "Updated {when}": "Actualizado {when}",
   Updates: "Actualizaciones",
-  "Updates to Genex {version}": "Actualiza a Genex {version}",
-  "Updates to the new version of Genex": "Actualiza a la nueva versión de Genex",
   "Updating Claude Code…": "Actualizando Claude Code…",
   "Updating Codex…": "Actualizando Codex…",
   "Updating plugins…": "Actualizando plugins…",
@@ -4621,7 +4593,6 @@ export default {
   Watching: "Observando",
   Web: "Web",
   "Web game": "Juego web",
-  Website: "Sitio web",
   "Weekly limit": "Límite semanal",
   "Weekly · all models": "Semanal · todos los modelos",
   "Weekly · connected apps": "Semanal · apps conectadas",
@@ -7364,8 +7335,47 @@ export default {
     "No tienes suficientes créditos de Genex para este presupuesto.",
   "{n, plural, one {{shown} credit} other {{shown} credits}}":
     "{n, plural, one {{shown} crédito} other {{shown} créditos}}",
+  "A new version is downloading. Genex Plus offers the relaunch when it's ready.":
+    "Se está descargando una nueva versión. Genex Plus te ofrecerá reiniciar cuando esté lista.",
+  "A new version of Genex Plus is downloaded. Click to restart now, or it installs the next time you quit.":
+    "Ya se descargó una nueva versión de Genex Plus. Haz clic para reiniciar ahora, o se instalará la próxima vez que salgas.",
+  "A new version of Genex Plus is downloading.": "Se está descargando una nueva versión de Genex Plus.",
+  "A new version of Genex Plus is ready and may fix this.":
+    "Hay una nueva versión de Genex Plus lista que puede solucionarlo.",
+  "Agents: {names}": "Agentes: {names}",
   "an AI judge": "un juez de IA",
+  Autosave: "Guardado automático",
   "Full window": "Ventana completa",
   "Back to the full Genex window, with the game beside the chat":
     "Vuelve a la ventana completa de Genex, con el juego junto al chat",
+  "compactions: {count}": "compactaciones: {count}",
+  "context {percent}%": "contexto {percent} %",
+  "Done, the lead hasn't used it yet": "Listo, el agente principal aún no lo ha usado",
+  "Download Genex Plus {version}": "Descargar Genex Plus {version}",
+  "Download the new Genex Plus": "Descargar el nuevo Genex Plus",
+  "Fork by ZMSkif, based on Genex": "Fork de ZMSkif, basado en Genex",
+  "Genex Plus {version} is available": "Genex Plus {version} está disponible",
+  "Genex Plus {version} is available.": "Genex Plus {version} está disponible.",
+  "Genex Plus {version} is downloaded. Click to restart now, or it installs the next time you quit.":
+    "Genex Plus {version} ya se descargó. Haz clic para reiniciar ahora, o se instalará la próxima vez que salgas.",
+  "Genex Plus {version} is ready and may fix this.": "Genex Plus {version} está listo y puede que lo solucione.",
+  "Genex Plus {version} is ready to install.": "Genex Plus {version} está listo para instalarse.",
+  "Genex Plus {version} is the latest version.": "Genex Plus {version} es la versión más reciente.",
+  "Genex Plus couldn't check for updates.": "Genex Plus no pudo buscar actualizaciones.",
+  "Genex Plus update is available.": "Hay una actualización de Genex Plus disponible.",
+  "Genex Plus update is ready to install.": "La actualización de Genex Plus está lista para instalarse.",
+  "Genex Plus updates with your system: Software Updater, apt or dnf.":
+    "Genex Plus se actualiza con tu sistema: Software Updater, apt o dnf.",
+  "Genex Plus updates with your system.": "Genex Plus se actualiza con tu sistema.",
+  "It installs when you relaunch; Genex Plus tells you when it's ready.":
+    "Se instalará al reiniciar; Genex Plus te avisará cuando esté lista.",
+  "Original Genex": "Genex original",
+  "The lead: {line}": "Agente principal: {line}",
+  "This build of Genex Plus doesn't check for updates.": "Esta versión de Genex Plus no busca actualizaciones.",
+  "under 1 min": "menos de 1 min",
+  "Updated to {version}": "Actualizado a {version}",
+  "Updates to Genex Plus {version}": "Actualiza a Genex Plus {version}",
+  "Updates to the new version of Genex Plus": "Actualiza a la nueva versión de Genex Plus",
+  "What it says": "Qué dice",
+  "What's new": "Novedades",
 } satisfies LocaleCatalog;

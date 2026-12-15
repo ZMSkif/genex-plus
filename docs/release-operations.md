@@ -235,8 +235,10 @@ dev with its tag. A publishing `release.yml` refuses to build Linux packages whi
 is down, because every new install points apt or dnf at it. Never lose or replace the key without a
 release that ships the new public key first: installs trust only the key their package wrote. Settings → About and the app menu's Check for Updates ask on demand. Squirrel.Mac
 runs one check at a time, the download inside it, so a check asked meanwhile answers from the
-running one (downloading), and the hourly checks stop once a version is downloaded: asked again,
-the release CDN answers 304 and Electron forgets the update. Copies built before the switch
+running one (downloading), and there the hourly checks stop once a version is downloaded: asked again,
+the release CDN answers 304 and Electron forgets the update. Squirrel.Windows can be asked again
+(`looksPastDownload`): a Windows copy goes on looking hourly and on demand past a downloaded version,
+so one relaunch reaches the newest release, and a check that finds nothing keeps the waiting one. Copies built before the switch
 (every `-rc` so far) never check: their users reinstall from a release.
 
 Rules for every release, because each mistake strands installed copies:

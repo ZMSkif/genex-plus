@@ -133,13 +133,6 @@ export default {
   "An arcade shooter where your bullets bounce off the walls": "弾が壁で跳ね返るアーケードシューティング",
   "A new build is ready to play.": "新しいビルドをプレイできます。",
   "A new build is ready — reload to play it": "新しいビルドができました。再読み込みでプレイできます",
-  "A new version is downloading. Genex offers the relaunch when it's ready.":
-    "新しいバージョンをダウンロード中です。準備ができたら、Genexが再起動を案内します。",
-  "A new version of Genex is downloaded. Click to restart now, or it installs the next time you quit.":
-    "Genexの新しいバージョンをダウンロードしました。クリックすると今すぐ再起動します。しなくても、次に終了したときにインストールされます。",
-  "A new version of Genex is downloading.": "Genexの新しいバージョンをダウンロードしています。",
-  "A new version of Genex is ready and may fix this.":
-    "Genexの新しいバージョンの準備ができました。これで直るかもしれません。",
   "A night-vision security camera, its timestamp burned in": "タイムスタンプが焼き付いた、暗視モードの防犯カメラ",
   "A ninja who can only move when the music plays": "音楽が鳴っているときだけ動ける忍者",
   "A one-button game about a whale jumping out of the ocean": "海から飛び出すクジラのワンボタンゲーム",
@@ -1271,7 +1264,6 @@ export default {
   "Download Blender {version} (about {size}) for Studio. The Blender you have stays as it is.":
     "Studio用にBlender {version}（約{size}）をダウンロードしてください。今のBlenderはそのまま残ります。",
   "Download Bonsai 2 to build locally": "ローカルでつくるにはBonsai 2をダウンロード",
-  "Download Genex {version}": "Genex {version}をダウンロード",
   "Download a local model": "ローカルモデルをダウンロード",
   "Download cancelled. Verified files and resumable partials are retained.":
     "ダウンロードをキャンセルしました。検証済みのファイルと再開できる途中データは残してあります。",
@@ -1280,7 +1272,6 @@ export default {
     "リリースページからダウンロードして、このバージョンに上書きインストールしてください。",
   "Download luau-lsp, selene and StyLua from GitHub (about {megabytes} MB) for checking this game's scripts?":
     "このゲームのスクリプトをチェックするために、luau-lsp、selene、StyLuaをGitHubからダウンロードしますか？（約{megabytes} MB）",
-  "Download the new Genex": "新しいGenexをダウンロード",
   "Download the packages this game needs": "このゲームに必要なパッケージをダウンロード",
   "Download {model}": "{model}をダウンロード",
   "Downloaded for the agent to read": "エージェントが読めるようにダウンロードしました",
@@ -1585,7 +1576,6 @@ export default {
   "Genex color tokens or VS Code UI colors": "GenexのカラートークンかVS CodeのUIカラー",
   "Genex connects to servers on this computer or your local network. For a hosted API, use OpenRouter or OpenCode.":
     "Genexが接続できるのは、このコンピューターかローカルネットワーク上のサーバーです。ホスティングされたAPIには、OpenRouterかOpenCodeを使ってください。",
-  "Genex couldn't check for updates.": "Genexはアップデートを確認できませんでした。",
   "Genex couldn't download Roblox's installer. Check the connection and press Get Roblox Studio again.":
     "GenexはRobloxのインストーラーをダウンロードできませんでした。接続を確認して、もう一度「Roblox Studioを入手」を押してください。",
   "Genex couldn't download the Luau checks. Check the connection and press Add Luau checks again.":
@@ -1678,18 +1668,11 @@ export default {
     "GenexがここでGit履歴を始めるので、どの変更も元に戻せます。",
   "Genex terms updated": "Genexの規約が更新されました",
   "Genex terms, section 4": "Genex 利用規約 第4条",
-  "Genex the new version is available.": "Genexの新しいバージョンが利用できます。",
-  "Genex the new version is ready to install.": "Genexの新しいバージョンをインストールする準備ができました。",
   "Genex tokens or VS Code JSON/JSONC. UI colors only; missing colors use Genex defaults.":
     "GenexのトークンかVS CodeのJSON/JSONCに対応しています。UIの色のみで、足りない色はGenexのデフォルトを使います。",
   "Genex took back what it set up in Roblox Studio and left {count, plural, one {# file} other {# files}} changed since as they are.":
     "GenexはRoblox Studioでセットアップした内容を元に戻し、その後に変更された{count, plural, other {#個のファイル}}はそのままにしました。",
   "Genex took back what it set up in Roblox Studio.": "GenexはRoblox Studioでセットアップした内容を元に戻しました。",
-  "Genex update is available.": "Genexのアップデートがあります。",
-  "Genex update is ready to install.": "Genexのアップデートをインストールできます。",
-  "Genex updates with your system.": "Genexはシステムと一緒にアップデートされます。",
-  "Genex updates with your system: Software Updater, apt or dnf.":
-    "Genexはシステム経由でアップデートされます（Software Updater、apt、dnf）。",
   "Genex uses your own Studio.": "Genexはあなた自身のStudioを使います。",
   "Genex will add its addon to the project ({where}/addons/genex: a script that sleeps unless Genex starts the game, and an editor plugin that saves your open scenes before a save point and reloads them after a Rewind), list them in project.godot, write bin/play (starts the game for Genex) and mark the game in studio.json, so Genex's computer tool, playtesters and judges can play it. A Genex file you changed is kept beside the new one as .mine.":
     "Genexはプロジェクトにアドオンを追加し（{where}/addons/genex：Genexがゲームを起動しない限り休止しているスクリプトと、セーブポイントの前に開いているシーンを保存し、巻き戻しのあとで再読み込みするエディタープラグイン）、それらをproject.godotに登録し、bin/play（Genex用にゲームを起動）を書き出し、studio.jsonでゲームに印を付けます。これでGenexのコンピューター操作ツール、テストプレイヤー、審査員がゲームをプレイできます。あなたが変更したGenexのファイルは、新しいファイルの横に.mineとして残ります。",
@@ -1698,13 +1681,6 @@ export default {
     "Genexは{name}のConfig/DefaultEngine.iniにr.RayTracing=Falseを設定します。Macでは、Unreal 5.8が別のアプリの裏でレイトレーシングのゲームを描画中にクラッシュすることがあります。Lumenはソフトウェアでレベルのライティングを続けます。レイトレーシングはProject Settingsでオンに戻せます。変更はUnrealの次回起動時に反映されます。",
   "Genex will take back what it added to {name}: its plugin entries, the MCP server start-up lines and the Genex editor helper. Anything else you changed stays.":
     "Genexは{name}に追加したもの（プラグインの項目、MCPサーバーの起動設定、Genexエディターヘルパー）を取り除きます。それ以外にあなたが変更した内容はそのまま残ります。",
-  "Genex {version} is available": "Genex {version}が利用できます",
-  "Genex {version} is available.": "Genex {version}が利用できます。",
-  "Genex {version} is downloaded. Click to restart now, or it installs the next time you quit.":
-    "Genex {version}をダウンロードしました。クリックすると今すぐ再起動します。しなくても、次に終了したときにインストールされます。",
-  "Genex {version} is ready and may fix this.": "Genex {version}の準備ができました。これで直るかもしれません。",
-  "Genex {version} is ready to install.": "Genex {version}をインストールする準備ができました。",
-  "Genex {version} is the latest version.": "Genex {version}は最新バージョンです。",
   "Genex's folder for the Luau checks isn't a plain folder, so Genex wrote nothing.":
     "Luauチェック用のGenexのフォルダーが通常のフォルダーではないため、Genexは何も書き込みませんでした。",
   "Get Godot": "Godotを入手",
@@ -1987,8 +1963,6 @@ export default {
   "It ended before it could write up the build.": "ビルドのまとめを書く前に終了しました。",
   "It finishes its own setup the first time it opens.": "初めて開いたときに、自分でセットアップを完了します。",
   "It hasn't started yet.": "まだ始まっていません。",
-  "It installs when you relaunch; Genex tells you when it's ready.":
-    "再起動するとインストールされます。準備ができたらGenexがお知らせします。",
   "It is on and stays on: its new code runs as soon as it loads, and each of its tools asks you again before it runs.":
     "オンのままになります。新しいコードは読み込まれるとすぐに実行され、各ツールは実行前にもう一度確認します。",
   "It isn’t on this Mac any more. Install it again.": "このMacにはもうありません。もう一度インストールしてください。",
@@ -4064,7 +4038,6 @@ export default {
   "This build is your game now": "このビルドが今のゲームになりました",
   "This build is your game now — open Live to play it.":
     "このビルドが今のゲームです。「ライブ」を開いてプレイしましょう。",
-  "This build of Genex doesn't check for updates.": "このビルドのGenexはアップデートを確認しません。",
   "This build of Genex doesn’t include its license files.":
     "このGenexのビルドにはライセンスファイルが含まれていません。",
   "This build of Genex has build metrics sharing removed.":
@@ -4451,8 +4424,6 @@ export default {
     "Studioの指示を更新しました。今後のゲームでの結果はまだ検証されていません。",
   "Updated {when}": "{when}に更新",
   Updates: "アップデート",
-  "Updates to Genex {version}": "Genex {version}にアップデート",
-  "Updates to the new version of Genex": "Genexの新しいバージョンにアップデート",
   "Updating Claude Code…": "Claude Codeをアップデート中…",
   "Updating Codex…": "Codexをアップデート中…",
   "Updating plugins…": "プラグインをアップデート中…",
@@ -4571,7 +4542,6 @@ export default {
   Watching: "様子を見ています",
   Web: "Web",
   "Web game": "Webゲーム",
-  Website: "Webサイト",
   "Weekly limit": "週間上限",
   "Weekly · all models": "週間上限 · すべてのモデル",
   "Weekly · connected apps": "週間上限 · 連携アプリ",
@@ -7270,8 +7240,48 @@ export default {
     "クレジットで支払うにはGenexアカウントのメールを確認して、もう一度試してください。",
   "You don’t have enough Genex credits for this budget.": "この予算にはGenexのクレジットが足りません。",
   "{n, plural, one {{shown} credit} other {{shown} credits}}": "{n, plural, other {{shown}クレジット}}",
+  "A new version is downloading. Genex Plus offers the relaunch when it's ready.":
+    "新しいバージョンをダウンロード中です。準備ができたら、Genex Plusが再起動を案内します。",
+  "A new version of Genex Plus is downloaded. Click to restart now, or it installs the next time you quit.":
+    "Genex Plusの新しいバージョンをダウンロードしました。クリックすると今すぐ再起動します。しなくても、次に終了したときにインストールされます。",
+  "A new version of Genex Plus is downloading.": "Genex Plusの新しいバージョンをダウンロードしています。",
+  "A new version of Genex Plus is ready and may fix this.":
+    "Genex Plusの新しいバージョンの準備ができました。これで直るかもしれません。",
+  "Agents: {names}": "エージェント: {names}",
   "an AI judge": "AIジャッジ",
+  Autosave: "自動保存",
   "Full window": "ウィンドウ全体",
   "Back to the full Genex window, with the game beside the chat":
     "Genex のウィンドウ全体に戻ります。チャットの横にゲームが表示されます",
+  "compactions: {count}": "圧縮: {count}",
+  "context {percent}%": "コンテキスト {percent}%",
+  "Done, the lead hasn't used it yet": "完了。メインエージェントはまだ使っていません",
+  "Download Genex Plus {version}": "Genex Plus {version}をダウンロード",
+  "Download the new Genex Plus": "新しいGenex Plusをダウンロード",
+  "Fork by ZMSkif, based on Genex": "ZMSkifによるフォーク、Genexがベース",
+  "Genex Plus {version} is available": "Genex Plus {version}が利用できます",
+  "Genex Plus {version} is available.": "Genex Plus {version}が利用できます。",
+  "Genex Plus {version} is downloaded. Click to restart now, or it installs the next time you quit.":
+    "Genex Plus {version}をダウンロードしました。クリックすると今すぐ再起動します。しなくても、次に終了したときにインストールされます。",
+  "Genex Plus {version} is ready and may fix this.":
+    "Genex Plus {version}の準備ができました。これで直るかもしれません。",
+  "Genex Plus {version} is ready to install.": "Genex Plus {version}をインストールする準備ができました。",
+  "Genex Plus {version} is the latest version.": "Genex Plus {version}は最新バージョンです。",
+  "Genex Plus couldn't check for updates.": "Genex Plusはアップデートを確認できませんでした。",
+  "Genex Plus update is available.": "Genex Plusのアップデートがあります。",
+  "Genex Plus update is ready to install.": "Genex Plusのアップデートをインストールできます。",
+  "Genex Plus updates with your system: Software Updater, apt or dnf.":
+    "Genex Plusはシステム経由でアップデートされます（Software Updater、apt、dnf）。",
+  "Genex Plus updates with your system.": "Genex Plusはシステムと一緒にアップデートされます。",
+  "It installs when you relaunch; Genex Plus tells you when it's ready.":
+    "再起動するとインストールされます。準備ができたらGenex Plusがお知らせします。",
+  "Original Genex": "元のGenex",
+  "The lead: {line}": "メインエージェント: {line}",
+  "This build of Genex Plus doesn't check for updates.": "このビルドのGenex Plusはアップデートを確認しません。",
+  "under 1 min": "1分未満",
+  "Updated to {version}": "{version}にアップデートしました",
+  "Updates to Genex Plus {version}": "Genex Plus {version}にアップデート",
+  "Updates to the new version of Genex Plus": "Genex Plusの新しいバージョンにアップデート",
+  "What it says": "エージェントの発言",
+  "What's new": "新機能",
 } satisfies LocaleCatalog;

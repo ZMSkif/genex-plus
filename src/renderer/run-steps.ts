@@ -215,6 +215,7 @@ export function headline(text: string): string {
 
 export function stepName(node: IterationNode): string {
   const asked = node.fix?.what ?? node.move?.what ?? null;
+  if (node.auto) return t("Autosave");
   if (asked) return headline(asked);
   return node.iteration === 1 ? t("First build") : t("Small fixes");
 }
@@ -515,13 +516,19 @@ function workerPicture(
 
 /**
  * A worker that finished, changed nothing and delivered nothing: no files handed back, nothing of
- * it in the game, no asset it asked for made. A reader changes nothing by design and is never one.
+ * it in the game, no asset it asked for made. A reader changes nothing by design and is never one,
+ * nor is one whose work the lead used where it went (a pull request): nothing of that comes back here.
  */
 function madeNothing(facet: FacetNode, made: Delivery[]): boolean {
   const worker = facet.worker;
   if (worker?.ended !== WorkerEnd.Done || worker.isolation === WorkerIsolation.Read) return false;
+  if (worker.verdict === WorkerVerdict.Used) return false;
   return !facet.delivered && !worker.merged && made.length === 0;
 }
+
+/** Whether a worker finished its task and made nothing to add, and the lead did not reject it. */
+export const finishedEmpty = ({ state, worker }: Step): boolean =>
+  state === StepState.NotInBuild && worker?.ended === WorkerEnd.Done && worker.verdict !== WorkerVerdict.Rejected;
 
 /** Whether the run can still add work kept from a stopped try: it goes on, or it is paused. */
 export function runMayStillAdd(graph: RunGraph): boolean {

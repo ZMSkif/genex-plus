@@ -191,6 +191,19 @@ export const modelBase = (id: string): string => id.replace(VARIANT_SUFFIX, "");
 const versionText = (lineage: Lineage): string =>
   lineage.minor ? `${lineage.major}.${lineage.minor}` : String(lineage.major);
 
+/**
+ * A model's name read from its provider id alone, for a record that kept no label: "Opus 5.5" for
+ * `claude-opus-5-5[1m]`, "GPT-6.3 Astra" for `gpt-6.3-astra`; an id that cannot be read stays as it is.
+ */
+export function modelNameOfId(engine: string, id: string): string {
+  const base = modelBase(id);
+  const lineage = lineageOf(engine, { id: base, label: base });
+  if (!lineage) return base;
+  const family = lineage.family.charAt(0).toUpperCase() + lineage.family.slice(1);
+  if (engine === EngineId.Codex) return [`GPT-${versionText(lineage)}`, family].filter(Boolean).join(" ");
+  return `${family} ${versionText(lineage)}`;
+}
+
 const isNewer = (a: Lineage, b: Lineage): boolean => a.major > b.major || (a.major === b.major && a.minor > b.minor);
 
 const sameVersion = (a: Lineage, b: Lineage): boolean => a.major === b.major && a.minor === b.minor;

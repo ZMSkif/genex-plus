@@ -26,6 +26,7 @@ import { NotificationsMenu } from "./NotificationsMenu.tsx";
 import { SidebarPluginUpdates } from "./SidebarPluginUpdates.tsx";
 import { GenexTermsLine } from "./plugins/genex/GenexTermsLine.tsx";
 import { AgentsStartLine } from "./AgentsStartLine.tsx";
+import { SidebarUpdatedLine } from "./SidebarUpdatedLine.tsx";
 import type { PluginUpdate } from "../state/plugins.ts";
 import type { Notice } from "../notifications.ts";
 import type { LaunchInSidebar } from "../state/launch.ts";
@@ -38,7 +39,7 @@ import { usePeopleSync } from "../play/use-people-sync.ts";
 import { PlayRecent } from "../play/PlayRecent.tsx";
 import { PlaySwitch } from "../play/PlaySwitch.tsx";
 import { SidebarFriends } from "../play/SidebarFriends.tsx";
-import { useAgentsStart, useGenexReviewLines, usePeople, usePlay, useShallow } from "../state/hooks.ts";
+import { useAgentsStart, useGenexReviewLines, usePeople, usePlay, useShallow, useUpdate } from "../state/hooks.ts";
 import { type ReviewLineView, reviewLineView } from "./plugins/genex/review-line-view.ts";
 import { PlayPage } from "../state/play.ts";
 import { besideRemix, remixCovers, remixShare } from "../play/remix-model.ts";
@@ -296,11 +297,13 @@ function SidebarFooter({
   const pluginsWait = pluginUpdates.length > 0 || updatingPlugins;
   const genexTerms = usePeople((s) => s.genexTermsPending);
   const agentsFailed = useAgentsStart((s) => s.failure !== null);
-  const waiting = Boolean(update) || pluginsWait || genexTerms || agentsFailed;
+  const updated = useUpdate((s) => s.updatedTo !== null);
+  const waiting = [update, pluginsWait, genexTerms, agentsFailed, updated].some(Boolean);
   if (!waiting) return null;
   return (
     <div className="sidebar-footer">
       <AgentsStartLine />
+      <SidebarUpdatedLine />
       <GenexTermsLine />
       {pluginsWait && (
         <SidebarPluginUpdates
@@ -515,6 +518,7 @@ function SidebarTop(props: Props & { studio: ConversationRecord | undefined; har
           onClick={press(NavItem.Home, onHome)}
         >
           <GenexLogo className="brand sidebar-wordmark" />
+          <span className="sidebar-plus">Plus</span>
         </button>
         <PlaySwitch playing={playOpen} onChange={(play) => onPlayMode(play, PlayModeVia.Switch)} />
       </div>

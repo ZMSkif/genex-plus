@@ -2433,6 +2433,18 @@ export const BUILD_CHECKLIST_WORDS = {
   },
   /** The row that stands for the workers whose work is not in the build: pressing it shows them. */
   leftOut: (count: number) => t("{count, plural, other {# left out}}", { count }),
+  /** How long a step took, once its minutes are known. */
+  took: (minutes: number) => (minutes < 1 ? t("under 1 min") : spanWords(minutes)),
+  /** The workers the lead started in a step, in its details. */
+  workers: (names: string) => t("Agents: {names}", { names }),
+} as const;
+
+/** One agent of a run in a line (`run-agent.ts`). */
+export const RUN_AGENT_WORDS = {
+  context: (percent: number) => t("context {percent}%", { percent }),
+  compactions: (count: number) => t("compactions: {count}", { count }),
+  /** The lead's line, over the plan. */
+  lead: (line: string) => t("The lead: {line}", { line }),
 } as const;
 
 /** A finished build's one line in the chat and on Builds: which version of the game it is now. */
@@ -2449,6 +2461,7 @@ export const workersOnIt = (count: number): string =>
 export const WORKER_CALLS_WORDS = {
   worked: (time: string) => t("At work for {time}", { time }),
   latest: t("Latest steps"),
+  said: t("What it says"),
 };
 
 export const LEAD_WORDS = {
@@ -2537,6 +2550,8 @@ export const BUILD_LINE_WORDS = {
   leadsOwn: t("The main agent's own changes"),
   /** A merged worker's status on the build line: in that build, not yet the game. */
   addedToBuild: t("Added to your build"),
+  /** A worker that finished, while the lead may still use what it made. */
+  handedBack: t("Done, the lead hasn't used it yet"),
   problems: t("What the check found"),
   finding: {
     not_loaded: t("The page did not load."),
@@ -3099,11 +3114,15 @@ export const UPDATE_WORDS = {
   restarting: t("Relaunching…"),
   /** The button's tooltip: the version a relaunch installs. */
   hint: (version: string | null) =>
-    version ? t("Updates to Genex {version}", { version }) : t("Updates to the new version of Genex"),
+    version ? t("Updates to Genex Plus {version}", { version }) : t("Updates to the new version of Genex Plus"),
   /** Linux: a newer release to download and install over this one. */
   download: (version: string | null) =>
-    version ? t("Download Genex {version}", { version }) : t("Download the new Genex"),
+    version ? t("Download Genex Plus {version}", { version }) : t("Download the new Genex Plus"),
   downloadHint: t("Opens the release page"),
+  /** The line after an update, until the person answers it. */
+  updatedTo: (version: string) => t("Updated to {version}", { version }),
+  whatsNew: t("What's new"),
+  dismiss: t("Dismiss"),
 } as const;
 
 /** The sidebar's plugin updates line and its list, while installed plugins have newer versions waiting (`state/plugins.ts`). */
@@ -3172,34 +3191,38 @@ export const FEEDBACK_WORDS = {
 /** Settings → About: the running version and Check for Updates (`panels/AboutSection.tsx`). */
 export const ABOUT_WORDS = {
   tab: t("About"),
-  product: "Genex",
-  version: (version: string) => `Genex ${version}`,
+  product: "Genex Plus",
+  byline: t("Fork by ZMSkif, based on Genex"),
+  version: (version: string) => `Genex Plus ${version}`,
   check: t("Check for Updates"),
   checking: t("Checking…"),
   current: t("You're on the latest version."),
-  downloading: t("A new version is downloading. Genex offers the relaunch when it's ready."),
+  downloading: t("A new version is downloading. Genex Plus offers the relaunch when it's ready."),
   ready: (version: string | null) =>
     typeof version === "string"
-      ? t("Genex {version} is ready to install.", { version })
-      : t("Genex update is ready to install."),
+      ? t("Genex Plus {version} is ready to install.", { version })
+      : t("Genex Plus update is ready to install."),
   available: (version: string | null) =>
-    typeof version === "string" ? t("Genex {version} is available.", { version }) : t("Genex update is available."),
+    typeof version === "string"
+      ? t("Genex Plus {version} is available.", { version })
+      : t("Genex Plus update is available."),
   off: t("This build doesn't check for updates."),
-  system: t("Genex updates with your system: Software Updater, apt or dnf."),
+  system: t("Genex Plus updates with your system: Software Updater, apt or dnf."),
   failed: t("Couldn't check for updates. Check your connection and try again."),
   restart: t("Relaunch to update"),
   download: t("Download"),
   tagline: t("The desktop app to build & publish games with AI"),
   versionLine: (version: string | null) => (version ? t("Version {version}", { version }) : t("Development build")),
   updates: t("Updates"),
-  website: t("Website"),
+  whatsNew: t("What's new"),
+  website: t("Original Genex"),
   source: t("Source code"),
   licenses: t("Licenses"),
   copy: t("Copy version info"),
   copied: t("Copied"),
   /** What Copy version info puts on the clipboard, and the line beside it. */
   info: (version: string | null, platform: string, arch: string) =>
-    `Genex ${version ?? t("development build")} · ${PLATFORM_NAMES[platform] ?? platform} · ${arch}`,
+    `Genex Plus ${version ?? t("development build")} · ${PLATFORM_NAMES[platform] ?? platform} · ${arch}`,
 } as const;
 
 /** Platforms by the names people know them by. */
@@ -4820,8 +4843,8 @@ export const SANDBOX_SETUP_WORDS = {
   update: {
     ready: (version: string | null) =>
       version
-        ? t("Genex {version} is ready and may fix this.", { version })
-        : t("A new version of Genex is ready and may fix this."),
+        ? t("Genex Plus {version} is ready and may fix this.", { version })
+        : t("A new version of Genex Plus is ready and may fix this."),
   },
 } as const;
 

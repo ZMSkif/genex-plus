@@ -3,10 +3,11 @@ import { cleanBuildTitle } from "./build-title.ts";
 import { SessionActivityRole } from "./chat-activity.ts";
 import { compareIds } from "./compare-ids.ts";
 import { LoopProfile } from "./project-facts.ts";
-import { CustomEvent, DELEGATED_PREFIX } from "./custom-events.ts";
+import { CustomEvent, DELEGATED_PREFIX, LEAD_PART } from "./custom-events.ts";
 import { EventKind, type EventEnvelope } from "./event-log.ts";
 import { t } from "./i18n.ts";
 import { isWorkerEnd, WorkerVerdict } from "./workers.ts";
+import { isWorkerOfGraph } from "./run-graph-events.ts";
 import {
   ExecutionStatus,
   executionActivity,
@@ -18,10 +19,11 @@ import {
   type RunExecution,
   RunState,
   type RunWorked,
+  workedMs,
 } from "./run-state.ts";
 type Row = Record<string, any>;
 
-/** How many of the lead's latest lines a summary keeps. */
+/** How many of the lead's latest lines a summary keeps, for the run and for each of its save points. */
 const LEAD_LINES_KEPT = 5;
 /** The longest one lead line a summary keeps, in characters; a longer one is cut with an ellipsis. */
 const LEAD_LINE_MAX = 240;
@@ -51,6 +53,28 @@ export interface RunAttempt {
   label?: string;
   /** Genex took that save point between the lead's turns (an autosave), not the lead. */
   auto?: boolean;
+  /** When the lead made that save point. */
+  at?: string;
+  /** How long the run had worked by that save point, in ms, pauses aside; absent while its start is unknown. */
+  workedMs?: number;
+  /** What the lead said on the way to that save point, its latest lines, oldest first. */
+  said?: LeadLine[];
+}
+/**
+ * One agent of a run, as its sessions' context readings tell: the lead or a worker, the model it
+ * runs on, how full its context is, and how many times it was compacted. Null is unknown.
+ */
+export interface RunAgent {
+  /** `LEAD_PART` for the lead, else the worker's id. */
+  id: string;
+  engine: string | null;
+  /** The model that answered, as the provider names it. */
+  model: string | null;
+  /** The newest reading; null before one, and after a compaction until the next. */
+  promptTokens: number | null;
+  contextWindow: number | null;
+  /** How many times its sessions were compacted in this run. */
+  compactions: number;
 }
 export interface RunTask {
   id: string;
@@ -68,6 +92,9 @@ export interface RunTask {
   added?: boolean;
   /** The lead's verdict left its newest worker's work out of the game (`rejected`, and nothing of it went in). */
   rejected?: boolean;
+  /** When its first worker started, and how long its workers have worked; absent for a part with no start record. */
+  startedAt?: string;
+  worked?: RunWorked;
 }
 /**
  * Who established an interaction result (`run_interaction_evidence.source`). Wire values: the
@@ -149,6 +176,8 @@ export interface RunSummary {
   steps?: string[];
   /** What the lead said and planned in its own words; absent until it has said something. */
   lead?: RunLead;
+  /** The run's agents that reported a context reading, the lead among them; absent before one. */
+  agents?: RunAgent[];
   graphEvents?: EventEnvelope[];
   /** Index in the run's graph events where `graphEvents` starts; absent or 0 means all of them. */
   graphEventsFrom?: number;
@@ -266,6 +295,9 @@ interface Summarizing {
   operations: Set<string>;
   evidence: Map<string, RunEvidence>;
   execution: RunExecution | null;
+  agents: Map<string, RunAgent>;
+  /** The lead's lines since its last save point. */
+  saying: LeadLine[];
 }
 
 /** One of the run's own custom records, as the readers see it. */
@@ -407,8 +439,26 @@ const readDirectorWorker: RecordReader = (run, { payload, workerId }) => {
     });
 };
 
+/** A save point the lead made: when, how long the run had worked by then, and what it said on the way. */
+function readSavePoint(run: Summarizing, attempt: RunAttempt, at: string): void {
+  if (attempt.at) return;
+  if (!attempt.label || attempt.auto) return;
+  attempt.at = at;
+  const { worked } = run.result;
+  if (worked) attempt.workedMs = workedMs(worked, Date.parse(at));
+  if (run.saying.length) attempt.said = run.saying;
+  run.saying = [];
+}
+
+/** A round's own name, and whether Genex saved it itself. */
+function readLabel(attempt: RunAttempt, payload: Row): void {
+  const label = string(payload.label);
+  if (label) attempt.label = label;
+  if (payload.auto === true) attempt.auto = true;
+}
+
 /** A facet's (or the plain build's) round: started, or finished with its outcome. */
-const readRound: RecordReader = (run, { event_type, payload, workerId }) => {
+const readRound: RecordReader = (run, { event, event_type, payload, workerId }) => {
   const hasWorker = workerId !== null || event_type === CustomEvent.RunIteration;
   if (!hasWorker || typeof payload.iteration !== "number") return;
   const w = workerRow(run, workerId ?? BUILD_WORKER);
@@ -427,9 +477,8 @@ const readRound: RecordReader = (run, { event_type, payload, workerId }) => {
   attempt.evaluation = judged ? outcome : null;
   attempt.state = outcome === RoundOutcome.Stopped ? "stopped" : "done";
   attempt.reason = string(payload.reason);
-  const label = string(payload.label);
-  if (label) attempt.label = label;
-  if (payload.auto === true) attempt.auto = true;
+  readLabel(attempt, payload);
+  if (workerId === LEAD_PART) readSavePoint(run, attempt, event.created_at);
   readSteps(run.result, payload);
 };
 
@@ -544,9 +593,12 @@ const readInteractionEvidence: RecordReader = (run, { event, event_type, payload
 };
 
 /** A worker of Genex's one model started (or resumed): a part at work. */
-const readWorkerStarted: RecordReader = (run, { payload, workerId }) => {
+const readWorkerStarted: RecordReader = (run, { event, payload, workerId }) => {
   if (!workerId) return;
   const w = workerRow(run, workerId);
+  w.startedAt ??= event.created_at;
+  // Started again with no end on record: when it stopped is unknown, so that stretch counts for nothing.
+  w.worked = { ms: w.worked?.ms ?? 0, since: event.created_at };
   w.title = string(payload.title) ?? w.title;
   w.state = "running";
   // A worker started again is a new try: an earlier verdict on it no longer says where its work stands.
@@ -554,9 +606,11 @@ const readWorkerStarted: RecordReader = (run, { payload, workerId }) => {
 };
 
 /** A worker's end, or the lead's later verdict on it: how it ended, and whether its work is in the game. */
-const readWorkerFinished: RecordReader = (run, { payload, workerId }) => {
+const readWorkerFinished: RecordReader = (run, { event, payload, workerId }) => {
   if (!workerId) return;
   const w = workerRow(run, workerId);
+  // The lead's later verdict is a second end: the first one closed the stretch.
+  if (w.worked?.since) w.worked = { ms: workedMs(w.worked, Date.parse(event.created_at)), since: null };
   w.title = string(payload.title) ?? w.title;
   if (isWorkerEnd(payload.state)) w.state = payload.state;
   // Work in the game stays in the game: a rejection after it went in takes nothing out.
@@ -631,8 +685,43 @@ const readDelegated: RecordReader = (run, { event, payload, workerId }) => {
   );
   if (!text) return;
   const lead = leadOf(run);
-  lead.said = [...lead.said, { at: event.created_at, text }].slice(-LEAD_LINES_KEPT);
+  const line = { at: event.created_at, text };
+  lead.said = [...lead.said, line].slice(-LEAD_LINES_KEPT);
+  run.saying = [...run.saying, line].slice(-LEAD_LINES_KEPT);
 };
+
+/** Whose session of this run a context reading measured: a worker's id, the lead, or null for another's. */
+function sessionOwner(payload: Row, runId: string): string | null {
+  const key = string(payload.workerKey);
+  if (key) return isWorkerOfGraph(key, runId) ? key.slice(runId.length + 1) : null;
+  if (payload.runId !== runId) return null;
+  const part = string(payload.workerId) ?? string(payload.facetId);
+  if (part) return payload.role === SessionActivityRole.Reviewer ? null : part;
+  return payload.role === SessionActivityRole.Planner ? LEAD_PART : null;
+}
+
+const number = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
+
+/**
+ * A context reading of one of the run's agents, or the compaction that ends the ones before it. A
+ * worker's names no run, only its own key, so it is read apart from the run's records.
+ */
+function readContext(run: Summarizing, event: EventEnvelope): void {
+  if (event.data.type !== EventKind.Custom || event.data.event_type !== CustomEvent.ContextUsage) return;
+  const payload = record(event.data.payload);
+  const id = sessionOwner(payload, run.result.runId);
+  if (!id) return;
+  const known = run.agents.get(id);
+  const compacted = payload.compacted === true;
+  run.agents.set(id, {
+    id,
+    engine: string(payload.engine) ?? known?.engine ?? null,
+    model: string(payload.model) ?? known?.model ?? null,
+    promptTokens: compacted ? null : number(payload.promptTokens),
+    contextWindow: number(payload.contextWindow) ?? known?.contextWindow ?? null,
+    compactions: (known?.compactions ?? 0) + (compacted ? 1 : 0),
+  });
+}
 
 /** What each record of a run adds to its summary, after its execution step. */
 const READERS: ReadonlyMap<string, RecordReader> = new Map([
@@ -696,29 +785,36 @@ function rootWorker(workers: Map<string, Row>, id: string): string {
   }
 }
 
+/** A task before any of its workers is folded into it. */
+const newTask = (id: string, title: string): RunTask => ({
+  id,
+  title,
+  workers: [],
+  state: UNKNOWN_STATE,
+  integrations: 0,
+  attempts: [],
+  reason: null,
+});
+
+/** When a task's first worker started, and how long all of them worked. */
+function addWorkerTime(task: RunTask, w: Row): void {
+  if (w.startedAt) task.startedAt ??= w.startedAt;
+  if (w.worked) task.worked = { ms: (task.worked?.ms ?? 0) + w.worked.ms, since: w.worked.since };
+}
+
 function groupTasks(workers: Map<string, Row>): Map<string, RunTask> {
   const tasks = new Map<string, RunTask>();
   for (const [id, w] of workers) {
     const key = rootWorker(workers, id);
-    let task = tasks.get(key);
-    if (!task) {
-      task = {
-        id: key,
-        title: workers.get(key)?.title ?? key,
-        workers: [],
-        state: UNKNOWN_STATE,
-        integrations: 0,
-        attempts: [],
-        reason: null,
-      };
-      tasks.set(key, task);
-    }
+    const task = tasks.get(key) ?? newTask(key, workers.get(key)?.title ?? key);
+    tasks.set(key, task);
     task.workers.push(id);
     task.state = w.state;
     task.reason = string(w.reason);
     task.round = typeof w.round === "number" ? w.round : null;
     task.deadlineMs = typeof w.deadlineMs === "number" ? w.deadlineMs : null;
     if (w.added === true) task.added = true;
+    addWorkerTime(task, w);
     task.rejected = w.rejected === true && task.added !== true;
   }
   return tasks;
@@ -748,6 +844,7 @@ function finish(run: Summarizing): RunSummary {
   result.counts.integrations = run.merges.length;
   result.tasks = [...tasks.values()];
   result.evidence = [...run.evidence.values()];
+  if (run.agents.size) result.agents = [...run.agents.values()];
   return result;
 }
 
@@ -766,6 +863,7 @@ export class RunSummaryAccumulator {
 
   /** Add one record in chronological order; replay deduplication belongs to the caller. */
   append(event: EventEnvelope): void {
+    readContext(this.#run, event);
     const own = runRecord(event, this.#run.result.project, this.#run.result.runId);
     if (!own) return;
     readRunRecord(this.#run, own);
@@ -807,6 +905,7 @@ export function buildVersion(events: EventEnvelope[], project: string, runId: st
 export function summarizeRun(events: EventEnvelope[], project: string, runId: string): RunSummary {
   const run = newSummaryState(project, runId);
   for (const event of chronological(events)) {
+    readContext(run, event);
     const own = runRecord(event, project, runId);
     if (!own) continue;
     readRunRecord(run, own);
@@ -824,6 +923,8 @@ function newSummaryState(project: string, runId: string): Summarizing {
     operations: new Set(),
     evidence: new Map(),
     execution: null,
+    agents: new Map(),
+    saying: [],
   };
 }
 /**

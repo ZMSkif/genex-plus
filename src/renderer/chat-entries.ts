@@ -537,11 +537,13 @@ function chipFor(name: string, args: unknown): string | undefined {
   return undefined;
 }
 
-/** A mirrored call's chip: its input when that is text, else the argument it names. */
+/** The count an engine's mirror ends a clipped input with (`clip` in `substrate/engines/common.ts`). */
+const CLIPPED_COUNT = /… \[\d+ more chars\]$/;
+
+/** A mirrored call's chip: its input when that is text, else the argument it names; a clipped one ends in "…". */
 export function inputChip(name: string, input: unknown): { chip?: string } {
-  if (typeof input === "string") return { chip: input };
-  const chip = chipFor(name, input);
-  return chip ? { chip } : {};
+  const chip = typeof input === "string" ? input : chipFor(name, input);
+  return chip === undefined ? {} : { chip: chip.replace(CLIPPED_COUNT, "…") };
 }
 
 /** A saved still, whether the event carried it as a path or as a shot with one. */

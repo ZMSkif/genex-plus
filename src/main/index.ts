@@ -113,6 +113,7 @@ import {
   createUpdateAnnouncer,
   createUpdateChecker,
   installedFromGenexRepository,
+  looksPastDownload,
   startAutoUpdate,
   updateCheckNote,
   watchInstaller,
@@ -768,6 +769,7 @@ const updateRecovery = createUpdateRecovery({
 });
 /** The installer's checks, watched from launch so Check for Updates never collides with one (./auto-update.ts). */
 const installer = watchInstaller(autoUpdater, {
+  looksPastDownload: looksPastDownload(process.platform),
   failed: (stage, nativeError) => void updateRecovery.failed(stage, nativeError),
   answered: () => updateRecovery.answered(),
 });
@@ -776,6 +778,7 @@ const updateChecker = createUpdateChecker({
   decision: updateDecision,
   current: app.getVersion(),
   updates,
+  looksPastDownload: looksPastDownload(process.platform),
   askInstaller: () => installer.ask(),
   latestRelease: () => latestRelease({ repo: UPDATE_REPO, current: app.getVersion(), fetchImpl: net.fetch }),
 });
@@ -2865,7 +2868,11 @@ function checkForUpdates(): void {
     setInterval(ask, RELEASE_CHECK_INTERVAL_MS).unref();
     return;
   }
-  startAutoUpdate({ log, downloaded: (releaseName) => updates.downloaded(releaseName) }).catch((err) => {
+  startAutoUpdate({
+    log,
+    downloaded: (releaseName) => updates.downloaded(releaseName),
+    looksPastDownload: looksPastDownload(process.platform),
+  }).catch((err) => {
     log(errorMessage(err));
     updateFailed(bareFailure(UpdateFailure.Check));
   });

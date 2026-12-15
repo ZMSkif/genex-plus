@@ -41,6 +41,16 @@ const isYes = (value: unknown): boolean =>
     .trim()
     .toLowerCase() === "yes";
 
+/** Where used work went without a merge here: into the lead's folder by its own hand, or out on its own. */
+const WorkWent = { InFolder: "in_folder", Elsewhere: "elsewhere" } as const;
+type WorkWent = (typeof WorkWent)[keyof typeof WorkWent];
+
+/** Where the lead says the work went already; null when it is for this call to merge. */
+function whereWent(args: AnyRecord): WorkWent | null {
+  if (isYes(args.in_folder)) return WorkWent.InFolder;
+  return isYes(args.elsewhere) ? WorkWent.Elsewhere : null;
+}
+
 /** The verdicts the lead may give, as it sends them. */
 const VERDICTS: readonly string[] = Object.values(WorkerVerdict);
 
@@ -163,21 +173,26 @@ async function mergeNow(state: PoolState, record: WorkerRecord, commit: string):
 
 /**
  * The verdict on a copy worker: used merges its work (its copy goes after a clean merge), rejected
- * drops it, and used with `inFolder` (the lead brought the work in itself) merges nothing again.
+ * drops it, and used with `went` merges nothing: the work is in the lead's folder by its own hand
+ * already, or went out on its own (a pull request the worker opened).
  */
 async function markCopy(
   state: PoolState,
   record: WorkerRecord,
   verdict: WorkerVerdict,
-  inFolder: boolean,
+  went: WorkWent | null,
 ): Promise<Marked> {
   if (verdict === WorkerVerdict.Rejected) {
     await removeCopy(state, record);
     return { text: POOL_WORDS.rejected(record.id), settled: true };
   }
-  if (inFolder) {
+  if (went === WorkWent.InFolder) {
     await removeCopy(state, record);
     return { text: POOL_WORDS.inFolder(record.id), settled: true, merged: true };
+  }
+  if (went === WorkWent.Elsewhere) {
+    await removeCopy(state, record);
+    return { text: POOL_WORDS.elsewhere(record.id), settled: true };
   }
   const commit = await commitCopy(state, record);
   if (!commit) {
@@ -212,7 +227,7 @@ export async function markWorker(state: PoolState, args: AnyRecord): Promise<str
   if (verdict === WorkerVerdict.Rejected && wroteInGame(record)) return POOL_WORDS.inGameAlready(record.id);
   const marked =
     record.isolation === WorkerIsolation.Copy
-      ? await markCopy(state, record, verdict, isYes(args.in_folder))
+      ? await markCopy(state, record, verdict, whereWent(args))
       : { text: POOL_WORDS.markedOnly(record.id, verdict), settled: true };
   if (marked.settled) record.verdict = verdict;
   if (marked.settled && hasText(args.note)) record.note = clip(args.note.trim(), CLIP_DETAIL);

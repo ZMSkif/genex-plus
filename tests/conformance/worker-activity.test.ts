@@ -4,8 +4,9 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { RECENT_CALLS, TAIL_RECORDS, workerActivity } from "../../src/renderer/worker-activity.ts";
+import { leadActivityKey, RECENT_CALLS, TAIL_RECORDS, workerActivity } from "../../src/renderer/worker-activity.ts";
 import { toolWords } from "../../src/renderer/words.ts";
+import { SessionActivityRole } from "../../src/shared/chat-activity.ts";
 import { DELEGATED_PREFIX } from "../../src/shared/custom-events.ts";
 import { type EventEnvelope, EventKind } from "../../src/shared/event-log.ts";
 import { EngineId } from "../../src/shared/providers.ts";
@@ -65,6 +66,34 @@ describe("what a build's workers are doing", () => {
     assert.equal(w1[1]?.did, toolWords("Read").label);
     assert.equal(found.get(W2)?.calls[0]?.chip, "lane");
     assert.equal(found.has(OTHER_RUN_W1), false, "a worker of another run is not one of these");
+  });
+
+  it("keeps the latest things each worker and the lead said, newest first, and the lead's own calls", () => {
+    const says = (text: string) => ({ type: "text", text });
+    const lead = (parts: unknown[], runId: string | null = RUN): EventEnvelope => {
+      const record = mirrored(null, parts);
+      if (record.data.type !== EventKind.Custom) return record;
+      const scope = { role: SessionActivityRole.Planner, ...(runId ? { runId } : {}) };
+      return { ...record, data: { ...record.data, payload: { ...(record.data.payload as object), ...scope } } };
+    };
+    const found = workerActivity(
+      [
+        mirrored(W1, [says("one")]),
+        mirrored(W1, [says("  two\n\nlines ")]),
+        mirrored(W1, [says("three"), use("a", "Read", { file_path: "bot.gd" })]),
+        mirrored(W1, [says("four")]),
+        lead([says("Merging the arrows."), use("m", "Bash", { command: "git diff" })]),
+        lead([says("The chat's own reply.")], null),
+      ],
+      null,
+    );
+    assert.deepEqual(
+      found.get(W1)?.said.map((line) => line.text),
+      ["four", "three", "two lines"],
+    );
+    const own = found.get(leadActivityKey(RUN));
+    assert.deepEqual([own?.said[0]?.text, own?.calls[0]?.chip], ["Merging the arrows.", "git diff"]);
+    assert.equal(found.size, 2, "a chat reply outside a run is nobody's here");
   });
 
   it("keeps a worker's latest calls only, and reads only the log's tail", () => {

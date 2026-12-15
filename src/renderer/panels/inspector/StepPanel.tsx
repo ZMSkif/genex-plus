@@ -1,4 +1,6 @@
 /** The card of one step: its picture before and after, its tries, what the judges said and their notes, and its checks. */
+import { agentOf } from "../../run-agent.ts";
+import { AgentLine } from "./AgentWork.tsx";
 import { WorkerCalls } from "./SessionPanel.tsx";
 import type { JSX } from "react";
 import { useMemo, useState } from "react";
@@ -247,6 +249,7 @@ function StepView(props: StepPanelProps & { node: IterationNode; onPick: (at: nu
         </div>
       }
     >
+      <AgentLine agent={agentOf(props.outcome, [step.facetId])} />
       <StepStory step={step} node={node} />
       {step.state === StepState.Building ? <WorkerCalls runId={graph.runId} step={step} worker={step.worker} /> : null}
       <NotesSection notes={node.notes} />

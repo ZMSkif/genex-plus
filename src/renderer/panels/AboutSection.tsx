@@ -1,6 +1,6 @@
 /**
- * Settings → About: what Genex is and which version runs, Check for Updates with what it found and
- * the one next step, the website, the source and the licenses, and the version info to copy.
+ * Settings → About: what Genex Plus is, whose fork it is and which version runs, Check for Updates with what it found and
+ * the one next step, what the version brought, the original's website, the source and the licenses, and the version info to copy.
  */
 import { type JSX, useEffect, useState } from "react";
 import { type AppAbout, UpdateAction, type UpdateCheckResult, UpdateCheckStatus } from "../../shared/app-update.ts";
@@ -8,6 +8,7 @@ import { track } from "../analytics/client.ts";
 import { LaunchEvent, trackedRestart, updateCheckProperties, UpdateSurface } from "../analytics/events/launch.ts";
 import { Button } from "../ui/Button.tsx";
 import { Icon } from "../ui/icons.tsx";
+import { releaseNotesUrl } from "../updated-version.ts";
 import { ABOUT_WORDS, LICENSE_WORDS, problemWords } from "../words.ts";
 import { LicensesDialog } from "./LicensesDialog.tsx";
 
@@ -139,7 +140,7 @@ function LinkRow({
   );
 }
 
-/** "Genex 0.4.2 · macOS · arm64", and Copy version info beside it. */
+/** "Genex Plus 0.4.2 · macOS · arm64", and Copy version info beside it. */
 function VersionInfo({ about }: { about: AppAbout }): JSX.Element {
   const [copied, setCopied] = useState(false);
   const info = ABOUT_WORDS.info(about.version, about.platform, about.arch);
@@ -187,11 +188,19 @@ export function AboutSection(): JSX.Element {
           <span data-about-version className="font-mono text-xs text-ink-3">
             {ABOUT_WORDS.versionLine(about?.version ?? null)}
           </span>
+          <span className="text-xs text-ink-3">{ABOUT_WORDS.byline}</span>
         </span>
       </section>
       <p className="-mt-2 max-w-[520px] px-4 text-sm text-ink-2">{ABOUT_WORDS.tagline}</p>
       <Updates />
       <ul data-list className="settings-card">
+        <LinkRow
+          data-about-whats-new
+          label={ABOUT_WORDS.whatsNew}
+          value={about?.version ?? "GitHub"}
+          external
+          onOpen={open(releaseNotesUrl(about?.version ?? null))}
+        />
         <LinkRow label={ABOUT_WORDS.website} value="genex.games" external onOpen={open(LINKS.website)} />
         <LinkRow label={ABOUT_WORDS.source} value="GitHub" external onOpen={open(LINKS.source)} />
         <LinkRow

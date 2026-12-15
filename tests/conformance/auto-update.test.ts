@@ -38,6 +38,7 @@ import {
   FIRST_RUN_CHECK_DELAY_MS,
   firstCheckDelay,
   installedFromGenexRepository,
+  looksPastDownload,
   releaseVersion,
   watchInstaller,
   createUpdateRecovery,
@@ -197,7 +198,7 @@ test("before the studio is up, the update is one notification that names the ver
   const { updates, log, clicks } = announcer({ studioUp: () => false });
   updates.downloaded("Genex 0.2.0");
   assert.deepEqual(log, [
-    "notify Update ready — restart: Genex 0.2.0 is downloaded. Click to restart now, or it installs the next time you quit.",
+    "notify Update ready — restart: Genex Plus 0.2.0 is downloaded. Click to restart now, or it installs the next time you quit.",
   ]);
   clicks[0]?.();
   await setImmediate();
@@ -205,7 +206,7 @@ test("before the studio is up, the update is one notification that names the ver
   const unnamed = announcer({ studioUp: () => false });
   unnamed.updates.downloaded("");
   assert.deepEqual(unnamed.log, [
-    "notify Update ready — restart: A new version of Genex is downloaded. Click to restart now, or it installs the next time you quit.",
+    "notify Update ready — restart: A new version of Genex Plus is downloaded. Click to restart now, or it installs the next time you quit.",
   ]);
 });
 
@@ -259,7 +260,7 @@ test("a published release Linux cannot install is offered for download, once per
 test("before the studio is up, a downloadable release is one notification that opens its page", () => {
   const { updates, log, clicks } = announcer({ studioUp: () => false });
   updates.available({ version: "0.2.0", url: PAGE });
-  assert.deepEqual(log, ["notify Genex 0.2.0 is available: Click to open its download page."]);
+  assert.deepEqual(log, ["notify Genex Plus 0.2.0 is available: Click to open its download page."]);
   clicks[0]?.();
   assert.deepEqual(log.slice(1), [`open ${PAGE}`]);
 });
@@ -437,6 +438,26 @@ test("once a version is downloaded, Check for Updates asks Squirrel nothing more
   assert.equal(mac.checks(), 1);
 });
 
+test("on Windows, Check for Updates looks past a downloaded version for a newer one (0.2.1409 waited while 0.2.1411 was out)", async () => {
+  const win = squirrel();
+  const installer = watchInstaller(win.updater, { timeoutMs: 1000, looksPastDownload: true });
+  win.updater.checkForUpdates();
+  win.found();
+  win.end("update-downloaded", {}, "", "0.2.1409");
+  const newer = installer.ask();
+  assert.equal(win.checks(), 2, "the feed is asked again");
+  win.found();
+  assert.equal(await newer, InstallCheck.Found);
+  assert.equal(await installer.ask(), InstallCheck.Found, "the newer one is still downloading");
+  win.end("update-downloaded", {}, "", "0.2.1411");
+  const latest = installer.ask();
+  win.end("update-not-available");
+  assert.equal(await latest, InstallCheck.Downloaded, "nothing newer: the downloaded one still waits");
+  const offline = installer.ask();
+  win.end("error", new Error("offline"));
+  assert.equal(await offline, InstallCheck.Downloaded, "a failed look does not lose the downloaded one");
+});
+
 test("an hourly check refused during the download leaves the download in view", async () => {
   const mac = squirrel();
   const installer = watchInstaller(mac.updater, { timeoutMs: 1000 });
@@ -462,14 +483,14 @@ test("after the background check ends, Check for Updates asks again, and a real 
 });
 
 /** startAutoUpdate over a stand-in for update-electron-app, writing into a real studio log. */
-async function periodicChecks() {
+async function periodicChecks(extra: { looksPastDownload?: boolean } = {}) {
   const dir = await tmpDir("auto-update-");
   const log = openStudioLog(dir, { home: "/Users/someone", now: () => new Date(0) });
   const downloaded: string[] = [];
   let given: PeriodicUpdateOptions | null = null;
   let stopped = 0;
   await startAutoUpdate(
-    { log: (line) => log.write("update", line), downloaded: (name) => downloaded.push(name) },
+    { log: (line) => log.write("update", line), downloaded: (name) => downloaded.push(name), ...extra },
     async (options) => {
       given = options;
       return { stopUpdates: () => stopped++ };
@@ -505,10 +526,27 @@ test("once a version downloads, the hourly checks stop and the window hears of i
   assert.deepEqual(rig.downloaded, ["Genex 0.2.0"]);
 });
 
+test("on Windows the hourly checks go on past a downloaded version, so the newest one replaces it", async () => {
+  const rig = await periodicChecks({ looksPastDownload: true });
+  rig.options.onNotifyUser({ releaseName: "0.2.1409" });
+  rig.options.onNotifyUser({ releaseName: "0.2.1411" });
+  assert.equal(rig.stopped(), 0);
+  assert.deepEqual(rig.downloaded, ["0.2.1409", "0.2.1411"]);
+});
+
+test("only Windows looks past a downloaded version: macOS would forget it", () => {
+  assert.equal(looksPastDownload("win32"), true);
+  assert.equal(looksPastDownload("darwin"), false);
+});
+
 /** A checker over an announcer, a scripted installer and a scripted release check. */
 function checker(
   decision: ReturnType<typeof autoUpdateDecision>,
-  answers: { install?: InstallCheck; release?: Awaited<ReturnType<UpdateCheckerDeps["latestRelease"]>> } = {},
+  answers: {
+    install?: InstallCheck;
+    release?: Awaited<ReturnType<UpdateCheckerDeps["latestRelease"]>>;
+    looksPastDownload?: boolean;
+  } = {},
 ) {
   const rig = announcer();
   let asked = 0;
@@ -516,6 +554,7 @@ function checker(
     decision,
     current: "0.1.0",
     updates: rig.updates,
+    looksPastDownload: answers.looksPastDownload ?? false,
     askInstaller: async () => {
       asked++;
       return answers.install ?? InstallCheck.None;
@@ -544,6 +583,17 @@ test("check for updates on macOS: current, downloading, or the update already wa
     update: { version: "0.2.0", action: UpdateAction.Restart },
   });
   assert.equal(waiting.asked(), 0, "nothing to ask while a download waits");
+});
+
+test("check for updates on Windows asks even while a download waits", async () => {
+  const install = { start: true, mode: UpdateMode.Install } as const;
+  const newer = checker(install, { install: InstallCheck.Found, looksPastDownload: true });
+  newer.rig.updates.downloaded("0.2.1409");
+  assert.equal((await newer.check()).status, UpdateCheckStatus.Downloading);
+  assert.equal(newer.asked(), 1);
+  const same = checker(install, { install: InstallCheck.Downloaded, looksPastDownload: true });
+  same.rig.updates.downloaded("0.2.1411");
+  assert.equal((await same.check()).update?.version, "0.2.1411");
 });
 
 test("check for updates on Linux finds the release and offers its download", async () => {

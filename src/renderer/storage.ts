@@ -34,6 +34,8 @@ export const STORAGE_KEYS = {
   notifications: "studio.notifications",
   /** Set once the first-launch welcome is finished or skipped on this profile. */
   welcomed: "studio.welcomed",
+  /** The newest version of the app whose "Updated to" line the person has answered (`updated-version.ts`). */
+  versionSeen: "studio.versionSeen",
   /** The person's answer about usage analytics and its consent version (`analytics/consent.ts` owns the format). */
   analytics: "studio.analytics",
   /** Whether this install records replays and until when, drawn once (`analytics/consent.ts` owns the format). */

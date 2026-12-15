@@ -1766,6 +1766,15 @@ button.chat-header-title:hover {
   width: var(--logo-width, 80px);
   height: auto;
 }
+/* The fork's own mark beside the original wordmark: Genex Plus. */
+.sidebar-plus {
+  align-self: center;
+  margin-inline-start: 5px;
+  color: var(--accent-primary);
+  font-size: 11px;
+  line-height: 13px;
+  font-weight: 600;
+}
 /* The wordmark is the way home: a quiet button around it, its focus ring on the mark. */
 .sidebar-home {
   display: flex;

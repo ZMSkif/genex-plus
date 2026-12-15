@@ -73,7 +73,7 @@ export function workerTools(types: readonly WorkerType[] = [], allowed: number =
     {
       name: WorkerTool.Mark,
       description:
-        "Your word on a finished worker: used merges a copy's work into your folder (conflicts come back to you), rejected drops work that is not in the game. The person sees used as added and rejected as not added.",
+        "Your word on a finished worker: used merges a copy's work into your folder (conflicts come back to you), rejected drops work that is not in the game. The person sees used as added and rejected as not added: never reject work whose pull request was opened or merged, mark it used with elsewhere yes.",
       parameters: {
         type: "object",
         properties: {
@@ -81,6 +81,9 @@ export function workerTools(types: readonly WorkerType[] = [], allowed: number =
           verdict: text("used | rejected"),
           in_folder: text(
             "Optional, with used: yes when you already brought its work into your folder yourself (a conflict you resolved, changes you copied over). Nothing is merged again.",
+          ),
+          elsewhere: text(
+            "Optional, with used: yes when its work already went out on its own, such as a branch it pushed or a pull request it opened. Nothing is merged into your folder and its copy goes; the person sees it done.",
           ),
           note: text(
             "Why, in one line. The person reads it in the chat beside the worker: plain words, no ids or tool names.",

@@ -491,3 +491,92 @@ test("a finished build says its version only once it is in the game with no fail
   assert.equal(inGameVersion({ ...clean, landed: false }), null);
   assert.equal(inGameVersion({ ...clean, version: undefined }), null);
 });
+
+/** A session's context reading, as the engine's meter records it: a worker's names its key and no run. */
+function contextReading(id: string, at: string, payload: Record<string, unknown>): EventEnvelope {
+  const reading = runEvent(id, at, "context_usage", {
+    engine: "claude-code",
+    model: "claude-opus-5-5",
+    source: "provider",
+    ...payload,
+  });
+  return reading;
+}
+/** A run of its own, so its hours are the test's: its start, its lead's two save points and its pause. */
+const paced = (type: string, id: string, at: string, payload: Record<string, unknown> = {}) =>
+  runEvent(id, at, type, { runId: "run_paced", ...payload });
+const savePoint = (id: string, at: string, iteration: number, label: string, extra: Record<string, unknown> = {}) =>
+  paced("facet_iteration", id, at, { facetId: "lead", iteration, label, ...extra });
+const PACED = [
+  paced("run_started", "p01", "2026-09-17T10:00:00Z", { steps: ["Audit", "Fixes", "Camera"] }),
+  leadSaid("p02", "2026-09-17T10:05:00Z", "Reading the code.", { runId: "run_paced" }),
+  savePoint("p03", "2026-09-17T10:20:00Z", 1, "Audit"),
+  paced("run_finished", "p04", "2026-09-17T10:30:00Z", { executionStatus: "paused", stoppedBecause: "paused" }),
+  paced("run_started", "p05", "2026-09-17T12:30:00Z", { resumed: true }),
+  leadSaid("p06", "2026-09-17T12:31:00Z", "Fixing the arrows.", { runId: "run_paced" }),
+  savePoint("p07", "2026-09-17T12:35:00Z", 2, "Autosave", { auto: true }),
+  savePoint("p08", "2026-09-17T12:40:00Z", 3, "Fixes"),
+  leadSaid("p09", "2026-09-17T12:45:00Z", "Now the camera.", { runId: "run_paced" }),
+];
+
+test("each save point keeps how long the run had worked by it, pauses aside, and what the lead said on the way", () => {
+  const lead = summarizeRun(PACED, "fixture-village", "run_paced").tasks.find((task) => task.id === "lead");
+  const made = (lead?.attempts ?? []).filter((attempt) => !attempt.auto);
+  const minutes = made.map((attempt) => (attempt.workedMs ?? Number.NaN) / 60_000);
+  assert.deepEqual(minutes, [20, 40], "the two hours it was paused are not its work");
+  assert.deepEqual(
+    made.map((attempt) => attempt.said?.map((line) => line.text)),
+    [["Reading the code."], ["Fixing the arrows."]],
+    "an autosave splits nothing",
+  );
+});
+
+test("the lead's and each worker's model, context and compactions come from their own sessions' readings", () => {
+  const worker = { role: "builder", workerKey: "run_paced\u0000pool.w1", runId: undefined };
+  const lead = { role: "planner", runId: "run_paced" };
+  const readings = [
+    contextReading("c1", "2026-09-17T10:01:00Z", { ...lead, promptTokens: 90_000, contextWindow: 400_000 }),
+    contextReading("c2", "2026-09-17T10:02:00Z", { ...lead, compacted: true }),
+    contextReading("c3", "2026-09-17T10:03:00Z", { ...lead, promptTokens: 30_000, contextWindow: 400_000 }),
+    contextReading("c4", "2026-09-17T10:03:30Z", {
+      ...worker,
+      model: "claude-sonnet-5-5",
+      promptTokens: 50_000,
+      contextWindow: 1_000_000,
+    }),
+    contextReading("c5", "2026-09-17T10:04:00Z", { ...worker, model: "claude-sonnet-5-5", compacted: true }),
+    // Another run's worker, the chat's own reply and a reviewer are none of this run's agents.
+    contextReading("c6", "2026-09-17T10:04:00Z", { ...worker, workerKey: "run_other\u0000pool.w1", promptTokens: 1 }),
+    contextReading("c7", "2026-09-17T10:04:00Z", { role: "planner", runId: undefined, promptTokens: 2 }),
+    contextReading("c8", "2026-09-17T10:04:00Z", { role: "judge", runId: "run_paced", promptTokens: 3 }),
+  ];
+  const engine = "claude-code";
+  const summary = summarizeRun([...PACED, ...readings], "fixture-village", "run_paced");
+  assert.deepEqual(summary.agents, [
+    { id: "lead", engine, model: "claude-opus-5-5", promptTokens: 30_000, contextWindow: 400_000, compactions: 1 },
+    {
+      id: "pool.w1",
+      engine,
+      model: "claude-sonnet-5-5",
+      promptTokens: null,
+      contextWindow: 1_000_000,
+      compactions: 1,
+    },
+  ]);
+  assert.equal(summarizeRun(PACED, "fixture-village", "run_paced").agents, undefined, "no reading, no agents");
+});
+
+test("a worker's time is its own stretches: from each start to its end, never the wait for the lead's verdict", () => {
+  const record = (id: string, type: string, at: string, extra: Record<string, unknown> = {}) =>
+    paced(type, id, at, { workerId: "pool.w1", title: "Arrows", ...extra });
+  const log = [
+    ...PACED,
+    record("w1", "worker_started", "2026-09-17T10:06:00Z"),
+    record("w2", "worker_finished", "2026-09-17T10:16:00Z", { state: "done" }),
+    record("w3", "worker_finished", "2026-09-17T10:19:00Z", { state: "done", verdict: "accepted", inGame: true }),
+    record("w4", "worker_started", "2026-09-17T12:32:00Z"),
+  ];
+  const task = summarizeRun(log, "fixture-village", "run_paced").tasks.find((one) => one.id === "pool.w1");
+  assert.equal(task?.startedAt, "2026-09-17T10:06:00Z");
+  assert.deepEqual(task?.worked, { ms: 10 * 60_000, since: "2026-09-17T12:32:00Z" });
+});

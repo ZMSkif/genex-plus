@@ -7,24 +7,50 @@
  */
 import { buildTitle } from "../../shared/build-title.ts";
 import { LEAD_PART } from "../../shared/custom-events.ts";
+import { formatList } from "../../shared/i18n.ts";
 import { MINUTE_MS } from "../../shared/duration.ts";
-import type { RunSummary, RunTask } from "../../shared/run-summary.ts";
+import { type RunWorked, workedMs } from "../../shared/run-state.ts";
+import type { LeadLine, RunAgent, RunSummary, RunTask } from "../../shared/run-summary.ts";
 import { WorkerEnd } from "../../shared/workers.ts";
+import { agentOf } from "../run-agent.ts";
 import { WorkerState } from "../run-graph.ts";
 import { BUILD_CHECKLIST_WORDS as WORDS } from "../words.ts";
 
 /** A row's mark: a tick once added, a dashed ring while it works, an empty ring otherwise. */
-export const PartMark = { Added: "added", Working: "working", Next: "next", Out: "out" } as const;
+export const PartMark = { Added: "added", Done: "done", Working: "working", Next: "next", Out: "out" } as const;
 export type PartMark = (typeof PartMark)[keyof typeof PartMark];
+
+/** Whether a row is ticked: its work is in the build, or its worker finished and the lead may still use it. */
+export const isTicked = (mark: PartMark): boolean => mark === PartMark.Added || mark === PartMark.Done;
 
 /** One row of the checklist. */
 export interface ChecklistRow {
   id: string;
   title: string;
   mark: PartMark;
-  /** Where it stands, in the words on the row's right. */
+  /** Where it stands, in words. */
   status: string;
+  /** How long it took, or has taken by now, pauses aside; absent while unknown or not begun. */
+  time?: string;
+  /** A working worker's model, context and compactions. */
+  agent?: RunAgent;
+  /** What the lead said in this step, its latest lines, oldest first. */
+  said?: LeadLine[];
+  /** The workers the lead started in this step, by title. */
+  workers?: string[];
 }
+
+/** What a row says on its right: its time, after where it stands when its mark does not say that. */
+export function rowAside({ mark, status, time }: ChecklistRow): string {
+  if (!time) return status;
+  return isTicked(mark) || mark === PartMark.Working ? time : `${status} · ${time}`;
+}
+
+/** The workers a step started, on one line. */
+export const workersLine = (workers: readonly string[]): string => WORDS.workers(formatList([...workers]));
+
+/** A span of work in words. */
+const tookWords = (ms: number): string => WORDS.took(Math.floor(Math.max(0, ms) / MINUTE_MS));
 
 /** Where the lead is in its plan: its step `n` (from 1) of `total`, by name. */
 export interface PlanStep {
@@ -41,6 +67,8 @@ export interface BuildChecklist {
   step?: PlanStep;
   /** How many of its first rows are the lead's own (its plan's steps, or its save points); the parts follow. */
   lead: number;
+  /** The lead's model, context and compactions, once its session has reported them. */
+  agent?: RunAgent;
 }
 
 /** Whether a part's worker is building now. */
@@ -61,21 +89,77 @@ const isLeftOut = (task: RunTask): boolean =>
  * A part's row: its work in the build, under way, done and waiting on the lead's word (it may
  * still go in), or out of the build.
  */
-function partRow(task: RunTask, now: number): ChecklistRow {
-  const row = { id: task.id, title: task.title };
-  if (isWorking(task)) return { ...row, mark: PartMark.Working, status: workingStatus(task, now) };
+function partRow(summary: RunSummary, task: RunTask, now: number): ChecklistRow {
+  const row = { id: task.id, title: task.title, ...partTime(summary, task, now) };
+  const agent = agentOf(summary, task.workers);
+  if (isWorking(task))
+    return { ...row, mark: PartMark.Working, status: workingStatus(task, now), ...(agent ? { agent } : {}) };
   if (task.integrations > 0 || task.added === true) return { ...row, mark: PartMark.Added, status: WORDS.added };
   if (isLeftOut(task)) return { ...row, mark: PartMark.Out, status: WORDS.notAdded };
-  return { ...row, mark: PartMark.Next, status: WORDS.done };
+  return { ...row, mark: PartMark.Done, status: WORDS.done };
+}
+
+/**
+ * How long a part's workers worked. One at work counts on only while the run does, and one with a
+ * deadline says its time left instead.
+ */
+function partTime(summary: RunSummary, task: RunTask, now: number): Pick<ChecklistRow, "time"> {
+  const left = isWorking(task) && typeof task.deadlineMs === "number";
+  if (!task.worked || left) return {};
+  const counted: RunWorked = summary.worked?.since ? task.worked : { ms: task.worked.ms, since: null };
+  return { time: tookWords(workedMs(counted, now)) };
+}
+
+/** One stretch of the lead's work: between two save points, or since the last one. */
+interface Stretch {
+  /** The times it ran between, as records name them; null where it is open. */
+  from: string | null;
+  to: string | null;
+  ms: number | null;
+  said: readonly LeadLine[];
+}
+
+/** What a row says of the stretch it stands for: its time, the lead's words, the workers started in it. */
+function stretchDetails(summary: RunSummary, { from, to, ms, said }: Stretch): Partial<ChecklistRow> {
+  const within = (at: string | undefined): boolean => at !== undefined && (!from || at > from) && (!to || at <= to);
+  const workers = summary.tasks.filter((task) => within(task.startedAt)).map((task) => task.title);
+  return {
+    ...(ms === null ? {} : { time: tookWords(ms) }),
+    ...(said.length ? { said: [...said] } : {}),
+    ...(workers.length ? { workers } : {}),
+  };
+}
+
+/** The lead's finished steps, and what its work since the last one holds. */
+interface LeadSteps {
+  saved: ChecklistRow[];
+  current: Partial<ChecklistRow>;
+}
+
+/** The lead's work between two marks of its clock; null while unknown. A run started again once finished counts anew. */
+function workedSince(worked: number | null, before: number): number | null {
+  if (worked === null) return null;
+  return worked < before ? worked : worked - before;
 }
 
 /** The save points the lead made, in the order it made them, each done under its label: Genex's autosaves are none. */
-function savePointRows(lead: RunTask | undefined): ChecklistRow[] {
-  return (lead?.attempts ?? []).flatMap((attempt) =>
-    attempt.label && !attempt.auto
-      ? [{ id: attempt.id, title: attempt.label, mark: PartMark.Added, status: WORDS.added }]
-      : [],
-  );
+function leadSteps(summary: RunSummary, now: number): LeadSteps {
+  const lead = summary.tasks.find((task) => task.id === LEAD_PART);
+  const saved: ChecklistRow[] = [];
+  let from: string | null = null;
+  let workedBefore = 0;
+  for (const attempt of lead?.attempts ?? []) {
+    if (!attempt.label || attempt.auto) continue;
+    const { workedMs: worked = null, at = null } = attempt;
+    const ms = workedSince(worked, workedBefore);
+    const details = stretchDetails(summary, { from, to: at, ms, said: attempt.said ?? [] });
+    saved.push({ id: attempt.id, title: attempt.label, mark: PartMark.Added, status: WORDS.added, ...details });
+    workedBefore = worked ?? workedBefore;
+    from = at ?? from;
+  }
+  const ms = workedSince(summary.worked ? workedMs(summary.worked, now) : null, workedBefore);
+  const said = (summary.lead?.said ?? []).filter((line) => !from || line.at > from);
+  return { saved, current: stretchDetails(summary, { from, to: null, ms, said }) };
 }
 
 /**
@@ -83,11 +167,12 @@ function savePointRows(lead: RunTask | undefined): ChecklistRow[] {
  * is at work, the rest wait. Save points past the plan keep their own labels; the last step stays
  * the current one until the build ends.
  */
-function planRows(steps: string[], saved: ChecklistRow[]): { rows: ChecklistRow[]; step: PlanStep } {
+function planRows(steps: string[], { saved, current }: LeadSteps): { rows: ChecklistRow[]; step: PlanStep } {
   const rows = steps.map((name, at): ChecklistRow => {
     const id = `step-${at}`;
-    if (at < saved.length) return { id, title: name, mark: PartMark.Added, status: WORDS.added };
-    if (at === saved.length) return { id, title: name, mark: PartMark.Working, status: WORDS.working };
+    const made = saved[at];
+    if (made) return { ...made, id, title: name };
+    if (at === saved.length) return { id, title: name, mark: PartMark.Working, status: WORDS.working, ...current };
     return { id, title: name, mark: PartMark.Next, status: "" };
   });
   const n = Math.min(saved.length + 1, steps.length);
@@ -96,16 +181,24 @@ function planRows(steps: string[], saved: ChecklistRow[]): { rows: ChecklistRow[
 
 /** The checklist of a running build at `now`, or null before it has a plan, a save point or a worker. */
 export function buildChecklist(summary: RunSummary | null, now: number): BuildChecklist | null {
-  const tasks = summary?.tasks ?? [];
-  const parts = tasks.filter((task) => task.id !== LEAD_PART);
-  const saved = savePointRows(tasks.find((task) => task.id === LEAD_PART));
-  const plan = summary?.steps?.length ? planRows(summary.steps, saved) : null;
-  const leadRows = plan?.rows ?? saved;
-  const rows = [...leadRows, ...parts.map((task) => partRow(task, now))];
+  if (!summary) return null;
+  const parts = summary.tasks.filter((task) => task.id !== LEAD_PART);
+  const lead = leadSteps(summary, now);
+  const plan = summary.steps?.length ? planRows(summary.steps, lead) : null;
+  const leadRows = plan?.rows ?? lead.saved;
+  const rows = [...leadRows, ...parts.map((task) => partRow(summary, task, now))];
   if (!rows.length) return null;
-  const done = rows.filter((row) => row.mark === PartMark.Added).length;
+  const done = rows.filter((row) => isTicked(row.mark)).length;
   const working = rows.filter((row) => row.mark === PartMark.Working).length;
-  return { rows, done, working, lead: leadRows.length, ...(plan ? { step: plan.step } : {}) };
+  const agent = agentOf(summary, [LEAD_PART]);
+  return {
+    rows,
+    done,
+    working,
+    lead: leadRows.length,
+    ...(agent ? { agent } : {}),
+    ...(plan ? { step: plan.step } : {}),
+  };
 }
 
 /**
@@ -173,7 +266,7 @@ export interface FoldedChecklist {
  */
 export function foldChecklist(rows: ChecklistRow[], opened: boolean): FoldedChecklist {
   if (opened || rows.length <= CHECKLIST_FOLD_PAST) return { rows, hidden: 0 };
-  const firstNotDone = rows.findIndex((row) => row.mark !== PartMark.Added);
+  const firstNotDone = rows.findIndex((row) => !isTicked(row.mark));
   const doneAtTop = firstNotDone < 0 ? rows.length : firstNotDone;
   const hidden = Math.min(rows.length - CHECKLIST_ROWS_SHOWN, doneAtTop);
   return { rows: rows.slice(hidden), hidden };

@@ -394,6 +394,8 @@ export interface IterationNode {
   /** the FACET-card wording ("kept — verified checks flipped", "rolled back — taste veto", …) */
   verdictLabel: string;
   verdictSource: string | null;
+  /** A save point Genex made itself between the lead's turns. */
+  auto?: true;
   winner: string | null;
   satisfied: boolean;
   reason: string;
@@ -1554,6 +1556,7 @@ function recordVerdict(node: IterationNode, payload: Payload): void {
   node.winner = winner;
   node.satisfied = satisfied;
   node.verdictSource = source;
+  if (payload.auto === true) node.auto = true;
   node.verdictLabel = verdictLabel(winner, satisfied, source);
   node.reason = str(payload.reason, "");
   node.stopCode = isWorkerStopCode(payload.stopCode) ? payload.stopCode : null;

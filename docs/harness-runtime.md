@@ -657,7 +657,9 @@ never-touch list); only Ollama's tool loop, which keeps no session, opens no poo
   changed, for the lead to look at before building on them. Conflicts, and the lead's uncommitted
   files the work also changes, go back to the lead with their names; `rejected` drops the copy.
   Work the lead brought into its folder itself (a conflict it resolved) is marked `used` with
-  `in_folder: yes`: nothing merges again and the chat shows it added, never left out.
+  `in_folder: yes`: nothing merges again and the chat shows it added, never left out. Work that went
+  out on its own (a pull request the worker opened) is marked `used` with `elsewhere: yes`: nothing
+  merges here and it shows as done.
   A verdict stands once given, and a writer in place that finished and changed the game folder is
   in the game already (`WorkerRecord.changedGame`, from a fingerprint of the folder's working tree
   at its start and end through a throwaway index, `workers/game-change.ts`, both ends within the

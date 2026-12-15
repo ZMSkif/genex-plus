@@ -143,7 +143,10 @@ describe("the worker pool", { timeout: TEST_TIMEOUT_MS }, () => {
     // The lead resolves it by hand in its folder, then says so.
     await leadCommits(repo, "a.txt", "lead and worker\n");
     const head = (await shell("git rev-parse HEAD", repo)).stdout.trim();
-    assert.match(await pool.call(WorkerTool.Mark, { id, verdict: "used", in_folder: "yes" }), /w1 used.*into your folder/);
+    assert.match(
+      await pool.call(WorkerTool.Mark, { id, verdict: "used", in_folder: "yes" }),
+      /w1 used.*into your folder/,
+    );
     assert.equal((await shell("git rev-parse HEAD", repo)).stdout.trim(), head, "nothing merged again");
     assert.equal(await readFile(path.join(repo, "a.txt"), "utf8"), "lead and worker\n");
     assert.equal(existsSync(copy), false, "its copy goes");
@@ -151,6 +154,23 @@ describe("the worker pool", { timeout: TEST_TIMEOUT_MS }, () => {
       (row) => row.type === CustomEvent.WorkerFinished && row.payload.verdict === WorkerVerdict.Used,
     );
     assert.equal(verdict?.payload.merged, true, "the chat shows it added");
+  });
+
+  it("work that went its own way (a pull request the worker opened) is marked used with elsewhere: nothing merges here, and the chat never calls it added or left out", async () => {
+    const repo = await gameRepo();
+    const host = poolHost(repo);
+    const pool = await chatPool(host, repo);
+    const id = await start(pool, { title: "Change a", task: "Edit a.txt and open a PR.", isolation: "copy" });
+    const copy = String(delegation(host, id).cwd);
+    await writeFile(path.join(copy, "a.txt"), "worker\n");
+    await finish(host, pool, id, { ok: true, sessionId: id });
+    const head = (await shell("git rev-parse HEAD", repo)).stdout.trim();
+    const answer = await pool.call(WorkerTool.Mark, { id, verdict: "used", elsewhere: "yes" });
+    assert.match(answer, /w1 used.*nothing was merged into your folder/);
+    assert.equal((await shell("git rev-parse HEAD", repo)).stdout.trim(), head, "nothing merged");
+    assert.equal(existsSync(copy), false, "its copy goes");
+    const ends = host.appended.filter((row) => row.type === CustomEvent.WorkerFinished);
+    assert.deepEqual([ends.at(-1)?.payload.verdict, ends.at(-1)?.payload.merged ?? false], [WorkerVerdict.Used, false]);
   });
 
   it("a verdict stands once given, and work that went into the game can no longer be rejected", async () => {

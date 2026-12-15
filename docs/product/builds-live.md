@@ -31,17 +31,17 @@ Previews and Unreal's [editor Play](../plugins.md#a-games-engine) answer model c
 cap, asking for declared mics.
 
 **Builds** lists Working now or Not in the build yet, then What changed, newest first; a finished run's
-build heads it. A row is a step: its mark, when it ended, what it made or how it stands (at work: time, current call), its
-tiles (maker's logo on assets), three then +N (at work: its agent's screen): sounds play, pictures open the viewer. Left-out steps fold together. A failed check is a row; the lead only while
-working. A pressed row opens in place (arrows walk, Esc closes). Tries a pause cut off show Paused until added. **Follow up in chat** ties the
+build heads it. A row is a step: mark, end time, what it made or how it stands (at work: time, current call),
+tiles (maker's logo on assets), three then +N (at work: agent's screen): sounds play, pictures open. Left-out steps fold. A failed check is a row; the lead while
+working. A pressed row opens in place (arrows, Esc). Tries a pause cut off show Paused until added. **Follow up in chat** ties the
 next message to its build. Tabs (past three, a picker) and chat
-cards open earlier builds. The chat's Building card heads plan, agents and left-out work apart, folds done rows
-past seven. Plan steps tick per save point (or show the lead's
-last words); done, it reads "Version N is in your game".
+cards open earlier builds. The chat's Building card heads plan, agents and left-out work, folds done rows
+past seven. Plan steps tick per save point, timed, opening to the lead's words; agents tick once finished,
+showing model, context and compactions at work; done: "Version N is in your game".
 
 Agents test hidden (Godot too), never Live. A finished worker, its merge and Live's revision
 differ; chat shows a delivery's capture, failures too. A web game's finish loads its page once
-(`?genex-shot=1`); unless clean (loads, no uncaught error, not blank), the Loop goes on. That look
+(`?genex-shot=1`); unless clean (loads, no uncaught error, not blank), the Loop goes on. It
 pictures Your build and pictureless save points.
 
 ## Continuation and interruption

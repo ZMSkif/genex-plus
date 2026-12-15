@@ -360,7 +360,7 @@ function Mark({ mark }: { mark: RowMark }): JSX.Element {
         <Icon name="warning" size={14} />
       </span>
     );
-  return <StepMark done={mark === RowMark.Added} working={mark === RowMark.Working} clear />;
+  return <StepMark done={mark === RowMark.Added || mark === RowMark.Done} working={mark === RowMark.Working} clear />;
 }
 
 /** A working step's line: what its agent is doing at its screen, else how the step stands. */

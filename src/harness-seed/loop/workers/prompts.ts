@@ -151,6 +151,8 @@ export const POOL_WORDS = {
     `Not merged: you have changes in ${files.join(", ")} that ${id}'s work also changes. Commit or put them aside, resolve them yourself in your folder, or start a worker on it. ${BROUGHT_IN_BY_HAND}`,
   inFolder: (id: string) =>
     `Marked ${id} used: you brought its work into your folder yourself, so nothing was merged again; the person sees it added.`,
+  elsewhere: (id: string) =>
+    `Marked ${id} used: its work went out on its own, so nothing was merged into your folder; the person sees it done.`,
   mergeFailed: (id: string, why: string) => `Not merged: git refused ${id}'s work: ${why}`,
   claudeFolder: (id: string, files: readonly string[]) =>
     `Not merged: ${id}'s work changes Claude Code's own folder (${files.join(", ")}), which a session in the game would load as its settings and hooks; no worker's work brings that into the game. Mark it rejected, or redo the rest without those files.`,

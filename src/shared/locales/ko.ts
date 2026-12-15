@@ -134,12 +134,6 @@ export default {
   "An arcade shooter where your bullets bounce off the walls": "총알이 벽에 튕기는 아케이드 슈팅 게임",
   "A new build is ready to play.": "새 빌드를 플레이할 수 있어요.",
   "A new build is ready — reload to play it": "새 빌드가 준비됐어요 — 새로 고침해서 플레이하세요",
-  "A new version is downloading. Genex offers the relaunch when it's ready.":
-    "새 버전을 다운로드하고 있어요. 준비되면 Genex가 다시 시작을 안내해요.",
-  "A new version of Genex is downloaded. Click to restart now, or it installs the next time you quit.":
-    "Genex 새 버전 다운로드가 끝났어요. 클릭하면 지금 다시 시작해요. 안 하면 다음에 종료할 때 설치돼요.",
-  "A new version of Genex is downloading.": "Genex 새 버전을 다운로드하고 있어요.",
-  "A new version of Genex is ready and may fix this.": "Genex 새 버전이 준비됐어요. 이 문제가 해결될 수도 있어요.",
   "A night-vision security camera, its timestamp burned in": "타임스탬프가 박힌 야간 투시 보안 카메라",
   "A ninja who can only move when the music plays": "음악이 나올 때만 움직일 수 있는 닌자",
   "A one-button game about a whale jumping out of the ocean": "바다 위로 뛰어오르는 고래가 주인공인 원버튼 게임",
@@ -1242,7 +1236,6 @@ export default {
   "Download Blender {version} (about {size}) for Studio. The Blender you have stays as it is.":
     "Studio에서 쓸 Blender {version} 버전을 다운로드해요(약 {size}). 지금 있는 Blender는 그대로 남아요.",
   "Download Bonsai 2 to build locally": "로컬에서 만들려면 Bonsai 2 다운로드",
-  "Download Genex {version}": "Genex {version} 다운로드",
   "Download a local model": "로컬 모델 다운로드",
   "Download cancelled. Verified files and resumable partials are retained.":
     "다운로드를 취소했어요. 검증된 파일과 이어 받을 수 있는 부분은 남겨 뒀어요.",
@@ -1251,7 +1244,6 @@ export default {
     "릴리스 페이지에서 다운로드해 이 버전 위에 설치해 주세요.",
   "Download luau-lsp, selene and StyLua from GitHub (about {megabytes} MB) for checking this game's scripts?":
     "이 게임의 스크립트를 검사하려고 GitHub에서 luau-lsp, selene, StyLua(약 {megabytes}MB)를 다운로드할까요?",
-  "Download the new Genex": "새 Genex 다운로드",
   "Download the packages this game needs": "이 게임에 필요한 패키지 다운로드",
   "Download {model}": "{model} 다운로드",
   "Downloaded for the agent to read": "에이전트가 읽을 수 있게 다운로드했어요",
@@ -1552,7 +1544,6 @@ export default {
   "Genex color tokens or VS Code UI colors": "Genex 색상 토큰 또는 VS Code UI 색상",
   "Genex connects to servers on this computer or your local network. For a hosted API, use OpenRouter or OpenCode.":
     "Genex는 이 컴퓨터나 로컬 네트워크의 서버에 연결해요. 호스팅된 API는 OpenRouter나 OpenCode를 쓰세요.",
-  "Genex couldn't check for updates.": "Genex가 업데이트를 확인하지 못했어요.",
   "Genex couldn't download Roblox's installer. Check the connection and press Get Roblox Studio again.":
     "Genex가 Roblox 설치 프로그램을 다운로드하지 못했어요. 연결을 확인하고 ‘Roblox Studio 받기’를 다시 누르세요.",
   "Genex couldn't download the Luau checks. Check the connection and press Add Luau checks again.":
@@ -1640,18 +1631,11 @@ export default {
     "Genex가 여기서 Git 기록을 시작해서 어떤 변경이든 되돌릴 수 있어요.",
   "Genex terms updated": "Genex 약관 업데이트됨",
   "Genex terms, section 4": "Genex 약관 4조",
-  "Genex the new version is available.": "Genex 새 버전이 나왔어요.",
-  "Genex the new version is ready to install.": "Genex 새 버전을 설치할 준비가 됐어요.",
   "Genex tokens or VS Code JSON/JSONC. UI colors only; missing colors use Genex defaults.":
     "Genex 토큰 또는 VS Code JSON/JSONC. UI 색상만 적용되고, 없는 색은 Genex 기본값을 써요.",
   "Genex took back what it set up in Roblox Studio and left {count, plural, one {# file} other {# files}} changed since as they are.":
     "Genex가 Roblox Studio에서 설정한 것을 되돌렸고, 그 뒤에 바뀐 {count, plural, other {파일 #개}}는 그대로 뒀어요.",
   "Genex took back what it set up in Roblox Studio.": "Genex가 Roblox Studio에서 설정한 것을 되돌렸어요.",
-  "Genex update is available.": "Genex 업데이트가 있어요.",
-  "Genex update is ready to install.": "Genex 업데이트를 설치할 준비가 됐어요.",
-  "Genex updates with your system.": "Genex는 시스템과 함께 업데이트돼요.",
-  "Genex updates with your system: Software Updater, apt or dnf.":
-    "Genex는 시스템과 함께 업데이트돼요: Software Updater, apt, dnf.",
   "Genex uses your own Studio.": "Genex는 내 Studio를 그대로 사용해요.",
   "Genex will add its addon to the project ({where}/addons/genex: a script that sleeps unless Genex starts the game, and an editor plugin that saves your open scenes before a save point and reloads them after a Rewind), list them in project.godot, write bin/play (starts the game for Genex) and mark the game in studio.json, so Genex's computer tool, playtesters and judges can play it. A Genex file you changed is kept beside the new one as .mine.":
     "Genex가 프로젝트에 애드온을 추가하고({where}/addons/genex: Genex가 게임을 시작하지 않으면 잠들어 있는 스크립트와, 저장 지점 전에 열린 씬을 저장하고 되감기 후 다시 불러오는 에디터 플러그인), project.godot에 등록하고, bin/play(Genex용으로 게임 시작)를 만들고, studio.json에 게임을 표시해요. 그러면 Genex의 컴퓨터 제어 도구, 플레이테스터, 심사위원이 게임을 플레이할 수 있어요. 직접 바꾼 Genex 파일은 새 파일 옆에 .mine으로 남아요.",
@@ -1660,13 +1644,6 @@ export default {
     "Genex가 {name} 프로젝트의 Config/DefaultEngine.ini에 r.RayTracing=False를 설정해요. Mac에서 Unreal 5.8은 다른 앱 뒤에서 레이 트레이싱 게임을 렌더링하다가 비정상 종료될 수 있어요. Lumen이 소프트웨어로 레벨 조명을 계속 처리하고, 레이 트레이싱은 Project Settings에서 다시 켤 수 있어요. 변경 사항은 Unreal을 다음에 시작할 때 적용돼요.",
   "Genex will take back what it added to {name}: its plugin entries, the MCP server start-up lines and the Genex editor helper. Anything else you changed stays.":
     "Genex가 {name} 프로젝트에 추가한 플러그인 항목, MCP 서버 시작 줄, Genex 에디터 도우미를 제거해요. 그 밖에 직접 바꾼 내용은 그대로 남아요.",
-  "Genex {version} is available": "Genex {version} 업데이트가 있어요",
-  "Genex {version} is available.": "Genex {version} 버전이 나왔어요.",
-  "Genex {version} is downloaded. Click to restart now, or it installs the next time you quit.":
-    "Genex {version} 다운로드가 끝났어요. 클릭하면 지금 다시 시작해요. 안 하면 다음에 종료할 때 설치돼요.",
-  "Genex {version} is ready and may fix this.": "Genex {version} 버전이 준비됐어요. 이 문제가 해결될 수도 있어요.",
-  "Genex {version} is ready to install.": "Genex {version} 버전을 설치할 준비가 됐어요.",
-  "Genex {version} is the latest version.": "Genex {version} 버전이 최신이에요.",
   "Genex's folder for the Luau checks isn't a plain folder, so Genex wrote nothing.":
     "Luau 검사용 Genex 폴더가 일반 폴더가 아니어서 Genex가 아무것도 쓰지 않았어요.",
   "Get Godot": "Godot 받기",
@@ -1941,8 +1918,6 @@ export default {
   "It ended before it could write up the build.": "빌드 요약을 쓰기 전에 끝났어요.",
   "It finishes its own setup the first time it opens.": "처음 열 때 스스로 설정을 마쳐요.",
   "It hasn't started yet.": "아직 시작하지 않았어요.",
-  "It installs when you relaunch; Genex tells you when it's ready.":
-    "다시 시작하면 설치돼요. 준비되면 Genex가 알려 줄게요.",
   "It is on and stays on: its new code runs as soon as it loads, and each of its tools asks you again before it runs.":
     "켜진 상태로 유지돼요. 새 코드는 불러오는 즉시 실행되고, 각 도구는 실행 전에 다시 확인을 요청해요.",
   "It isn’t on this Mac any more. Install it again.": "이제 이 Mac에 없어요. 다시 설치하세요.",
@@ -3963,7 +3938,6 @@ export default {
   "This build doesn't check for updates.": "이 빌드는 업데이트를 확인하지 않아요.",
   "This build is your game now": "이제 이 빌드가 내 게임이에요",
   "This build is your game now — open Live to play it.": "이제 이 빌드가 게임이에요 — ‘라이브’를 열어 플레이해 보세요.",
-  "This build of Genex doesn't check for updates.": "이 Genex 빌드는 업데이트를 확인하지 않아요.",
   "This build of Genex doesn’t include its license files.": "이 Genex 빌드에는 라이선스 파일이 없어요.",
   "This build of Genex has build metrics sharing removed.": "이 Genex 빌드에서는 빌드 지표 공유 기능이 빠져 있어요.",
   "This build of the studio can't pick a build back up yet — its own loop code predates timed builds.":
@@ -4336,8 +4310,6 @@ export default {
     "Studio 지침을 업데이트했어요. 앞으로 만들 게임에서의 결과는 아직 검증되지 않았어요.",
   "Updated {when}": "{when} 업데이트됨",
   Updates: "업데이트",
-  "Updates to Genex {version}": "Genex {version} 버전으로 업데이트",
-  "Updates to the new version of Genex": "새 버전의 Genex로 업데이트",
   "Updating Claude Code…": "Claude Code 업데이트 중…",
   "Updating Codex…": "Codex 업데이트 중…",
   "Updating plugins…": "플러그인 업데이트 중…",
@@ -4454,7 +4426,6 @@ export default {
   Watching: "지켜보는 중",
   Web: "웹",
   "Web game": "웹 게임",
-  Website: "웹사이트",
   "Weekly limit": "주간 한도",
   "Weekly · all models": "주간 · 모든 모델",
   "Weekly · connected apps": "주간 · 연결된 앱",
@@ -7106,7 +7077,47 @@ export default {
     "크레딧으로 결제하려면 Genex 계정의 이메일을 인증한 뒤 다시 시도해 주세요.",
   "You don’t have enough Genex credits for this budget.": "이 예산에 쓸 Genex 크레딧이 부족해요.",
   "{n, plural, one {{shown} credit} other {{shown} credits}}": "{n, plural, other {{shown} 크레딧}}",
+  "A new version is downloading. Genex Plus offers the relaunch when it's ready.":
+    "새 버전을 다운로드하고 있어요. 준비되면 Genex Plus가 다시 시작을 안내해요.",
+  "A new version of Genex Plus is downloaded. Click to restart now, or it installs the next time you quit.":
+    "Genex Plus 새 버전 다운로드가 끝났어요. 클릭하면 지금 다시 시작해요. 안 하면 다음에 종료할 때 설치돼요.",
+  "A new version of Genex Plus is downloading.": "Genex Plus 새 버전을 다운로드하고 있어요.",
+  "A new version of Genex Plus is ready and may fix this.":
+    "Genex Plus 새 버전이 준비됐어요. 이 문제가 해결될 수도 있어요.",
+  "Agents: {names}": "에이전트: {names}",
   "an AI judge": "AI 심판",
+  Autosave: "자동 저장",
   "Full window": "전체 창",
   "Back to the full Genex window, with the game beside the chat": "게임이 채팅 옆에 보이는 Genex 전체 창으로 돌아가요",
+  "compactions: {count}": "압축: {count}",
+  "context {percent}%": "컨텍스트 {percent}%",
+  "Done, the lead hasn't used it yet": "완료, 메인 에이전트가 아직 쓰지 않았어요",
+  "Download Genex Plus {version}": "Genex Plus {version} 다운로드",
+  "Download the new Genex Plus": "새 Genex Plus 다운로드",
+  "Fork by ZMSkif, based on Genex": "ZMSkif의 포크, Genex 기반",
+  "Genex Plus {version} is available": "Genex Plus {version} 업데이트가 있어요",
+  "Genex Plus {version} is available.": "Genex Plus {version} 버전이 나왔어요.",
+  "Genex Plus {version} is downloaded. Click to restart now, or it installs the next time you quit.":
+    "Genex Plus {version} 다운로드가 끝났어요. 클릭하면 지금 다시 시작해요. 안 하면 다음에 종료할 때 설치돼요.",
+  "Genex Plus {version} is ready and may fix this.":
+    "Genex Plus {version} 버전이 준비됐어요. 이 문제가 해결될 수도 있어요.",
+  "Genex Plus {version} is ready to install.": "Genex Plus {version} 버전을 설치할 준비가 됐어요.",
+  "Genex Plus {version} is the latest version.": "Genex Plus {version} 버전이 최신이에요.",
+  "Genex Plus couldn't check for updates.": "Genex Plus가 업데이트를 확인하지 못했어요.",
+  "Genex Plus update is available.": "Genex Plus 업데이트가 있어요.",
+  "Genex Plus update is ready to install.": "Genex Plus 업데이트를 설치할 준비가 됐어요.",
+  "Genex Plus updates with your system: Software Updater, apt or dnf.":
+    "Genex Plus는 시스템과 함께 업데이트돼요: Software Updater, apt, dnf.",
+  "Genex Plus updates with your system.": "Genex Plus는 시스템과 함께 업데이트돼요.",
+  "It installs when you relaunch; Genex Plus tells you when it's ready.":
+    "다시 시작하면 설치돼요. 준비되면 Genex Plus가 알려 줄게요.",
+  "Original Genex": "원본 Genex",
+  "The lead: {line}": "메인 에이전트: {line}",
+  "This build of Genex Plus doesn't check for updates.": "이 Genex Plus 빌드는 업데이트를 확인하지 않아요.",
+  "under 1 min": "1분 미만",
+  "Updated to {version}": "{version}(으)로 업데이트됨",
+  "Updates to Genex Plus {version}": "Genex Plus {version} 버전으로 업데이트",
+  "Updates to the new version of Genex Plus": "새 버전의 Genex Plus로 업데이트",
+  "What it says": "에이전트의 말",
+  "What's new": "새로운 기능",
 } satisfies LocaleCatalog;

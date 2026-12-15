@@ -122,7 +122,8 @@ import {
 } from "./threads.ts";
 import { createToastsStore, type Notify, notifyProblem, ToastTone, type ToastsStore } from "./toasts.ts";
 import { uiEventReads } from "./ui-event-routes.ts";
-import { createUpdateStore, updateDownloaded, type UpdateStore } from "./update.ts";
+import { createUpdateStore, updateDownloaded, updatedVersion, type UpdateStore } from "./update.ts";
+import { unseenVersion } from "../updated-version.ts";
 import { agentsFailed, agentsStarted, type AgentsStartStore, createAgentsStartStore } from "./agents-start.ts";
 
 /** The log is the source of truth; this poll is the safety net for anything the stream missed. */
@@ -459,8 +460,11 @@ function bootstrapper(
       void genexReview.refresh();
       // An update downloaded before this window opened, or before a reload, still waits.
       const ready = await api.readyUpdate().catch(() => null);
+      // The version an update just brought, until the person has answered its line.
+      const about = await api.appAbout().catch(() => null);
       if (superseded()) return;
-      update.setState((state) => updateDownloaded(state, ready), true);
+      const updatedTo = unseenVersion(about?.version ?? null, storage);
+      update.setState((state) => updatedVersion(updateDownloaded(state, ready), updatedTo), true);
       // Agents that would not start before this window opened, or before a reload, still say so.
       void agentsStart.refresh();
       const screens = await api.agentScreens().catch(() => []);

@@ -126,12 +126,6 @@ export default {
   "An arcade shooter where your bullets bounce off the walls": "子弹会在墙上反弹的街机射击游戏",
   "A new build is ready to play.": "新构建已可以游玩。",
   "A new build is ready — reload to play it": "新构建已就绪——重新加载即可游玩",
-  "A new version is downloading. Genex offers the relaunch when it's ready.":
-    "正在下载新版本。准备好后 Genex 会提示你重启。",
-  "A new version of Genex is downloaded. Click to restart now, or it installs the next time you quit.":
-    "Genex 新版本已下载。点击立即重启，否则会在你下次退出时安装。",
-  "A new version of Genex is downloading.": "正在下载 Genex 新版本。",
-  "A new version of Genex is ready and may fix this.": "新版 Genex 已就绪，可能会修复这个问题。",
   "A night-vision security camera, its timestamp burned in": "夜视监控摄像头画面，烙着时间戳",
   "A ninja who can only move when the music plays": "只有音乐响起时才能移动的忍者",
   "A one-button game about a whale jumping out of the ocean": "关于鲸鱼跃出海面的一键游戏",
@@ -1197,7 +1191,6 @@ export default {
   "Download Blender {version} (about {size}) for Studio. The Blender you have stays as it is.":
     "为 Studio 下载 Blender {version}（约 {size}）。你现有的 Blender 保持不变。",
   "Download Bonsai 2 to build locally": "下载 Bonsai 2 以在本地制作",
-  "Download Genex {version}": "下载 Genex {version}",
   "Download a local model": "下载本地模型",
   "Download cancelled. Verified files and resumable partials are retained.":
     "下载已取消。已校验的文件和可续传的部分已保留。",
@@ -1205,7 +1198,6 @@ export default {
   "Download it from the release page and install it over this version.": "请从发布页面下载，并覆盖安装当前版本。",
   "Download luau-lsp, selene and StyLua from GitHub (about {megabytes} MB) for checking this game's scripts?":
     "要从 GitHub 下载 luau-lsp、selene 和 StyLua（约 {megabytes} MB）来检查此游戏的脚本吗？",
-  "Download the new Genex": "下载新版 Genex",
   "Download the packages this game needs": "下载这个游戏需要的依赖包",
   "Download {model}": "下载 {model}",
   "Downloaded for the agent to read": "已下载，供智能体读取",
@@ -1497,7 +1489,6 @@ export default {
   "Genex color tokens or VS Code UI colors": "Genex 颜色令牌或 VS Code 界面颜色",
   "Genex connects to servers on this computer or your local network. For a hosted API, use OpenRouter or OpenCode.":
     "Genex 可连接这台电脑或你局域网中的服务器。如需托管的 API，请使用 OpenRouter 或 OpenCode。",
-  "Genex couldn't check for updates.": "Genex 无法检查更新。",
   "Genex couldn't download Roblox's installer. Check the connection and press Get Roblox Studio again.":
     "Genex 无法下载 Roblox 安装程序。请检查网络连接，然后再点“获取 Roblox Studio”。",
   "Genex couldn't download the Luau checks. Check the connection and press Add Luau checks again.":
@@ -1580,17 +1571,11 @@ export default {
   "Genex starts Git history here, so any change can be undone.": "Genex 会在这里创建 Git 历史，任何修改都可以撤销。",
   "Genex terms updated": "Genex 条款已更新",
   "Genex terms, section 4": "Genex 条款第 4 节",
-  "Genex the new version is available.": "Genex 新版本现已可用。",
-  "Genex the new version is ready to install.": "Genex 新版本已可安装。",
   "Genex tokens or VS Code JSON/JSONC. UI colors only; missing colors use Genex defaults.":
     "支持 Genex 令牌或 VS Code JSON/JSONC。仅限界面颜色；缺少的颜色使用 Genex 默认值。",
   "Genex took back what it set up in Roblox Studio and left {count, plural, one {# file} other {# files}} changed since as they are.":
     "Genex 已撤销它在 Roblox Studio 中做的设置，并保留了之后改动过的 {count, plural, other {# 个文件}}。",
   "Genex took back what it set up in Roblox Studio.": "Genex 已撤销它在 Roblox Studio 中做的设置。",
-  "Genex update is available.": "有可用的 Genex 更新。",
-  "Genex update is ready to install.": "Genex 更新已可安装。",
-  "Genex updates with your system.": "Genex 会随系统一起更新。",
-  "Genex updates with your system: Software Updater, apt or dnf.": "Genex 随系统更新：Software Updater、apt 或 dnf。",
   "Genex uses your own Studio.": "Genex 使用你自己的 Studio。",
   "Genex will add its addon to the project ({where}/addons/genex: a script that sleeps unless Genex starts the game, and an editor plugin that saves your open scenes before a save point and reloads them after a Rewind), list them in project.godot, write bin/play (starts the game for Genex) and mark the game in studio.json, so Genex's computer tool, playtesters and judges can play it. A Genex file you changed is kept beside the new one as .mine.":
     "Genex 将向项目添加它的附加组件（{where}/addons/genex：一个除非 Genex 启动游戏否则处于休眠的脚本，以及一个在存档点前保存你打开的场景、并在回退后重新加载它们的编辑器插件），在 project.godot 中注册它们，写入 bin/play（为 Genex 启动游戏），并在 studio.json 中标记该游戏，这样 Genex 的电脑控制工具、试玩员和评审就能游玩它。你改动过的 Genex 文件会以 .mine 保留在新文件旁边。",
@@ -1599,13 +1584,6 @@ export default {
     "Genex 会在 {name} 的 Config/DefaultEngine.ini 中设置 r.RayTracing=False。在 Mac 上，Unreal 5.8 在其他应用后面渲染光线追踪游戏时可能会崩溃。Lumen 会继续以软件方式照亮关卡，你也可以在 Project Settings 中重新开启光线追踪。更改会在 Unreal 下次启动时生效。",
   "Genex will take back what it added to {name}: its plugin entries, the MCP server start-up lines and the Genex editor helper. Anything else you changed stays.":
     "Genex 将移除它添加到 {name} 的内容：插件条目、MCP 服务器启动行和 Genex 编辑器辅助程序。你做的其他更改都会保留。",
-  "Genex {version} is available": "Genex {version} 现已可用",
-  "Genex {version} is available.": "Genex {version} 现已可用。",
-  "Genex {version} is downloaded. Click to restart now, or it installs the next time you quit.":
-    "Genex {version} 已下载。点击立即重启，否则会在你下次退出时安装。",
-  "Genex {version} is ready and may fix this.": "Genex {version} 已就绪，可能会修复这个问题。",
-  "Genex {version} is ready to install.": "Genex {version} 已可安装。",
-  "Genex {version} is the latest version.": "Genex {version} 已是最新版本。",
   "Genex's folder for the Luau checks isn't a plain folder, so Genex wrote nothing.":
     "Genex 用于 Luau 检查的文件夹不是普通文件夹，因此 Genex 没有写入任何内容。",
   "Get Godot": "获取 Godot",
@@ -1871,7 +1849,6 @@ export default {
   "It ended before it could write up the build.": "在写出构建总结前就结束了。",
   "It finishes its own setup the first time it opens.": "首次打开时，它会自己完成设置。",
   "It hasn't started yet.": "还没有开始。",
-  "It installs when you relaunch; Genex tells you when it's ready.": "重新启动时会自动安装；准备好后 Genex 会通知你。",
   "It is on and stays on: its new code runs as soon as it loads, and each of its tools asks you again before it runs.":
     "它已启用并保持启用：新代码一加载就会运行，它的每个工具在运行前都会再次询问你。",
   "It isn’t on this Mac any more. Install it again.": "它已不在这台 Mac 上。请重新安装。",
@@ -3825,7 +3802,6 @@ export default {
   "This build doesn't check for updates.": "此版本不会检查更新。",
   "This build is your game now": "这个构建现在就是你的游戏",
   "This build is your game now — open Live to play it.": "这个构建现在就是你的游戏——打开“实时”即可游玩。",
-  "This build of Genex doesn't check for updates.": "此版本的 Genex 不会检查更新。",
   "This build of Genex doesn’t include its license files.": "此 Genex 版本未包含许可证文件。",
   "This build of Genex has build metrics sharing removed.": "此 Genex 版本已移除构建指标分享。",
   "This build of the studio can't pick a build back up yet — its own loop code predates timed builds.":
@@ -4180,8 +4156,6 @@ export default {
     "已更新 Studio 指令。尚未验证对之后游戏的效果。",
   "Updated {when}": "{when}更新",
   Updates: "更新",
-  "Updates to Genex {version}": "更新到 Genex {version}",
-  "Updates to the new version of Genex": "更新到新版 Genex",
   "Updating Claude Code…": "正在更新 Claude Code…",
   "Updating Codex…": "正在更新 Codex…",
   "Updating plugins…": "正在更新插件…",
@@ -4295,7 +4269,6 @@ export default {
   Watching: "正在观察",
   Web: "网页",
   "Web game": "网页游戏",
-  Website: "网站",
   "Weekly limit": "每周额度",
   "Weekly · all models": "每周 · 所有模型",
   "Weekly · connected apps": "每周 · 已连接的应用",
@@ -6870,7 +6843,45 @@ export default {
     "请先验证 Genex 账号的邮箱才能用积分支付，然后重试。",
   "You don’t have enough Genex credits for this budget.": "你的 Genex 积分不够设置这个预算。",
   "{n, plural, one {{shown} credit} other {{shown} credits}}": "{n, plural, other {{shown} 积分}}",
+  "A new version is downloading. Genex Plus offers the relaunch when it's ready.":
+    "正在下载新版本。准备好后 Genex Plus 会提示你重启。",
+  "A new version of Genex Plus is downloaded. Click to restart now, or it installs the next time you quit.":
+    "Genex Plus 新版本已下载。点击立即重启，否则会在你下次退出时安装。",
+  "A new version of Genex Plus is downloading.": "正在下载 Genex Plus 新版本。",
+  "A new version of Genex Plus is ready and may fix this.": "新版 Genex Plus 已就绪，可能会修复这个问题。",
+  "Agents: {names}": "智能体：{names}",
   "an AI judge": "AI 裁判",
+  Autosave: "自动保存",
   "Full window": "完整窗口",
   "Back to the full Genex window, with the game beside the chat": "回到完整的 Genex 窗口，游戏显示在聊天旁边",
+  "compactions: {count}": "压缩：{count}",
+  "context {percent}%": "上下文 {percent}%",
+  "Done, the lead hasn't used it yet": "已完成，主智能体还没有使用",
+  "Download Genex Plus {version}": "下载 Genex Plus {version}",
+  "Download the new Genex Plus": "下载新版 Genex Plus",
+  "Fork by ZMSkif, based on Genex": "ZMSkif 的分支，基于 Genex",
+  "Genex Plus {version} is available": "Genex Plus {version} 现已可用",
+  "Genex Plus {version} is available.": "Genex Plus {version} 现已可用。",
+  "Genex Plus {version} is downloaded. Click to restart now, or it installs the next time you quit.":
+    "Genex Plus {version} 已下载。点击立即重启，否则会在你下次退出时安装。",
+  "Genex Plus {version} is ready and may fix this.": "Genex Plus {version} 已就绪，可能会修复这个问题。",
+  "Genex Plus {version} is ready to install.": "Genex Plus {version} 已可安装。",
+  "Genex Plus {version} is the latest version.": "Genex Plus {version} 已是最新版本。",
+  "Genex Plus couldn't check for updates.": "Genex Plus 无法检查更新。",
+  "Genex Plus update is available.": "有可用的 Genex Plus 更新。",
+  "Genex Plus update is ready to install.": "Genex Plus 更新已可安装。",
+  "Genex Plus updates with your system: Software Updater, apt or dnf.":
+    "Genex Plus 随系统更新：Software Updater、apt 或 dnf。",
+  "Genex Plus updates with your system.": "Genex Plus 会随系统一起更新。",
+  "It installs when you relaunch; Genex Plus tells you when it's ready.":
+    "重新启动时会自动安装；准备好后 Genex Plus 会通知你。",
+  "Original Genex": "原版 Genex",
+  "The lead: {line}": "主智能体：{line}",
+  "This build of Genex Plus doesn't check for updates.": "此版本的 Genex Plus 不会检查更新。",
+  "under 1 min": "不到 1 分钟",
+  "Updated to {version}": "已更新到 {version}",
+  "Updates to Genex Plus {version}": "更新到 Genex Plus {version}",
+  "Updates to the new version of Genex Plus": "更新到新版 Genex Plus",
+  "What it says": "它说了什么",
+  "What's new": "新增内容",
 } satisfies LocaleCatalog;

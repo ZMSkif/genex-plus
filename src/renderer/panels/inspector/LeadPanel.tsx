@@ -1,15 +1,21 @@
 /**
  * The card of the lead: while it has the run (no part is working and the build on offer has been
  * tried), or in a tree for the whole run, saying what it is doing: its plan's steps when it named a
- * plan (the same list as the chat's Building card), else its own latest words.
+ * plan (the same list as the chat's Building card, its step at work open), else its own latest
+ * words; then what it is doing right now.
  */
 import { type JSX, useContext, useId, useMemo } from "react";
+import { LEAD_PART } from "../../../shared/custom-events.ts";
 import { t } from "../../../shared/i18n.ts";
 import { type BuildChecklist as Checklist, buildChecklist, leadLine } from "../../chat/build-checklist.ts";
 import { BuildChecklist } from "../../chat/BuildChecklist.tsx";
+import { agentOf } from "../../run-agent.ts";
 import { STATE_TONE, StepState, Tone } from "../../run-steps.ts";
 import { LeadFace, leadAbout, leadFace } from "../../run-tree.ts";
 import { LEAD_WORDS } from "../../words.ts";
+import { leadActivityKey } from "../../worker-activity.ts";
+import { useNow } from "../run-graph/use-builds-model.ts";
+import { AgentLine, AgentWork } from "./AgentWork.tsx";
 import { Panel, Para, UnderRowHeader } from "./chrome.tsx";
 import { GraphSelection } from "./selection.ts";
 import { Status } from "./tone.tsx";
@@ -39,17 +45,27 @@ function LeadBody({
 }): JSX.Element {
   const listId = useId();
   const { outcome } = props;
-  if (plan) return <BuildChecklist id={listId} list={plan} />;
+  if (plan) return <BuildChecklist id={listId} list={plan} openWorking />;
   const said = outcome?.lead?.said.slice(-LEAD_LINES_SHOWN).reverse() ?? [];
-  if (!said.length) return <Para>{leadAbout(face, props.graph.tree)}</Para>;
+  const agent = <AgentLine agent={agentOf(outcome, [LEAD_PART])} />;
+  if (!said.length)
+    return (
+      <>
+        {agent}
+        <Para>{leadAbout(face, props.graph.tree)}</Para>
+      </>
+    );
   return (
-    <ul className="m-0 flex list-none flex-col gap-1.5 p-0" data-analytics-mask>
-      {said.map((line, at) => (
-        <li key={`${line.at}-${at}`} className="text-chat-sub text-ink-2 [overflow-wrap:anywhere]">
-          {line.text}
-        </li>
-      ))}
-    </ul>
+    <>
+      {agent}
+      <ul className="m-0 flex list-none flex-col gap-1.5 p-0" data-analytics-mask>
+        {said.map((line, at) => (
+          <li key={`${line.at}-${at}`} className="text-chat-sub text-ink-2 [overflow-wrap:anywhere]">
+            {line.text}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -60,12 +76,14 @@ export function LeadPanel(props: InspectorProps): JSX.Element {
   const line = working ? leadLine(outcome, Date.now()) : null;
   const underRow = useContext(UnderRowHeader);
   // The lead's own rows: its plan's steps; the parts its workers build are rows of their own on Builds.
+  const live = working || face === LeadFace.Waiting;
+  const now = useNow(live);
   const steps = useMemo(() => {
-    const list = buildChecklist(outcome, Date.now());
+    const list = buildChecklist(outcome, now);
     return list?.step ? { ...list, rows: list.rows.slice(0, list.lead) } : null;
-  }, [outcome]);
-  // The plan marks a step at work: shown only while the lead works, never once its run ended.
-  const plan = working ? steps : null;
+  }, [outcome, now]);
+  // The plan marks a step at work: shown while the lead works or waits for a worker, never once its run ended.
+  const plan = live ? steps : null;
   return (
     <Panel
       id={GraphSelection.Lead}
@@ -87,6 +105,7 @@ export function LeadPanel(props: InspectorProps): JSX.Element {
       wide={plan !== null}
     >
       <LeadBody props={props} face={face} plan={plan} />
+      {live ? <AgentWork activityKey={leadActivityKey(graph.runId)} silent /> : null}
     </Panel>
   );
 }

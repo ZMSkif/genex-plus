@@ -22,6 +22,10 @@
  * forgets the update. So Check for Updates goes through `watchInstaller`, which answers from a
  * check already running, and the periodic checks stop once a version is downloaded.
  *
+ * Squirrel.Windows keeps what it downloaded and asks again safely (`looksPastDownload`), so there
+ * the checks go on and Check for Updates always asks: a copy left open with one version waiting
+ * still gets the newest, and one relaunch installs it.
+ *
  * A failed background check is looked into (`createUpdateRecovery`): Genex asks the feed itself,
  * so the failure says whether the feed is blocked or the installer broke, and from the second in
  * a row it offers the newest GitHub release as a download, as Linux does. A Windows copy without
@@ -155,26 +159,26 @@ export type UpdateDecision = { start: true; mode: UpdateMode } | { start: false;
 const MESSAGE = {
   title: () => t("Update ready — restart"),
   namedBody: (version: string) =>
-    t("Genex {version} is downloaded. Click to restart now, or it installs the next time you quit.", { version }),
+    t("Genex Plus {version} is downloaded. Click to restart now, or it installs the next time you quit.", { version }),
   unnamedBody: () =>
-    t("A new version of Genex is downloaded. Click to restart now, or it installs the next time you quit."),
-  availableTitle: (version: string) => t("Genex {version} is available", { version }),
+    t("A new version of Genex Plus is downloaded. Click to restart now, or it installs the next time you quit."),
+  availableTitle: (version: string) => t("Genex Plus {version} is available", { version }),
   availableBody: () => t("Click to open its download page."),
-  current: (version: string) => t("Genex {version} is the latest version.", { version }),
-  downloading: () => t("A new version of Genex is downloading."),
-  downloadingDetail: () => t("It installs when you relaunch; Genex tells you when it's ready."),
+  current: (version: string) => t("Genex Plus {version} is the latest version.", { version }),
+  downloading: () => t("A new version of Genex Plus is downloading."),
+  downloadingDetail: () => t("It installs when you relaunch; Genex Plus tells you when it's ready."),
   readyToRestart: (version: string | null | undefined) =>
-    version ? t("Genex {version} is ready to install.", { version }) : t("Genex the new version is ready to install."),
+    version ? t("Genex Plus {version} is ready to install.", { version }) : t("Genex Plus update is ready to install."),
   readyDetail: () => t("Relaunch now, or it installs the next time you quit."),
   available: (version: string | null | undefined) =>
-    version ? t("Genex {version} is available.", { version }) : t("Genex the new version is available."),
+    version ? t("Genex Plus {version} is available.", { version }) : t("Genex Plus update is available."),
   availableDetail: () => t("Download it from the release page and install it over this version."),
-  off: () => t("This build of Genex doesn't check for updates."),
+  off: () => t("This build of Genex Plus doesn't check for updates."),
   offDetail: () => t("Development builds and builds packaged under another name update from source."),
-  system: () => t("Genex updates with your system."),
+  system: () => t("Genex Plus updates with your system."),
   systemDetail: () =>
     t("New versions arrive with your system's updates: Software Updater, sudo apt upgrade or sudo dnf upgrade."),
-  failed: () => t("Genex couldn't check for updates."),
+  failed: () => t("Genex Plus couldn't check for updates."),
   failedDetail: () => t("Check your connection and try again."),
 } as const;
 
@@ -210,6 +214,12 @@ export function updateFeedUrl(platform: NodeJS.Platform, arch: string, version: 
   if (platform === "win32") return `${WINDOWS_FEED}/RELEASES`;
   return `${UPDATE_SERVICE}/${UPDATE_REPO}/${platform}-${arch}/${version}`;
 }
+
+/**
+ * Whether a check may ask again while a downloaded version waits. Squirrel.Windows answers "nothing
+ * newer" and keeps what waits, or brings the newer one; Squirrel.Mac would forget it.
+ */
+export const looksPastDownload = (platform: NodeJS.Platform): boolean => platform === "win32";
 
 /** How long this launch waits before its first update check (`FIRST_RUN_CHECK_DELAY_MS`). */
 export function firstCheckDelay(argv: readonly string[]): number {
@@ -418,21 +428,25 @@ const FAILED_STAGE = {
  * Electron's autoUpdater, watched from launch, so Check for Updates knows the periodic check it
  * would collide with. A refused check changes nothing, and a downloaded version stays downloaded.
  * An error the app's own checks meet (the periodic ones) is told to `failed` with its stage; one
- * that answers a Check for Updates the person asked for is that check's answer instead.
+ * that answers a Check for Updates the person asked for is that check's answer instead. With
+ * `looksPastDownload` a check asks past the downloaded version, which waits whatever it answers.
  */
 export function watchInstaller(
   updater: WatchableUpdater,
   {
     failed,
     answered,
+    looksPastDownload: looksPast = false,
     ...options
   }: {
     timeoutMs?: number;
+    looksPastDownload?: boolean;
     failed?: (stage: UpdateFailure, nativeError: NativeError | null) => void;
     answered?: () => void;
   } = {},
 ): { ask(): Promise<InstallCheck> } {
   let phase: InstallerPhase = InstallerPhase.Idle;
+  let downloaded = false;
   let asking = 0;
   updater.on(UpdaterEvent.Error, (error) => {
     if (asking === 0 && !refusedAsBusy(error)) failed?.(FAILED_STAGE[phase], nativeErrorOf(error));
@@ -442,15 +456,23 @@ export function watchInstaller(
     updater.on(event, () => answered?.());
   for (const [event, next] of INSTALLER_PHASES) {
     updater.on(event, (error) => {
-      if (phase === InstallerPhase.Downloaded || refusedAsBusy(error)) return;
-      phase = next;
+      const settled = downloaded && !looksPast;
+      if (settled || refusedAsBusy(error)) return;
+      downloaded ||= next === InstallerPhase.Downloaded;
+      phase = next === InstallerPhase.Idle && downloaded ? InstallerPhase.Downloaded : next;
     });
   }
-  const ask = (): Promise<InstallCheck> => {
+  /** The phase a check asks in: with a version downloaded it asks anew only where that is safe. */
+  const askedIn = (): InstallerPhase =>
+    looksPast && phase === InstallerPhase.Downloaded ? InstallerPhase.Idle : phase;
+  const ask = async (): Promise<InstallCheck> => {
     asking++;
-    return askUpdater(updater, { ...options, phase: () => phase }).finally(() => {
+    try {
+      const answer = await askUpdater(updater, { ...options, phase: askedIn });
+      return downloaded && answer !== InstallCheck.Found ? InstallCheck.Downloaded : answer;
+    } finally {
       asking--;
-    });
+    }
   };
   return { ask };
 }
@@ -461,6 +483,8 @@ export interface UpdateCheckerDeps {
   /** The running version (`app.getVersion()`). */
   current: string;
   updates: Pick<UpdateAnnouncer, "ready" | "available">;
+  /** Whether a check asks for a newer version while a downloaded one waits (`looksPastDownload`). */
+  looksPastDownload: boolean;
   /** macOS/Windows: ask the installer (`watchInstaller(autoUpdater).ask`). */
   askInstaller(): Promise<InstallCheck>;
   /** Linux: ask GitHub for the newest published release (`latestRelease`). */
@@ -489,8 +513,13 @@ export function createUpdateChecker(deps: UpdateCheckerDeps): { check(): Promise
           update: null,
         };
   };
+  /** Whether a downloaded version is the answer by itself: nothing newer can be asked for, or found. */
+  const settled = (): boolean => {
+    const asksOn = deps.looksPastDownload && decision.start;
+    return !asksOn && updates.ready()?.action === UpdateAction.Restart;
+  };
   const ask = async (): Promise<UpdateCheckResult> => {
-    if (updates.ready()?.action === UpdateAction.Restart) return result(UpdateCheckStatus.Waiting);
+    if (settled()) return result(UpdateCheckStatus.Waiting);
     if (!decision.start) return result(UpdateCheckStatus.Off);
     if (decision.mode === UpdateMode.System) return result(UpdateCheckStatus.System);
     if (decision.mode === UpdateMode.Install) return result(INSTALL_STATUS[await deps.askInstaller()]);
@@ -626,6 +655,8 @@ export interface AutoUpdateDeps {
   log(line: string): void;
   /** A new version finished downloading; `releaseName` is the feed's name for it. */
   downloaded(releaseName: string): void;
+  /** Keep checking past a downloaded version (`looksPastDownload`). */
+  looksPastDownload?: boolean;
 }
 
 /** The logger update-electron-app writes to: a word, then values (a URL, headers, an Error). */
@@ -672,7 +703,7 @@ async function startUpdateElectronApp(options: PeriodicUpdateOptions): Promise<P
 
 /** Starts the periodic update checks; call only when `autoUpdateDecision` says start. */
 export async function startAutoUpdate(
-  { log, downloaded }: AutoUpdateDeps,
+  { log, downloaded, looksPastDownload: looksPast = false }: AutoUpdateDeps,
   start: (options: PeriodicUpdateOptions) => Promise<PeriodicUpdates> = startUpdateElectronApp,
 ): Promise<void> {
   const write = (...parts: unknown[]) => log(updaterLogLine(parts));
@@ -681,7 +712,7 @@ export async function startAutoUpdate(
     // A download finishes long after the checks start, so `periodic` is set by then.
     onNotifyUser: ({ releaseName }) => {
       // Asked again, Squirrel.Mac gets 304 for the same zip and Electron forgets the update.
-      periodic.stopUpdates();
+      if (!looksPast) periodic.stopUpdates();
       downloaded(releaseName ?? "");
     },
   });

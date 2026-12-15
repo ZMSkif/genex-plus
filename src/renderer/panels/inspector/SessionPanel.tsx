@@ -22,11 +22,12 @@ import {
 } from "../../run-steps.ts";
 import { stoppedWords, verdictSentence, WORKER_CALLS_WORDS } from "../../words.ts";
 import { workerKeyOf } from "../../../shared/run-graph-events.ts";
-import { useWorkerActivity } from "../run-graph/worker-activity-context.ts";
 import { useRoundStill, useWorkerStill } from "../run-stills.ts";
 import { AssetThumbnail } from "../AssetThumbnail.tsx";
+import { agentOf } from "../../run-agent.ts";
+import { AgentLine, AgentWork } from "./AgentWork.tsx";
 import { Panel, Para, Quote } from "./chrome.tsx";
-import { capitalise, formatTime } from "./format.ts";
+import { capitalise } from "./format.ts";
 import { IMAGE_OUTLINE, Single } from "./pictures.tsx";
 import { MadeSounds, madeSounds } from "./MadeSounds.tsx";
 import { LiveScreen, usePartScreen } from "./screen.tsx";
@@ -77,10 +78,7 @@ function WorkerAbout({ step, worker }: { step: Step; worker: WorkerInfo }): JSX.
   );
 }
 
-/**
- * A working worker's own steps: how long it has worked, then its latest calls, newest first, the
- * one it is making now first, as the chat words them (`worker-activity.ts`).
- */
+/** A working worker's own account: how long it has worked, what it says and its latest calls (`AgentWork.tsx`). */
 export function WorkerCalls({
   runId,
   step,
@@ -89,35 +87,12 @@ export function WorkerCalls({
   runId: string;
   step: Step;
   worker: WorkerInfo | undefined;
-}): JSX.Element | null {
-  const activity = useWorkerActivity();
-  const key = workerKeyOf({ runId, workerId: step.facetId });
-  const calls = key ? (activity.get(key)?.calls ?? []) : [];
+}): JSX.Element {
   const worked = elapsedWords(worker?.startedAt, null);
-  if (!(calls.length || worked)) return null;
   return (
-    <div className="flex flex-col gap-1.5" data-worker-calls>
+    <div className="flex flex-col gap-3" data-worker-calls>
       {worked ? <Para quiet>{WORKER_CALLS_WORDS.worked(worked)}</Para> : null}
-      {calls.length ? (
-        <ul
-          className="m-0 flex list-none flex-col gap-1 p-0"
-          aria-label={WORKER_CALLS_WORDS.latest}
-          data-analytics-mask
-        >
-          {calls.map((call) => (
-            <li
-              key={call.id}
-              className={`text-chat-sub [overflow-wrap:anywhere] ${call.running ? "text-ink" : "text-ink-3"}`}
-            >
-              <span className="tabular-nums text-ink-3">{formatTime(call.at)}</span>{" "}
-              <span className={call.running ? "chat-status-shimmer" : undefined}>
-                {call.running ? call.doing : capitalise(call.did)}
-              </span>
-              {call.chip ? <span className="text-ink-3">: {call.chip}</span> : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <AgentWork activityKey={workerKeyOf({ runId, workerId: step.facetId })} />
     </div>
   );
 }
@@ -201,6 +176,7 @@ export function SessionPanel(props: StepPanelProps): JSX.Element {
       onReply={props.onReply}
       media={media}
     >
+      <AgentLine agent={agentOf(props.outcome, [step.facetId])} />
       {step.worker ? <WorkerAbout step={step} worker={step.worker} /> : <PartAbout props={props} step={step} />}
       {working ? <WorkerCalls runId={graph.runId} step={step} worker={step.worker} /> : null}
     </Panel>

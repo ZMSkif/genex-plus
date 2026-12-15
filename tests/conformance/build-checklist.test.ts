@@ -17,7 +17,11 @@ import {
   checklistGroups,
   foldChecklist,
   PartMark,
+  rowAside,
 } from "../../src/renderer/chat/build-checklist.ts";
+import { agentLine } from "../../src/renderer/run-agent.ts";
+import { SessionActivityRole } from "../../src/shared/chat-activity.ts";
+import { EngineId } from "../../src/shared/providers.ts";
 import { EntryAction, EntryKind, toEntries } from "../../src/renderer/chat-entries.ts";
 import { buildHistory } from "../../src/renderer/build-progress.ts";
 import { BuildBarShape, buildBarShape } from "../../src/renderer/panels/run-graph/bar-shape.ts";
@@ -235,6 +239,87 @@ describe("the Building card's checklist", () => {
   });
 });
 
+describe("what a step of the plan took and holds", () => {
+  const at = (minute: number): string => new Date(NOW + minute * MINUTE_MS).toISOString();
+  const onClock = (minute: number, id: number, type: string, payload: Record<string, unknown>): EventEnvelope => ({
+    ...custom(id, type, payload),
+    created_at: at(minute),
+  });
+  const says = (minute: number, id: number, text: string) =>
+    onClock(minute, id, "delegated.claude-code", {
+      kind: "assistant",
+      role: SessionActivityRole.Planner,
+      data: { parts: [{ type: "text", text }] },
+    });
+  const saves = (minute: number, id: number, iteration: number, label: string) =>
+    onClock(minute, id, CustomEvent.FacetIteration, { facetId: LEAD_PART, iteration, label });
+  const reading = (minute: number, id: number, payload: Record<string, unknown>) =>
+    onClock(minute, id, CustomEvent.ContextUsage, {
+      engine: EngineId.ClaudeCode,
+      model: "claude-opus-5-5",
+      role: SessionActivityRole.Planner,
+      contextWindow: 400_000,
+      ...payload,
+    });
+  const log = [
+    onClock(0, 1, CustomEvent.RunStarted, { mode: "director", steps: ["Audit", "First fixes", "Camera"] }),
+    says(5, 2, "Reading the rules."),
+    onClock(6, 3, CustomEvent.WorkerStarted, { workerId: "pool.w1", title: "Arrows" }),
+    reading(7, 4, { promptTokens: 172_000 }),
+    onClock(16, 5, CustomEvent.WorkerFinished, { workerId: "pool.w1", title: "Arrows", state: WorkerEnd.Done }),
+    saves(20, 6, 1, "Audit"),
+    says(22, 7, "Fixing the arrows."),
+    onClock(24, 8, CustomEvent.WorkerStarted, { workerId: "pool.w2", title: "Camera rig" }),
+  ];
+
+  it("gives each step its own time, the one at work still counting, and a worker the time it worked", () => {
+    const rows = checklistOf(log, { now: NOW + 95 * MINUTE_MS })?.rows ?? [];
+    assert.deepEqual(
+      rows.map((row) => [row.title, rowAside(row)]),
+      [
+        ["Audit", "20 min"],
+        ["First fixes", "1 h 15 min"],
+        ["Camera", ""],
+        ["Arrows", "10 min"],
+        ["Camera rig", "1 h 11 min"],
+      ],
+    );
+  });
+
+  it("ticks a worker that finished, whether or not the lead has used its work yet, and counts it as done", () => {
+    const list = checklistOf(log);
+    const arrows = list?.rows.find((row) => row.title === "Arrows");
+    assert.deepEqual([arrows?.mark, arrows?.status], [PartMark.Done, BUILD_CHECKLIST_WORDS.done]);
+    assert.equal(list?.done, 2, "the first step and the arrows");
+  });
+
+  it("holds what the lead said in each step and the workers it started there", () => {
+    const [audit, fixes, camera] = checklistOf(log)?.rows ?? [];
+    assert.deepEqual([audit?.said?.map((line) => line.text), audit?.workers], [["Reading the rules."], ["Arrows"]]);
+    assert.deepEqual([fixes?.said?.map((line) => line.text), fixes?.workers], [["Fixing the arrows."], ["Camera rig"]]);
+    assert.deepEqual([camera?.said, camera?.workers], [undefined, undefined], "a step not begun holds nothing");
+  });
+
+  it("names the lead's model, how full its context is and how often it was compacted", () => {
+    const agent = checklistOf(log)?.agent;
+    assert.ok(agent);
+    assert.equal(agentLine(agent), "Opus 5.5 · context 43% · compactions: 0");
+    const compacted = checklistOf([...log, reading(26, 9, { compacted: true })])?.agent;
+    assert.ok(compacted);
+    assert.equal(agentLine(compacted), "Opus 5.5 · compactions: 1", "no reading since: how full it is is unknown");
+  });
+
+  it("says no count of compactions for an engine that never reports one, and an unread model by its id", () => {
+    const unknown = { id: "w", promptTokens: 1, contextWindow: null, compactions: 0 };
+    assert.equal(agentLine({ ...unknown, engine: EngineId.Antigravity, model: "gemini-4-x" }), "gemini-4-x");
+    assert.equal(
+      agentLine({ ...unknown, engine: EngineId.Codex, model: "gpt-6.3-astra" }),
+      "GPT-6.3 Astra · compactions: 0",
+    );
+    assert.equal(agentLine({ ...unknown, engine: null, model: null }), null);
+  });
+});
+
 describe("the building-card dev fixture", () => {
   it("is a Loop still going whose card lists its lead's two save points, two parts added, one working, a restart on one row, one done and waiting on the lead, and one left out", async () => {
     const { seedBuildingCard } = await import("../../src/main/dev/fixture-building-card.ts");
@@ -266,7 +351,8 @@ describe("the building-card dev fixture", () => {
         ["Track and night city", PartMark.Added],
         ["Cars: clear-coat finish", PartMark.Working],
         ["World: building facades", PartMark.Working],
-        ["Rain on the windshield", PartMark.Next],
+        // Flipped (one rule): a worker that finished is ticked; it had the empty ring of a step not begun.
+        ["Rain on the windshield", PartMark.Done],
         ["Drift camera", PartMark.Out],
       ],
     );

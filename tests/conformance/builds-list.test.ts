@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildChecklist, leadLine } from "../../src/renderer/chat/build-checklist.ts";
+import { buildChecklist, isTicked, leadLine } from "../../src/renderer/chat/build-checklist.ts";
 import { assetsStatus } from "../../src/renderer/panels/inspector/asset-jobs.ts";
 import { GraphSelection } from "../../src/renderer/panels/inspector/selection.ts";
 import {
@@ -14,6 +14,7 @@ import {
   type BuildsListInput,
   buildsList,
   type ListRow,
+  listRows,
   RowMark,
   rowOfChecklist,
 } from "../../src/renderer/panels/run-graph/builds-list.ts";
@@ -201,13 +202,16 @@ describe("the Builds list", () => {
       running: true,
     };
     const input = inputOf(events, now);
-    const doing = buildsList({ ...input, activity: new Map([[key, { calls: [call] }]]) });
+    const doing = buildsList({ ...input, activity: new Map([[key, { calls: [call], said: [] }]]) });
     assert.equal(
       named(doing.working, "The archer draws the bow").detail,
       "10 min · Running a command: godot --headless",
     );
     // Between calls it says how it stands, after how long it has worked.
-    const between = buildsList({ ...input, activity: new Map([[key, { calls: [{ ...call, running: false }] }]]) });
+    const between = buildsList({
+      ...input,
+      activity: new Map([[key, { calls: [{ ...call, running: false }], said: [] }]]),
+    });
     const row = named(between.working, "The archer draws the bow");
     assert.equal(row.detail, `10 min · ${listOf(events, now).working[0]?.detail?.split(" · ").at(-1)}`);
   });
@@ -252,18 +256,65 @@ describe("the Builds list", () => {
     assert.ok(!titles(paused.leftOut).includes("A timber house"));
   });
 
-  it("never counts work handed back that the lead has not used as a change: it waits while the run goes on, then is left out", () => {
+  // Flipped (one rule with the chat's card): such work waited under "Working now" with an empty ring;
+  // its worker has finished, so it is ticked and stands with what is done, while the run goes on.
+  it("ticks work handed back that the lead has not used, apart from what works now; once the run is over it was left out", () => {
     const { events } = loop();
     events.push(start("w4", "A stone well"), end("w4", "A stone well"));
     const input = inputOf(events);
     const well = input.rows.flatMap((row) => row.steps).find((step) => step.name === "A stone well");
     assert.equal(well?.state, StepState.Delivered, "the well is handed back, not used yet");
     const live = buildsList({ ...input, graph: { ...input.graph, active: true } });
-    assert.equal(named(live.working, "A stone well").mark, RowMark.Waiting);
-    assert.ok(!titles(live.changes).includes("A stone well"));
+    const row = named(live.changes, "A stone well");
+    assert.deepEqual([row.mark, row.detail], [RowMark.Done, BUILD_LINE_WORDS.handedBack]);
+    assert.ok(!titles(live.working).includes("A stone well"));
     const over = buildsList({ ...input, graph: { ...input.graph, active: false } });
     assert.ok(!titles(over.changes).includes("A stone well"));
     assert.ok(titles(over.leftOut).includes("A stone well"));
+  });
+
+  it("marks a worker as the chat's Building card does, however it ended", () => {
+    const { events } = loop();
+    const finished = (id: string, title: string, extra: Record<string, unknown>) =>
+      inRun(CustomEvent.WorkerFinished, { workerId: poolWorkerId(id), title, ...extra });
+    const done = { state: WorkerEnd.Done };
+    const ends: Array<[title: string, records: Record<string, unknown>[]]> = [
+      ["At work", []],
+      ["Handed back", [{ ...done, delivered: true }]],
+      ["Finished with no files", [done]],
+      [
+        "Added",
+        [
+          { ...done, delivered: true },
+          { verdict: WorkerVerdict.Used, merged: true },
+        ],
+      ],
+      ["Went out as a pull request", [done, { verdict: WorkerVerdict.Used }]],
+      ["Rejected", [{ ...done, delivered: true }, { verdict: WorkerVerdict.Rejected }]],
+      ["Failed", [{ state: WorkerEnd.Failed }]],
+      ["Stopped", [{ state: WorkerEnd.Stopped }]],
+    ];
+    ends.forEach(([title, records], at) => {
+      events.push(start(`e${at}`, title), ...records.map((record) => finished(`e${at}`, title, record)));
+    });
+    const ticked: ReadonlySet<RowMark> = new Set([RowMark.Added, RowMark.Done]);
+    const list = listOf(events);
+    const card = buildChecklist(summarizeRun(events, PROJECT, RUN), Date.UTC(2026, 0, 1, 10))?.rows ?? [];
+    const marks = ends.map(([title]) => {
+      const inChat = card.find((row) => row.title === title)?.mark ?? null;
+      const inBuilds = named(listRows(list), title).mark;
+      return [title, inChat && isTicked(inChat), ticked.has(inBuilds), inChat === inBuilds || ticked.has(inBuilds)];
+    });
+    assert.deepEqual(marks, [
+      ["At work", false, false, true],
+      ["Handed back", true, true, true],
+      ["Finished with no files", true, true, true],
+      ["Added", true, true, true],
+      ["Went out as a pull request", true, true, true],
+      ["Rejected", false, false, true],
+      ["Failed", false, false, true],
+      ["Stopped", false, false, true],
+    ]);
   });
 
   it("counts work handed back as a change once the lead used it, though nothing of it was merged", () => {

@@ -8,7 +8,7 @@
  * it would read as stopped.
  */
 import { SessionActivityRole } from "../../shared/chat-activity.ts";
-import { CustomEvent, customRecord, DELEGATED_PREFIX } from "../../shared/custom-events.ts";
+import { CustomEvent, customEventData, customRecord, DELEGATED_PREFIX } from "../../shared/custom-events.ts";
 import { type EventData, EventKind } from "../../shared/event-log.ts";
 import { EngineId } from "../../shared/providers.ts";
 import { workerKeyOf } from "../../shared/run-graph-events.ts";
@@ -129,7 +129,6 @@ function finishedLoop(project: string, loop: EarlierLoop): EventData[] {
   ];
 }
 
-/** The Loop: its lead's two save points, two parts added, one at work, one restarted. */
 /** A record of the cars' worker's session, keyed as its start record is, so its card lists its calls. */
 function workerCall(project: string, parts: Array<Record<string, unknown>>): EventData {
   return {
@@ -146,6 +145,55 @@ function workerCall(project: string, parts: Array<Record<string, unknown>>): Eve
   };
 }
 
+/** What the lead says between its save points: its own words on the step it is in. */
+function leadSays(project: string, text: string): EventData {
+  return {
+    type: EventKind.Custom,
+    event_type: `${DELEGATED_PREFIX}${EngineId.ClaudeCode}`,
+    payload: {
+      runId: RUN_ID,
+      project,
+      role: SessionActivityRole.Planner,
+      delegationId: "fixture-building-card-lead",
+      kind: "assistant",
+      data: { parts: [{ type: "text", text }] },
+    },
+  };
+}
+
+/** A reading of an agent's context, or the compaction that empties it: the lead's, or a worker's by its key. */
+function contextReading(project: string, worker: string | null, reading: Record<string, unknown>): EventData {
+  const owner = worker
+    ? { role: SessionActivityRole.Builder, workerKey: workerKeyOf({ runId: RUN_ID, workerId: worker }) }
+    : { role: SessionActivityRole.Planner, runId: RUN_ID };
+  return customEventData(CustomEvent.ContextUsage, {
+    project,
+    engine: EngineId.ClaudeCode,
+    model: "claude-opus-5-5",
+    contextWindow: 400_000,
+    ...owner,
+    ...reading,
+  });
+}
+
+/** An agent of Genex's one model as it starts: it works in one session, with no rounds. */
+const agentStarts = (run: Scoped, workerId: string, title: string): EventData =>
+  run(CustomEvent.WorkerStarted, { workerId, title, isolation: WorkerIsolation.Copy, task: title });
+
+/** Two agents that finished: the lead has not used the first one's work yet, and left the second's out. */
+function finishedAgents(run: Scoped): EventData[] {
+  const rain = { workerId: poolWorkerId("w4"), title: "Rain on the windshield" };
+  const drift = { workerId: poolWorkerId("w5"), title: "Drift camera" };
+  return [
+    agentStarts(run, rain.workerId, rain.title),
+    run(CustomEvent.WorkerFinished, { ...rain, state: WorkerEnd.Done, delivered: true }),
+    agentStarts(run, drift.workerId, drift.title),
+    run(CustomEvent.WorkerFinished, { ...drift, state: WorkerEnd.Done }),
+    run(CustomEvent.WorkerFinished, { ...drift, state: WorkerEnd.Done, verdict: WorkerVerdict.Rejected }),
+  ];
+}
+
+/** The Loop: its lead's two save points, two parts added, one at work, one restarted. */
 function buildingLoop(project: string): EventData[] {
   const run = fixtureRun({ runId: RUN_ID, project });
   const stopped = "stopped by the director: the facades start again on the new street grid";
@@ -166,10 +214,19 @@ function buildingLoop(project: string): EventData[] {
       liveChat: true,
     }),
     run(CustomEvent.DirectorWorker, { ...LEAD_ROW, state: "running" }),
+    leadSays(project, "The car drives now. The test loop is short on purpose, so a lap takes ten seconds."),
+    contextReading(project, null, { promptTokens: 371_000 }),
+    contextReading(project, null, { compacted: true }),
     ...leadSavePoint(run, project, 1, SAVE_POINTS[0]),
     ...added(run, "hud", "Speed and lap HUD", "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"),
     ...added(run, "track", "Track and night city", "2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"),
+    leadSays(
+      project,
+      "The city is one closed lap of twelve blocks. I merged the track and put lap time in the corner.",
+    ),
     ...leadSavePoint(run, project, 2, SAVE_POINTS[1]),
+    leadSays(project, "Two agents work on the look now: one on the paint, one on the buildings."),
+    contextReading(project, null, { promptTokens: 172_000 }),
     run(CustomEvent.WorkerStarted, {
       workerId: CARS,
       title: "Cars: clear-coat finish",
@@ -207,11 +264,15 @@ function buildingLoop(project: string): EventData[] {
         },
       },
     },
+    contextReading(project, CARS, { promptTokens: 88_000 }),
     // What the cars' worker is doing: it read the paint shader, and runs the game headless now.
     workerCall(project, [
       { type: "tool_use", id: "cars-read", name: "Read", input: { file_path: "shaders/clear_coat.gdshader" } },
     ]),
     workerCall(project, [{ type: "tool_result", tool_use_id: "cars-read" }]),
+    workerCall(project, [
+      { type: "text", text: "The paint shader ignores the second light. I'll fix that, then make the cars red." },
+    ]),
     workerCall(project, [
       { type: "tool_use", id: "cars-run", name: "Bash", input: { command: "godot --headless --quit-after 600" } },
     ]),
@@ -231,18 +292,7 @@ function buildingLoop(project: string): EventData[] {
       stopCode: WorkerStopCode.StoppedByLead,
     }),
     ...begins(run, "world-2", "World: building facades", { replaces: "world" }),
-    // Done, and the lead has not said yet whether it uses the work: an agent, not left out.
-    ...begins(run, "rain", "Rain on the windshield"),
-    run(CustomEvent.WorkerFinished, { workerId: "rain", title: "Rain on the windshield", state: WorkerEnd.Done }),
-    // The lead read it and left it out.
-    ...begins(run, "drift", "Drift camera"),
-    run(CustomEvent.WorkerFinished, { workerId: "drift", title: "Drift camera", state: WorkerEnd.Done }),
-    run(CustomEvent.WorkerFinished, {
-      workerId: "drift",
-      title: "Drift camera",
-      state: WorkerEnd.Done,
-      verdict: WorkerVerdict.Rejected,
-    }),
+    ...finishedAgents(run),
   ];
 }
 

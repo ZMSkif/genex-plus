@@ -586,7 +586,7 @@ export function systemNotes(
   const body = t("{count, plural, one {# update from your games} other {# updates from your games}}", {
     count: told.length,
   });
-  return [{ title: "Genex", body }];
+  return [{ title: "Genex Plus", body }];
 }
 
 /**

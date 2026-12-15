@@ -19,6 +19,7 @@ import type { JobInfo } from "../../run-graph-workers.ts";
 import {
   type AssetCard,
   elapsedWords,
+  finishedEmpty,
   isLiveStep,
   type PartRow,
   runMayStillAdd,
@@ -33,9 +34,10 @@ import { GraphSelection } from "../inspector/selection.ts";
 
 const MESSAGE = { assets: t("Assets") } as const;
 
-/** A row's mark: its work is in the build, under way, left out of it, a check that did not pass, or not in the build yet. */
+/** A row's mark: its work is in the build, finished and not used by the lead yet, under way, left out of it, a check that did not pass, or not in the build yet. */
 export const RowMark = {
   Added: "added",
+  Done: "done",
   Working: "working",
   Out: "out",
   Problem: "problem",
@@ -104,20 +106,22 @@ const fixed = (id: string, title: string, mark: RowMark, detail: string | null =
   build: null,
 });
 
-/** The steps whose work was kept or handed back: in the build only while they stand on its line (`onLine`). */
-const HANDED_BACK: ReadonlySet<StepState> = new Set([StepState.Kept, StepState.Delivered]);
 /** The steps that have not ended either way: not started, or stopped by a pause with their work kept. */
 const NOT_ENDED: ReadonlySet<StepState> = new Set([StepState.Waiting, StepState.Paused]);
 
 /**
- * A step's mark, by where its work stands. Work kept by reviewers or handed back to the lead counts as
- * added only once it stands on the build's line (a worker that finished well, or the lead used it);
- * until then it waits with the work while the run can still add it, and is left out once it is over.
+ * A step's mark, by where its work stands; the chat's Building card marks it the same (`PartMark`).
+ * Work kept by reviewers or handed back to the lead counts as added only once it stands on the
+ * build's line (`onLine`: a worker that finished well, or the lead used it). Until then a finished
+ * worker is ticked as done and reviewers' work waits while the run can still add either; once the run
+ * is over both were left out.
  */
 function stepMark(step: Step): RowMark {
   if (isLiveStep(step)) return RowMark.Working;
   if (step.state === StepState.InBuild) return RowMark.Added;
-  if (HANDED_BACK.has(step.state)) return step.onLine ? RowMark.Added : RowMark.Waiting;
+  if (step.state === StepState.Delivered) return step.onLine ? RowMark.Added : RowMark.Done;
+  if (step.state === StepState.Kept) return step.onLine ? RowMark.Added : RowMark.Waiting;
+  if (finishedEmpty(step)) return RowMark.Done;
   return NOT_ENDED.has(step.state) ? RowMark.Waiting : RowMark.Out;
 }
 
@@ -170,6 +174,8 @@ function workingDetail(step: Step, placed: string, input: BuildsListInput): stri
 /** How a step's row stands in words: what it made once added, what it is doing while it works. */
 function stepDetail(step: Step, mark: RowMark, input: BuildsListInput): string | null {
   if (mark === RowMark.Added) return madeWords(step.assets ?? []);
+  const handedBack = mark === RowMark.Done && !finishedEmpty(step);
+  if (handedBack && runMayStillAdd(input.graph)) return BUILD_LINE_WORDS.handedBack;
   const placed = placedWord(step, input.timeline?.places.get(step.id), input.graph.active);
   return mark === RowMark.Working ? workingDetail(step, placed, input) : placed;
 }
@@ -264,7 +270,8 @@ export function buildsList(input: BuildsListInput): BuildsList {
       .map(plain),
   ];
   const ended = steps.filter((row) => !current(row));
-  const left = (row: Placed): boolean => row.mark === RowMark.Out || waits(row);
+  const unused = (row: ListRow): boolean => !live && row.mark === RowMark.Done;
+  const left = (row: Placed): boolean => row.mark === RowMark.Out || waits(row) || unused(row);
   const newestFirst = (rows: Placed[]): ListRow[] => rows.sort((a, b) => b.order - a.order).map(plain);
   const changes = [
     ...fixedOnes.filter((row) => !atWork(row)),
