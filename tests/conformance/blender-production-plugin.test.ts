@@ -262,6 +262,21 @@ describe("Blender Production's run-tool", () => {
   });
 });
 
+describe("run-tool's arguments sent as text", () => {
+  it("are read as the object they spell, as some agents send one", async () => {
+    const { run, jobs } = await game();
+    await run({ tool: "skills/uv_pack", file: CHAIR, arguments: JSON.stringify({ objects: ["Seat", "Back"] }) });
+    const [job] = jobs;
+    assert.deepEqual(said(unpack(job ?? assert.fail("no job"))).slice(0, 3), ["--objects", "Seat", "Back"]);
+  });
+
+  it("are refused with how to write them when they spell no object", async () => {
+    const { run } = await game();
+    for (const text of ["res 1024", "[1]", "3", "null"])
+      await assert.rejects(run({ tool: "skills/uv_pack", file: CHAIR, arguments: text }), /takes an object/, text);
+  });
+});
+
 describe("what run-tool refuses before anything runs", () => {
   const uv = (values: unknown) => ({ tool: "skills/uv_pack", file: CHAIR, arguments: values });
   const on = (file: string) => ({ tool: "skills/qa_check", file });

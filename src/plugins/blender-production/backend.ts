@@ -95,10 +95,21 @@ interface JobReference {
 const textOf = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 const coded = (message: string, code: string) => Object.assign(new Error(message), { code });
 
+/** The tool's own arguments by name. Some agents send an object as its JSON text. */
+function valuesOf(given: ToolArgs[string] | undefined): PluginObjectArgument {
+  let values: unknown = given ?? {};
+  try {
+    if (typeof given === "string") values = JSON.parse(given);
+  } catch {
+    throw new Error(MESSAGE.ArgumentsShape);
+  }
+  if (typeof values !== "object" || values === null || Array.isArray(values)) throw new Error(MESSAGE.ArgumentsShape);
+  return values as PluginObjectArgument;
+}
+
 /** The call's arguments in the types the request takes. */
 function runArguments(args: ToolArgs): RunArguments {
-  const values = args.arguments ?? {};
-  if (typeof values !== "object" || Array.isArray(values)) throw new Error(MESSAGE.ArgumentsShape);
+  const values = valuesOf(args.arguments);
   const inputs = textOf(args.inputs).split(",");
   return {
     tool: textOf(args.tool),
