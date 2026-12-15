@@ -84,6 +84,7 @@ const MESSAGE = {
   InvalidRecipe: "Invalid native job recipe",
   InvalidScratchEnv: (label: string) =>
     `${label}: scratchEnv names 1 to 8 variables of the program's own, none the host sets (PATH, HOME, TMP and the like)`,
+  InvalidStorageInputs: (label: string) => `${label}: storageInputs names inputs the job declares, each once`,
   InvalidDeclarations: "Invalid native runtime/job declarations",
   JobLabel: (id: string | undefined) => `Native job ${id ?? "(unnamed)"}`,
 } as const;
@@ -260,6 +261,13 @@ const isScratchEnv = (names: unknown): names is string[] =>
   new Set(names).size === names.length &&
   names.every(isScratchVariable);
 
+/** Some of the job's own inputs, each once. */
+const areOwnInputs = (names: unknown, inputs: readonly string[]): names is string[] =>
+  Array.isArray(names) &&
+  names.length > 0 &&
+  new Set(names).size === names.length &&
+  names.every((own) => inputs.includes(own));
+
 /** An argument binding names something the recipe declares. */
 function isDeclaredBinding(j: PluginNativeJob, arg: Exclude<PluginNativeArg, string>): boolean {
   if (arg.source === "input") return j.inputs.includes(arg.name);
@@ -284,6 +292,8 @@ function validateJob(j: PluginNativeJob, ids: Set<string>, runtimes: PluginNativ
   if (!isValidRecipe(j, ids, runtimes)) throw new Error(MESSAGE.InvalidRecipe);
   if (j.scratchEnv !== undefined && !isScratchEnv(j.scratchEnv))
     throw new Error(MESSAGE.InvalidScratchEnv(MESSAGE.JobLabel(j.id)));
+  if (j.storageInputs !== undefined && !areOwnInputs(j.storageInputs, j.inputs))
+    throw new Error(MESSAGE.InvalidStorageInputs(MESSAGE.JobLabel(j.id)));
   validateJobValues(j);
   for (const file of j.outputs) assertRelativePath(file);
   for (const arg of j.args) validateJobArg(j, arg);
@@ -295,6 +305,7 @@ function validateJob(j: PluginNativeJob, ids: Set<string>, runtimes: PluginNativ
     values: { ...j.values },
     outputs: [...j.outputs],
     ...(j.scratchEnv ? { scratchEnv: [...j.scratchEnv] } : {}),
+    ...(j.storageInputs ? { storageInputs: [...j.storageInputs] } : {}),
   };
 }
 

@@ -4522,6 +4522,10 @@ the program starts: Blender's `BLENDER_USER_RESOURCES`, so that nothing a job do
 folder reaches the person's (a script that resets Blender empties its add-ons' packages there). A name
 the host sets (`PATH`, `HOME`, `APPDATA`) or that steers a runtime or the linker (`NODE_*`, `PYTHON*`,
 `LD_*`, `DYLD_*`, `GIT_*`) is refused (`isScratchVariable` in `env-names.ts`).
+`storageInputs` names the `inputs` whose files come from the plugin's own storage instead of the game,
+for something the plugin fetched and checked itself (Blender Production's add-ons). Their paths are
+relative to `storage.root` and pass the same checks: no link, no protected name, a regular file that is
+still the same one when it is copied. The job's record names such a file `storage:<path>`.
 Set `gpu: true` for GPU rendering, including Blender EEVEE; it permits GPU services and the
 runtime's own Metal cache, which the job may also hand to Metal's shader compiler as a read-write
 sandbox extension (no other folder): the compiler builds Metal's shader module there, and without

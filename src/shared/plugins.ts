@@ -108,6 +108,8 @@ export interface PluginNativeJob {
   gpu?: boolean;
   /** Variables the host points at a fresh folder each, in the job's own scratch. */
   scratchEnv?: string[];
+  /** The `inputs` read from the plugin's own storage; the others are the game's. */
+  storageInputs?: string[];
 }
 export interface PluginNativeStatus {
   state: NativeRuntimeState;

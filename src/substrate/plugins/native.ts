@@ -88,6 +88,8 @@ const tarProgram = () =>
     : "/usr/bin/tar";
 /** This computer, as a pinned download names the one it is for (`NativePlatform`). */
 const hostPlatform = () => `${process.platform}-${process.arch}`;
+/** How a job's record names an input from the plugin's storage, before its path there. */
+const STORAGE_INPUT = "storage:";
 /** Input path segments a job may never be handed: dotfiles, dependencies, agent instructions and key material. */
 const PROTECTED_INPUT_SEGMENTS = ["node_modules", "AGENTS.md", "CLAUDE.md"];
 const SECRET_NAME = /^(credentials|secrets|id_rsa|id_ed25519)(\.|$)/i;
@@ -295,19 +297,25 @@ function hasOnlyDeclaredArguments(recipe: PluginNativeJob, args: any): boolean {
   return !undeclaredInput && !undeclaredValue;
 }
 
-/** Each declared input, resolved inside the game and refused when protected, linked or not a file. */
+/** The folder an input's path is relative to: the plugin's storage for a declared `storageInputs` name, else the game. */
+const inputRoot = (recipe: PluginNativeJob, key: string, game: string, storage: string) =>
+  recipe.storageInputs?.includes(key) ? storage : game;
+
+/** Each declared input, resolved inside its folder and refused when protected, linked or not a file. */
 async function resolveInputs(
   recipe: PluginNativeJob,
   requested: Record<string, string>,
-  binding: PluginBinding,
+  game: string,
+  storage: string,
 ): Promise<Record<string, string>> {
   const inputs: Record<string, string> = {};
   for (const key of recipe.inputs) {
+    const root = inputRoot(recipe, key, game, storage);
     const input = requested[key];
     assertRelativePath(input);
     if (input.split("/").some(isProtectedInputSegment)) throw new Error(MESSAGE.ProtectedInput);
-    const resolved = await containedReal(binding.directory, input);
-    if (resolved !== path.join(await realpath(binding.directory), input)) throw new Error(MESSAGE.InputCrossesLink);
+    const resolved = await containedReal(root, input);
+    if (resolved !== path.join(await realpath(root), input)) throw new Error(MESSAGE.InputCrossesLink);
     if (!(await stat(resolved)).isFile()) throw new Error(MESSAGE.InputNotFile);
     inputs[key] = resolved;
   }
@@ -331,12 +339,12 @@ function validateValues(recipe: PluginNativeJob, values: Record<string, unknown>
  * Copy one declared input into the job, hashing it on the way. The source is opened without
  * following links and must still be the file that was resolved.
  */
-async function stageInput(source: string, relative: string, staged: string, binding: PluginBinding): Promise<string> {
+async function stageInput(source: string, relative: string, staged: string, root: string): Promise<string> {
   const hash = createHash("sha256");
   const handle = await openNoFollow(source, constants.O_RDONLY);
   try {
     const opened = await handle.stat(),
-      current = await stat(await containedReal(binding.directory, relative));
+      current = await stat(await containedReal(root, relative));
     if (!opened.isFile() || opened.dev !== current.dev || opened.ino !== current.ino)
       throw new Error(MESSAGE.InputChanged);
     const destination = await open(staged, "wx", 0o600);
@@ -738,7 +746,7 @@ export class PluginNativeServices {
       runtime = manifest.nativeRuntimes?.find((r) => r.id === recipe?.runtime);
     if (!recipe || !runtime) throw new Error(MESSAGE.UndeclaredRecipe);
     if (!hasOnlyDeclaredArguments(recipe, args)) throw new Error(MESSAGE.UnexpectedInputs);
-    const inputs = await resolveInputs(recipe, args.inputs, binding);
+    const inputs = await resolveInputs(recipe, args.inputs, binding.directory, root);
     validateValues(recipe, args.values);
     const status = await this.detect(runtime, root, await this.#owner(manifest));
     if (status.state !== NativeRuntimeState.Ready || !status.path) throw new Error(status.detail);
@@ -750,8 +758,11 @@ export class PluginNativeServices {
     const inputIdentities: NonNullable<PluginNativeResult["inputs"]> = {};
     for (const key of recipe.inputs) {
       const staged = path.join(dirs.inputDir, key + path.extname(inputs[key]));
-      const sha256 = await stageInput(inputs[key], args.inputs[key], staged, binding);
-      inputIdentities[key] = { file: args.inputs[key], sha256 };
+      const from = inputRoot(recipe, key, binding.directory, root);
+      const sha256 = await stageInput(inputs[key], args.inputs[key], staged, from);
+      // The record says which files were not the game's, so none is taken for one.
+      const file = from === root ? `${STORAGE_INPUT}${args.inputs[key]}` : args.inputs[key];
+      inputIdentities[key] = { file, sha256 };
       inputs[key] = staged;
     }
     const record: PluginNativeResult = {

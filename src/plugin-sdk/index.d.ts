@@ -69,6 +69,11 @@ export interface PluginNativeJob {
    * its state in the person's profile otherwise (Blender's `BLENDER_USER_RESOURCES`).
    */
   scratchEnv?: string[];
+  /**
+   * The names in `inputs` whose files come from the plugin's own storage (`storage.root`), by a path
+   * relative to it, for something the plugin fetched and checked itself. Every other input is the game's.
+   */
+  storageInputs?: string[];
 }
 /**
  * `sandbox.run`: the program (inside one of `reads`), its arguments, the folders it reads, the real
