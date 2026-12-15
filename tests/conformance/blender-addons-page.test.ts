@@ -1,0 +1,456 @@
+/**
+ * What the person's presses on Blender Production's page do with add-ons, against a stand-in site and a
+ * stand-in Blender: which archives are taken, what may change the person's own Blender and how, and that no
+ * agent's call gets there. No network and no Blender.
+ */
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
+import { gzipSync } from "node:zlib";
+import type { PluginContext } from "../../src/plugin-sdk/index.d.ts";
+import { AddonAction } from "../../src/plugins/blender-production/addon-desk.ts";
+import { parseListing } from "../../src/plugins/blender-production/addon-site.ts";
+import { ADDONS, AddonRuns, addonRuns, RECOMMENDED } from "../../src/plugins/blender-production/addons.ts";
+import { productionBackend } from "../../src/plugins/blender-production/backend.ts";
+import { ownBlender } from "../../src/plugins/blender-production/own-blender.ts";
+import type { PluginManifest } from "../../src/shared/plugins.ts";
+import { tmpDir } from "../helpers/tmp.ts";
+
+const LOD = "lod_gen";
+const UV = "zeeks_auto_uv_unwrap";
+const SITE = "https://extensions.blender.org";
+const sha256 = (bytes: string) => createHash("sha256").update(bytes).digest("hex");
+const archive = (id: string) => `archive of ${id}`;
+const manifestOf = (id: string, version: string) => `schema_version = "1.0.0"\nid = "${id}"\nversion = "${version}"\n`;
+
+/** The site's entry for an add-on. */
+const entry = (id: string, more: Record<string, unknown> = {}) => ({
+  id,
+  type: "add-on",
+  version: "1.2.0",
+  blender_version_min: "4.2.0",
+  archive_hash: `sha256:${sha256(archive(id))}`,
+  archive_size: archive(id).length,
+  archive_url: `${SITE}/download/sha256:${sha256(archive(id))}/add-on-${id}.zip`,
+  ...more,
+});
+
+interface State {
+  blender: { version: string; folder: string } | null;
+  addons: Array<{ id: string; copy?: string; mine?: { version: string; on: boolean; byGenex: boolean } }>;
+  work: { active: boolean; done: string[]; failures: Array<{ id?: string; code: string; facts: object }> } | null;
+  refusal: { code: string } | null;
+}
+interface Start {
+  program: string;
+  args: readonly string[];
+  env: Record<string, string>;
+}
+
+/** Blender's note of the add-ons that are on, as its pickle writes their ids. */
+const compatWith = (ids: string[]) =>
+  gzipSync(Buffer.concat(ids.map((id) => Buffer.concat([Buffer.from([0x8c, id.length]), Buffer.from(id)]))));
+
+/** A computer with its own Blender 5.3, the site's answers by URL, and what stands in for Blender's command. */
+async function computer(
+  options: {
+    entries?: object[];
+    blocklist?: object[];
+    answer?: (url: string) => Response | undefined;
+    running?: () => boolean | null;
+    command?: (start: Start, folder: string) => Promise<void>;
+    program?: string;
+  } = {},
+) {
+  const root = await tmpDir("baddons-page-");
+  const program = options.program ?? path.join(root, "Blender 5.3", "blender.exe");
+  const home = path.join(root, "home");
+  const folder = path.join(home, "AppData/Roaming/Blender Foundation/Blender/5.3");
+  const storage = path.join(root, "storage");
+  const asked: string[] = [];
+  const starts: Start[] = [];
+  const write = async (file: string, text: string | Buffer) => {
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, text);
+  };
+  const put = (id: string, version = "1.2.0") =>
+    write(path.join(folder, "extensions/blender_org", id, "blender_manifest.toml"), manifestOf(id, version));
+  const site = async (url: string) => {
+    asked.push(url);
+    const own = options.answer?.(url);
+    if (own) return own;
+    if (url.startsWith(`${SITE}/api/`)) {
+      const data = options.entries ?? [entry(LOD), entry(UV)];
+      return Response.json({ version: "v1", blocklist: options.blocklist ?? [], data });
+    }
+    return new Response(archive(/add-on-(.+)\.zip/.exec(url)?.[1] ?? ""));
+  };
+  const installed = async ({ args }: Start) => {
+    const id = /([^\\/]+)\.zip$/.exec(String(args.at(-1)))?.[1];
+    if (args.includes("install-file") && id) await put(id);
+    const gone = /^blender_org\.(.+)$/.exec(String(args.at(-1)))?.[1];
+    if (args.includes("remove") && gone)
+      await rm(path.join(folder, "extensions/blender_org", gone), { recursive: true });
+  };
+  const backend = productionBackend({
+    platform: "win32",
+    home,
+    system: "win32-x64",
+    fetch: site as typeof fetch,
+    isRunning: async () => (options.running ? options.running() : false),
+    async start(started, args, env) {
+      const start = { program: started, args, env };
+      starts.push(start);
+      await (options.command ?? installed)(start, folder);
+      return { code: 0, log: "Blender's own words" };
+    },
+  });
+  const services: Record<string, () => unknown> = {
+    "runtime.detect": () => ({ id: "blender", state: "ready", version: "5.3.0", path: program }),
+    "storage.root": () => storage,
+  };
+  const context = {
+    project: null,
+    signal: new AbortController().signal,
+    callId: 1,
+    host: async (method: string) => (services[method] ?? assert.fail(method))(),
+  } as unknown as PluginContext;
+  const act = (name: string, args: Record<string, unknown> = {}) =>
+    (backend.action ?? assert.fail())(name, args, context) as Promise<State>;
+  /** Press, and wait until the work it started has ended. */
+  async function press(name: string, ids: unknown): Promise<State> {
+    let state = await act(name, { ids });
+    for (let i = 0; state.work?.active && i < 500; i++) {
+      await wait(5);
+      state = await act(AddonAction.State);
+    }
+    return state;
+  }
+  const review = (name: string, ids: unknown) =>
+    (backend.review ?? assert.fail())(name, { ids } as Record<string, unknown>, context);
+  const tool = (name: string) => (backend.tool ?? assert.fail())(name, { ids: [LOD] } as never, context);
+  return { root, folder, storage, asked, starts, put, write, act, press, review, tool, program };
+}
+
+const stateOf = (state: State, id: string) => state.addons.find((addon) => addon.id === id) ?? assert.fail(id);
+const copiesIn = (storage: string) => readdir(path.join(storage, "addons")).catch(() => []);
+
+describe("what the official site offers", () => {
+  const rows: Array<[string, Record<string, unknown>, boolean]> = [
+    ["an add-on for this Blender", {}, true],
+    ["one that needs a newer Blender", { blender_version_min: "5.4.0" }, false],
+    ["one whose last Blender is an older one", { blender_version_max: "5.3.0" }, false],
+    ["one whose limit is still ahead", { blender_version_max: "5.4.0" }, true],
+    ["one for this system among others", { platforms: ["linux-x64", "windows-x64"] }, true],
+    ["one for another system", { platforms: ["macos-arm64"] }, false],
+    ["a theme", { type: "theme" }, false],
+    ["an archive on another host", { archive_url: "https://example.com/a.zip" }, false],
+    ["an archive on a host that only looks alike", { archive_url: `${SITE}.example.com/a.zip` }, false],
+    ["an archive without https", { archive_url: "http://extensions.blender.org/a.zip" }, false],
+    ["an archive without a SHA-256", { archive_hash: "md5:00" }, false],
+    ["an archive of more than 512 MiB", { archive_size: 2 ** 30 }, false],
+    ["a version that is no version", { version: "../../x" }, false],
+  ];
+  for (const [what, more, isTaken] of rows)
+    it(`${isTaken ? "takes" : "passes over"} ${what}`, () => {
+      const listing = parseListing({ data: [entry(LOD, more)] }, "5.3.0", "windows-x64");
+      assert.equal(LOD in listing, isTaken);
+    });
+
+  it("takes only the catalogue's add-ons, the newest of each, and marks a blocked one", () => {
+    const data = [entry(LOD, { version: "1.9.0" }), entry(LOD, { version: "1.10.0" }), entry("stranger"), entry(UV)];
+    const listing = parseListing({ data, blocklist: [{ id: UV, reason: "harmful" }] }, "5.3.0", "windows-x64");
+    assert.deepEqual(Object.keys(listing).sort(), [LOD, UV]);
+    assert.equal((listing[LOD] as { version: string }).version, "1.10.0");
+    assert.deepEqual(listing[UV], { blocked: "harmful" });
+  });
+});
+
+describe("adding an add-on for agents", () => {
+  it("keeps the official archive in the plugin's storage and leaves the person's Blender alone", async () => {
+    const c = await computer();
+    const state = await c.press(AddonAction.Add, [LOD]);
+    assert.deepEqual(state.work?.done, [LOD]);
+    assert.equal(stateOf(state, LOD).copy, "1.2.0");
+    assert.equal(stateOf(state, LOD).mine, undefined);
+    assert.equal(await readFile(path.join(c.storage, "addons", `${LOD}.zip`), "utf8"), archive(LOD));
+    assert.match(c.asked[0] ?? "", /\?platform=windows-x64&blender_version=5\.3\.0$/);
+    assert.equal(c.starts.length, 0);
+    assert.equal(existsSync(c.folder), false);
+    const asked = c.asked.length;
+    await c.press(AddonAction.Add, [LOD]);
+    assert.equal(c.asked.length, asked + 1, "the same version is not downloaded again");
+    assert.equal(stateOf(await c.press(AddonAction.Drop, [LOD]), LOD).copy, undefined);
+    assert.equal(existsSync(path.join(c.storage, "addons", `${LOD}.zip`)), false);
+  });
+
+  const redirect = (to: string) => (url: string) =>
+    url.includes("/download/") ? new Response(null, { status: 302, headers: { location: to } }) : undefined;
+  const body = (text: string) => (url: string) => (url.includes("/download/") ? new Response(text) : undefined);
+  const refusals: Array<[string, string, Parameters<typeof computer>[0]]> = [
+    ["other bytes of the same length", "bad-download", { answer: body(archive(LOD).toUpperCase()) }],
+    ["more bytes than the site lists", "bad-download", { answer: body(`${archive(LOD)}!`) }],
+    ["fewer bytes than the site lists", "bad-download", { answer: body("a") }],
+    ["a redirect to another host", "site-elsewhere", { answer: redirect("https://example.com/a.zip") }],
+    ["a redirect that leaves https", "site-elsewhere", { answer: redirect("http://extensions.blender.org/a.zip") }],
+    ["a redirect without end", "site-refused", { answer: redirect(`${SITE}/download/again.zip`) }],
+    ["an add-on the site blocks", "blocked", { blocklist: [{ id: LOD, reason: "harmful" }] }],
+    ["an add-on the site has no version of", "not-offered", { entries: [entry(UV)] }],
+    ["a site that is down", "site-refused", { answer: () => new Response(null, { status: 503 }) }],
+    ["a site that answers a page", "site-answer", { answer: () => new Response("<html>") }],
+  ];
+  for (const [what, code, options] of refusals)
+    it(`keeps nothing of ${what}`, async () => {
+      const c = await computer(options);
+      const state = await c.press(AddonAction.Add, [LOD]);
+      assert.deepEqual(
+        state.work?.failures.map((failure) => failure.code),
+        [code],
+      );
+      assert.equal(stateOf(state, LOD).copy, undefined);
+      assert.deepEqual(await copiesIn(c.storage), []);
+    });
+
+  it("follows a redirect to the site's own storage", async () => {
+    const c = await computer({
+      answer: (url) =>
+        url.includes("/download/")
+          ? new Response(null, { status: 302, headers: { location: `https://files.blender.org/add-on-${LOD}.zip` } })
+          : undefined,
+    });
+    assert.deepEqual((await c.press(AddonAction.Add, [LOD])).work?.done, [LOD]);
+  });
+
+  it("goes on with the next add-on when one fails", async () => {
+    const c = await computer({ entries: [entry(UV)] });
+    const state = await c.press(AddonAction.Add, [LOD, UV]);
+    assert.deepEqual(state.work?.done, [UV]);
+    assert.deepEqual(
+      state.work?.failures.map(({ id }) => id),
+      [LOD],
+    );
+  });
+});
+
+describe("installing in the person's own Blender", () => {
+  it("runs Blender's own command on the checked archive, as fixed words, and keeps the settings from before", async () => {
+    const c = await computer();
+    await c.write(path.join(c.folder, "config/userpref.blend"), "settings");
+    await c.write(path.join(c.folder, "extensions/.cache/compat.dat"), compatWith([]));
+    const state = await c.press(AddonAction.Install, [LOD]);
+    assert.deepEqual(state.work?.failures, []);
+    const [start] = c.starts;
+    const zip = path.join(c.storage, "addons", `${LOD}.zip`);
+    assert.deepEqual(start?.args, [
+      ...["--command", "extension", "install-file", "--no-prefs"],
+      ...["--repo", "blender_org", zip],
+    ]);
+    assert.equal(start?.program, c.program);
+    assert.equal(start?.env.BLENDER_USER_RESOURCES, c.folder);
+    assert.deepEqual(stateOf(state, LOD).mine, { version: "1.2.0", on: false, byGenex: true });
+    const [kept = ""] = await readdir(path.join(c.storage, "blender-before"));
+    const before = path.join(c.storage, "blender-before", kept);
+    assert.deepEqual((await readdir(before)).sort(), ["compat.dat", "userpref.blend"]);
+    assert.equal(await readFile(path.join(before, "userpref.blend"), "utf8"), "settings");
+  });
+
+  for (const [what, running, code] of [
+    ["a Blender is open", true, "blender-running"],
+    ["nobody can tell whether one is", null, "cannot-tell"],
+  ] as const)
+    it(`does nothing while ${what}`, async () => {
+      const c = await computer({ running: () => running });
+      for (const action of [AddonAction.Check, AddonAction.Install]) {
+        const state = await c.press(action, [LOD]);
+        assert.equal(state.refusal?.code, code);
+        assert.equal(state.work, null);
+      }
+      assert.deepEqual([c.starts.length, c.asked.length], [0, 0]);
+    });
+
+  it("asks again right before each start, and stops the rest when a Blender was opened meanwhile", async () => {
+    let asked = 0;
+    const c = await computer({ running: () => ++asked > 2 });
+    const state = await c.press(AddonAction.Install, [LOD, UV]);
+    assert.deepEqual(state.work?.done, [LOD]);
+    assert.deepEqual(
+      state.work?.failures.map((failure) => failure.code),
+      ["blender-running"],
+    );
+    assert.equal(c.starts.length, 1);
+  });
+
+  it("calls it failed when Blender ended well and the add-on is not there", async () => {
+    const c = await computer({ command: async () => undefined });
+    const state = await c.press(AddonAction.Install, [LOD]);
+    assert.deepEqual(state.work?.failures, [
+      { id: LOD, code: "command-failed", facts: { id: LOD, log: "Blender's own words" } },
+    ]);
+    assert.equal(stateOf(state, LOD).mine, undefined);
+  });
+
+  it("says which packages of other add-ons are gone, where the settings are, and goes no further", async () => {
+    const c = await computer({
+      command: async (_start, folder) =>
+        rm(path.join(folder, "extensions/.local/lib/python3.13/site-packages/pillow-11.0.0.dist-info"), {
+          recursive: true,
+        }),
+    });
+    const packages = path.join(c.folder, "extensions/.local/lib/python3.13/site-packages");
+    await c.write(path.join(packages, "pillow-11.0.0.dist-info/METADATA"), "");
+    const state = await c.press(AddonAction.Install, [LOD, UV]);
+    const [failure] = state.work?.failures ?? [];
+    assert.equal(failure?.code, "packages-lost");
+    assert.match(JSON.stringify(failure?.facts), /pillow.*blender-before/);
+    assert.equal(c.starts.length, 1);
+  });
+
+  it("leaves an add-on the person already has to Blender", async () => {
+    const c = await computer();
+    await c.put(LOD, "1.0.0");
+    const state = await c.press(AddonAction.Install, [LOD]);
+    assert.deepEqual(
+      state.work?.failures.map((failure) => failure.code),
+      ["already-there"],
+    );
+    assert.equal(c.starts.length, 0);
+  });
+
+  it("never uses a copy that changed after it was checked", async () => {
+    const c = await computer();
+    await c.press(AddonAction.Add, [LOD]);
+    await writeFile(path.join(c.storage, "addons", `${LOD}.zip`), archive(LOD).toUpperCase());
+    const state = await c.press(AddonAction.Install, [LOD]);
+    assert.deepEqual(
+      state.work?.failures.map((failure) => failure.code),
+      ["copy-changed"],
+    );
+    assert.equal(c.starts.length, 0);
+  });
+
+  it("knows Genex's own download is not the person's, and a portable Blender keeps its own folder", async () => {
+    const deps = { platform: "win32", home: "C:/people/ada" } as const;
+    const genex = "C:/data/native-runtimes/blender/blender/blender-5.2.1/blender.exe";
+    assert.equal(await ownBlender({ path: genex, version: "5.2.1" }, deps), null);
+    const c = await computer({ program: genex });
+    assert.equal((await c.press(AddonAction.Install, [LOD])).refusal?.code, "no-own-blender");
+    const beside = path.join(await tmpDir("portable-"), "blender.exe");
+    await mkdir(path.join(path.dirname(beside), "portable"));
+    const own = await ownBlender({ path: beside, version: "5.3.0" }, deps);
+    assert.equal(own?.folder, path.join(path.dirname(beside), "portable"));
+  });
+});
+
+describe("removing from the person's own Blender", () => {
+  it("removes only what Genex installed, with Blender's own command", async () => {
+    const c = await computer();
+    await c.put(UV);
+    await c.press(AddonAction.Install, [LOD]);
+    assert.equal((await c.press(AddonAction.Remove, [LOD, UV])).refusal?.code, "not-ours");
+    assert.equal(c.starts.length, 1);
+    const state = await c.press(AddonAction.Remove, [LOD]);
+    assert.deepEqual(state.work?.done, [LOD]);
+    const args = c.starts[1]?.args ?? [];
+    assert.deepEqual([args.slice(0, 3), args.at(-1)], [["--command", "extension", "remove"], `blender_org.${LOD}`]);
+    assert.equal(stateOf(state, LOD).mine, undefined);
+    assert.ok(stateOf(state, UV).mine, "the person's own add-on stays");
+  });
+
+  it("lets its own packages go, but not one that another switched-on add-on needs", async () => {
+    const site = "extensions/.local/lib/python3.13/site-packages";
+    const c = await computer({
+      command: async ({ args }, folder) => {
+        if (args.includes("install-file")) {
+          const at = path.join(folder, "extensions/blender_org", LOD);
+          await c.put(LOD);
+          for (const wheel of ["own_part-1.0-py3-none-any.whl", "Shared-2.0-py3-none-any.whl"])
+            await c.write(path.join(at, "wheels", wheel), "");
+          return;
+        }
+        await rm(path.join(folder, "extensions/blender_org", LOD), { recursive: true });
+        await rm(path.join(folder, site), { recursive: true });
+      },
+    });
+    await c.press(AddonAction.Install, [LOD]);
+    await c.put(UV);
+    await c.write(path.join(c.folder, "extensions/blender_org", UV, "wheels/shared-2.0-py3-none-any.whl"), "");
+    await c.write(path.join(c.folder, "extensions/.cache/compat.dat"), compatWith([UV]));
+    for (const name of ["own_part-1.0.dist-info", "shared-2.0.dist-info"])
+      await c.write(path.join(c.folder, site, name, "METADATA"), "");
+    const [failure] = (await c.press(AddonAction.Remove, [LOD])).work?.failures ?? [];
+    assert.equal(failure?.code, "packages-lost");
+    assert.match(JSON.stringify(failure?.facts), /"names":"shared"/);
+  });
+});
+
+describe("who may change add-ons", () => {
+  it("is never an agent: no tool does it, and each press that changes Blender or downloads is confirmed", async () => {
+    const manifest = JSON.parse(await readFile("src/plugins/blender-production/plugin.json", "utf8")) as PluginManifest;
+    const actions = new Map((manifest.actions ?? []).map((action) => [action.name, action]));
+    for (const action of Object.values(AddonAction)) assert.ok(actions.has(action), action);
+    const c = await computer();
+    for (const action of Object.values(AddonAction)) {
+      assert.equal(
+        manifest.tools?.some(({ name }) => name === action),
+        false,
+      );
+      await assert.rejects(c.tool(action), /Unknown Blender Production operation/);
+    }
+    for (const action of [AddonAction.Install, AddonAction.Remove]) {
+      assert.equal(actions.get(action)?.native, true);
+      const review = await c.review(action, [LOD, UV]);
+      assert.match(review.message ?? "", /2 add-ons.*your own Blender 5\.3\.0\?$/);
+      assert.ok(review.detail?.startsWith(actions.get(action)?.confirmation ?? "missing"), review.detail);
+      assert.match(review.detail ?? "", /LODGen|LOD/);
+    }
+    const added = await c.review(AddonAction.Add, [LOD]);
+    assert.match(added.message ?? "", /^Download 1 add-on, about [\d.]+ MB, for Genex's agents\?$/);
+    assert.ok(added.detail?.startsWith(actions.get(AddonAction.Add)?.confirmation ?? "missing"));
+    assert.deepEqual([c.starts.length, c.asked.length], [0, 0]);
+  });
+
+  it("stays within what the dialog can show, however many are chosen", async () => {
+    const c = await computer();
+    for (const action of [AddonAction.Add, AddonAction.Install, AddonAction.Remove]) {
+      const { message = "", detail = "" } = await c.review(action, Object.keys(ADDONS));
+      assert.ok(message.length <= 2000 && detail.length <= 4000, `${detail.length}`);
+    }
+  });
+
+  const hostile: Array<[string, unknown]> = [
+    ["no list", undefined],
+    ["an empty list", []],
+    ["a path", ["../../config"]],
+    ["a switch", ["--factory-startup"]],
+    ["a name of every object", ["__proto__"]],
+    ["an add-on outside the catalogue", ["stranger"]],
+    ["the same one twice", [LOD, LOD]],
+    ["an object", [{ id: LOD }]],
+    ["a known one with a path behind it", [`${LOD}/../../x`]],
+  ];
+  for (const [what, ids] of hostile)
+    it(`refuses ${what}, with nothing asked, started or written`, async () => {
+      const c = await computer();
+      for (const action of [AddonAction.Add, AddonAction.Drop, AddonAction.Install, AddonAction.Remove]) {
+        const state = await c.press(action, ids);
+        assert.ok(state.refusal, action);
+        assert.equal(state.work, null);
+        if (action !== AddonAction.Drop) await assert.rejects(Promise.resolve(c.review(action, ids)));
+      }
+      assert.deepEqual([c.starts.length, c.asked.length, existsSync(c.storage)], [0, 0, false]);
+    });
+
+  it("recommends only add-ons of the catalogue that a job can use without the network", () => {
+    for (const id of RECOMMENDED) {
+      assert.equal(ADDONS[id]?.network, false, id);
+      assert.ok(
+        [AddonRuns.Background, AddonRuns.Unknown].some((runs) => runs === addonRuns(id).runs),
+        id,
+      );
+    }
+  });
+});

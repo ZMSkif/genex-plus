@@ -1,4 +1,6 @@
 /** What `list-tools` answers: the catalogue as an agent needs it, without what the plugin decides itself. */
+import type { AddonCopy } from "./addon-copies.ts";
+import { ADDONS, addonRuns, BUILT_IN_ADDONS } from "./addons.ts";
 import { quoted } from "./game-files.ts";
 import {
   CATALOG,
@@ -13,11 +15,13 @@ import {
 import { agentArguments } from "./request.ts";
 
 const PACKS = Object.values(ToolPack);
+/** The word in place of a pack that asks for the add-ons `run-script` takes. */
+export const ADDON_PACK = "addons";
 const SCENE_KINDS = SCENE_EXTENSIONS.join(", ");
 
 const MESSAGE = {
   UnknownTool: (id: string) => `There is no tool ${quoted(id)}: call list-tools without it for the list.`,
-  UnknownPack: (pack: string) => `There is no pack ${quoted(pack)}: use ${PACKS.join(", ")}.`,
+  UnknownPack: (pack: string) => `There is no pack ${quoted(pack)}: use ${[...PACKS, ADDON_PACK].join(", ")}.`,
   Scene: {
     [SceneNeed.Needed]: `file is required: ${SCENE_KINDS}`,
     [SceneNeed.Optional]: `file is optional: ${SCENE_KINDS}`,
@@ -26,6 +30,8 @@ const MESSAGE = {
   Saves: "delivers the edited scene as a new .blend unless save is false",
   CanSave: "keeps no scene unless save is true",
   Untested: "nobody has checked its results inside Genex: check what it makes with particular care",
+  Addons:
+    "run-script takes these ids in addons. One without ready is not on this computer: only the person adds it, in Settings, Plugins, Blender Production, Add-ons. You may propose a set; never ask for more than the task needs.",
   OneTool: "Pass tool for one tool's arguments before its first run.",
 } as const;
 
@@ -42,6 +48,15 @@ export function listTools(pack: string) {
   const ids = Object.keys(POLICY).filter((id) => !pack || id.startsWith(`${pack}/`));
   const tools = ids.map((id) => ({ id, purpose: CATALOG[id]?.purpose, ...provenMark(id) }));
   return { tools, next: MESSAGE.OneTool };
+}
+
+/** Every add-on a script may name, with the version that is ready on this computer. */
+export function listAddons(copies: Readonly<Record<string, AddonCopy>>, installed: Readonly<Record<string, string>>) {
+  const addons = Object.entries(ADDONS).map(([id, { name, group, line }]) => {
+    const ready = copies[id]?.version ?? installed[id];
+    return { id, name, group, line, ...addonRuns(id), ...(ready ? { ready } : {}) };
+  });
+  return { addons, comeWithBlender: BUILT_IN_ADDONS, next: MESSAGE.Addons };
 }
 
 /** One argument as `run-tool` takes it. */

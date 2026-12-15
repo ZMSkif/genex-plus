@@ -13,8 +13,9 @@ import {
   addonRuns,
   BUILT_IN_ADDONS,
   chooseAddons,
+  blenderUserFolder,
   installedAddons,
-  officialAddonsFolder,
+  officialAddons,
   packAddons,
 } from "../../src/plugins/blender-production/addons.ts";
 import { tmpDir } from "../helpers/tmp.ts";
@@ -54,7 +55,7 @@ describe("Blender Production's add-ons", () => {
   it("are copied into one file with their wheels, leaving the person's folder as it was", async () => {
     const { folder, pack } = await person(LOD, "univ");
     const before = await listing(folder);
-    assert.deepEqual(await packAddons(folder, [LOD], pack), { [LOD]: "1.2.3" });
+    assert.deepEqual(await packAddons(new Map([[LOD, { folder }]]), pack), { [LOD]: "1.2.3" });
     const bytes = await readFile(pack);
     const line = bytes.indexOf("\n");
     const files = JSON.parse(bytes.subarray(0, line).toString()) as Array<{ path: string; size: number }>;
@@ -88,7 +89,7 @@ describe("Blender Production's add-ons", () => {
     await mkdir(path.join(root, "private"));
     await writeFile(path.join(root, "private/key.txt"), "secret");
     await symlink(path.join(root, "private"), path.join(folder, LOD, "data"), "junction");
-    await assert.rejects(packAddons(folder, [LOD], pack), { code: "addon-unusable" });
+    await assert.rejects(packAddons(new Map([[LOD, { folder }]]), pack), { code: "addon-unusable" });
     assert.ok(!existsSync(pack));
   });
 
@@ -99,12 +100,12 @@ describe("Blender Production's add-ons", () => {
   });
 
   it("are looked for in the folder of the Blender that runs the job", () => {
-    const at = officialAddonsFolder("5.3.0", path.join("C:", "people", "ada"), "win32");
+    const at = officialAddons(blenderUserFolder("5.3.0", path.join("C:", "people", "ada"), "win32") ?? "");
     assert.match(
-      (at ?? "").replaceAll("\\", "/"),
+      at.replaceAll("\\", "/"),
       /ada\/AppData\/Roaming\/Blender Foundation\/Blender\/5\.3\/extensions\/blender_org$/,
     );
-    assert.equal(officialAddonsFolder("..", "x", "win32"), null);
+    assert.equal(blenderUserFolder("..", "x", "win32"), null);
   });
 
   it("are not reached through run-tool, whose catalogue leaves the script runner out", async () => {

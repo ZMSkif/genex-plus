@@ -2,21 +2,29 @@
  * Blender Production: runs the shipped Blender scripts on a game's models as declared native jobs,
  * and delivers what they make as new, numbered files. `policy.ts` says which tools there are and what
  * each may do, `request.ts` checks a call, `wrapper.py` runs it inside Blender and `delivery.ts`
- * brings the files in. Blender is started by the host only, in its sandbox.
+ * brings the files in. `script-run.ts` does the same for an agent's own script with add-ons. Jobs are
+ * started by the host only, in its sandbox; what the person does with add-ons on the plugin's page is
+ * `addon-desk.ts`.
  */
+import { homedir } from "node:os";
 import type {
   Activate,
+  PluginActivation,
   PluginContext,
   PluginNativeResult,
+  PluginNativeStatus,
   PluginObjectArgument,
   PluginScalar,
 } from "../../plugin-sdk/index.d.ts";
+import { addonDesk } from "./addon-desk.ts";
 import { deliver, fileStem, reserveVersion } from "./delivery.ts";
 import { HostService } from "./host-service.ts";
-import { describeTool, listTools, toolCount } from "./listing.ts";
+import { ADDON_PACK, describeTool, listAddons, listTools, toolCount } from "./listing.ts";
+import { type OwnBlenderDeps, systemDeps } from "./own-blender.ts";
 import { PROVEN } from "./policy.ts";
 import { buildRequest, type RunArguments, type WrapperRequest } from "./request.ts";
 import { type JobResult, parseResult, passed } from "./result.ts";
+import { addonNotes, checkScript, readyAddons, type ScriptArguments, scriptRequest, withPack } from "./script-run.ts";
 
 /** The native runtime plugin.json declares, and its ready state. */
 const BLENDER = { runtime: "blender" } as const;
@@ -25,13 +33,15 @@ const JOB_COMPLETED = "completed";
 const JOB_CANCELLED = "cancelled";
 const ENDED_AT_TIME_LIMIT = "timeout";
 
-/** The agent tools plugin.json declares; its one panel action is `status` too. */
+/** The agent tools plugin.json declares; `status` is a panel action too, beside `AddonAction`. */
 const ProductionTool = {
   Status: "status",
   ListTools: "list-tools",
   RunTool: "run-tool",
+  RunScript: "run-script",
   Retrieve: "retrieve",
 } as const;
+type ProductionTool = (typeof ProductionTool)[keyof typeof ProductionTool];
 
 /** Why a job made nothing, as the code its refusal carries. */
 const JobFailure = {
@@ -44,6 +54,9 @@ const JobFailure = {
 /** The jobs plugin.json declares, by how many file slots each has: the host stages every slot of a job. */
 const JOB_SLOTS = [0, 1, 4, 16] as const;
 const jobName = (slots: number) => `files-${slots}`;
+/** The jobs that take a pack of add-ons beside the game's files. */
+const ADDON_JOB_SLOTS = [4, 15] as const;
+const addonJobName = (slots: number) => `addons-${slots}`;
 /** The request's base64url pieces: how many the jobs declare, the longest one, and an unused one. */
 const REQUEST_CHUNKS = 8;
 const CHUNK_CHARS = 1024;
@@ -105,12 +118,16 @@ function requestChunks(request: WrapperRequest): Record<string, string> {
 }
 
 /** The native job for a request: the smallest with a slot for every file, spare slots filled with the smallest file again. */
-function nativeRequest(request: WrapperRequest) {
+function nativeRequest(request: WrapperRequest, pack: string | null) {
   const files = request.inputs;
-  const slots = JOB_SLOTS.find((count) => count >= files.length) ?? files.length;
+  const counts: readonly number[] = pack ? ADDON_JOB_SLOTS : JOB_SLOTS;
+  const slots = counts.find((count) => count >= files.length) ?? files.length;
   const staged = Array.from({ length: slots }, (_, i) => files[i] ?? files.at(-1) ?? "");
   const inputs = Object.fromEntries(staged.map((file, i) => [`input${i + 1}`, file]));
-  return { job: jobName(slots), inputs, values: requestChunks(request) };
+  const values = requestChunks(request);
+  return pack
+    ? { job: addonJobName(slots), inputs: { ...inputs, pack }, values }
+    : { job: jobName(slots), inputs, values };
 }
 
 /** Blender's state on this computer, with what to tell the person when it can't run. */
@@ -130,8 +147,8 @@ function jobError(job: PluginNativeResult): Error {
 }
 
 /** Run the request and read its answer; a job that gave none, or a tool that raised, is an error. */
-async function runJob(ctx: PluginContext, request: WrapperRequest) {
-  const job = await ctx.host(HostService.NativeRun, nativeRequest(request)).catch(async (error: unknown) => {
+async function runJob(ctx: PluginContext, request: WrapperRequest, pack: string | null) {
+  const job = await ctx.host(HostService.NativeRun, nativeRequest(request, pack)).catch(async (error: unknown) => {
     const status = await runtimeStatus(ctx).catch(() => null);
     throw status?.next ? new Error(status.next) : error;
   });
@@ -148,35 +165,89 @@ function notesFor(tool: string, result: JobResult, pass: boolean | null): string
   return pass === false ? [...notes, MESSAGE.Failed] : notes;
 }
 
-/** Run one tool on a game file and bring what it made into the game. */
-async function runTool(args: ToolArgs, ctx: PluginContext): Promise<Record<string, unknown>> {
+/** The game a call works on. */
+function boundGame(ctx: PluginContext): { directory: string; project: string } {
   const { directory, project } = ctx;
   if (!directory || !project) throw new Error(MESSAGE.NeedsGame);
-  const call = runArguments(args);
-  const base = fileStem(textOf(args.name), call.file, call.tool);
-  // Everything is checked under a trial name before a number is taken, and only for a tool that makes files.
-  const trial = await buildRequest(call, directory, `${base}-v000`);
-  const makesFiles = trial.argv.some((token) => typeof token === "object" && "out" in token);
-  const stem = makesFiles ? await reserveVersion(ctx, directory, project, base) : base;
-  const request = makesFiles ? await buildRequest(call, directory, stem) : trial;
-  const { job, result } = await runJob(ctx, request);
-  const pass = passed(call.tool, result);
+  return { directory, project };
+}
+
+/** Run a checked request, bring what it made into the game and keep the answer for `retrieve`. */
+async function carryOut(
+  ctx: PluginContext,
+  request: WrapperRequest,
+  more: { version?: string; pack?: string | null; facts?: Record<string, unknown>; notes?: string[] },
+): Promise<Record<string, unknown>> {
+  const { project } = boundGame(ctx);
+  const { job, result } = await runJob(ctx, request, more.pack ?? null);
+  const pass = passed(request.tool, result);
   const delivered = await deliver(ctx, job, request, result, pass);
   const answer = {
     jobId: job.id,
-    tool: call.tool,
-    ...(makesFiles ? { version: stem } : {}),
+    tool: request.tool,
+    ...(more.version ? { version: more.version } : {}),
     blender: result.blender,
     seconds: result.seconds,
+    ...more.facts,
     ...(pass === null ? {} : { pass }),
     result: result.said,
     ...(Object.keys(result.reports).length ? { reports: result.reports } : {}),
     ...(result.log.length ? { log: result.log } : {}),
     files: delivered.files,
-    notes: notesFor(call.tool, result, pass),
+    notes: [...notesFor(request.tool, result, pass), ...(more.notes ?? [])],
   };
   await ctx.host(HostService.JobsWrite, { id: job.id, value: { project, answer } satisfies JobReference });
   return { ...answer, images: delivered.images, next: MESSAGE.Next };
+}
+
+/** Run one tool on a game file and bring what it made into the game. */
+async function runTool(args: ToolArgs, ctx: PluginContext): Promise<Record<string, unknown>> {
+  const { directory, project } = boundGame(ctx);
+  const call = runArguments(args);
+  const base = fileStem(textOf(args.name), call.file, call.tool);
+  // Everything is checked under a trial name before a number is taken, and only for a tool that makes files.
+  const trial = await buildRequest(call, directory, `${base}-v000`);
+  const makesFiles = trial.argv.some((token) => typeof token === "object" && "out" in token);
+  if (!makesFiles) return carryOut(ctx, trial, {});
+  const version = await reserveVersion(ctx, directory, project, base);
+  return carryOut(ctx, await buildRequest(call, directory, version), { version });
+}
+
+const listed = (value: unknown) =>
+  textOf(value)
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+/** Run the agent's own script with the add-ons it names, and bring what it made into the game. */
+async function runScript(args: ToolArgs, ctx: PluginContext, deps: OwnBlenderDeps): Promise<Record<string, unknown>> {
+  const { directory, project } = boundGame(ctx);
+  const call: ScriptArguments = {
+    script: textOf(args.script),
+    file: textOf(args.file) || null,
+    inputs: listed(args.inputs),
+    addons: listed(args.addons),
+    save: args.save !== false,
+    review: args.review !== false,
+  };
+  const storage = await ctx.host(HostService.StorageRoot);
+  const blender = await ctx.host(HostService.RuntimeDetect, BLENDER);
+  const checked = await checkScript(call, { directory, storage, blender, deps });
+  const version = await reserveVersion(
+    ctx,
+    directory,
+    project,
+    fileStem(textOf(args.name), call.file ?? call.script, call.script),
+  );
+  const { sources } = checked.chosen;
+  return withPack(sources, storage, (pack, addons) =>
+    carryOut(ctx, scriptRequest(call, checked, version), {
+      version,
+      pack,
+      facts: sources.size ? { addons } : {},
+      notes: addonNotes(sources.keys()),
+    }),
+  );
 }
 
 /** A finished job's answer again, from the plugin's record of it. */
@@ -208,22 +279,66 @@ function oneAtATime() {
   };
 }
 
-/** The plugin's backend. */
-export const activate: Activate = () => {
+/** What the plugin needs of this computer; tests answer in its place. */
+export interface ProductionDeps extends OwnBlenderDeps {
+  fetch: typeof fetch;
+  system: string;
+}
+
+/** The plugin's backend on a given computer. */
+export function productionBackend(deps: ProductionDeps): PluginActivation {
   const inTurn = oneAtATime();
+  const desk = addonDesk({ ...deps, inTurn });
+  // The page asks for the add-ons every two seconds while work goes on: Blender is looked for once, and again on `status`.
+  let found: PluginNativeStatus | null = null;
+  async function deskContext(ctx: PluginContext) {
+    found ??= await ctx.host(HostService.RuntimeDetect, BLENDER);
+    const blender = found.state === RUNTIME_READY ? found : null;
+    return { storage: await ctx.host(HostService.StorageRoot), blender };
+  }
+  async function addonList(ctx: PluginContext) {
+    const { copies, installed } = await readyAddons({ ...(await deskContext(ctx)), deps });
+    return listAddons(copies, installed);
+  }
+  async function list(args: ToolArgs, ctx: PluginContext) {
+    const [tool, pack] = [textOf(args.tool), textOf(args.pack)];
+    if (tool) return describeTool(tool);
+    return pack === ADDON_PACK ? addonList(ctx) : listTools(pack);
+  }
+  const tools: Record<ProductionTool, (args: ToolArgs, ctx: PluginContext) => Promise<unknown>> = {
+    [ProductionTool.Status]: async (_args, ctx) => ({
+      ...(await runtimeStatus(ctx)),
+      jobs: ctx.project ? await recentJobs(ctx) : [],
+    }),
+    [ProductionTool.ListTools]: list,
+    [ProductionTool.RunTool]: (args, ctx) => inTurn(ctx.signal, () => runTool(args, ctx)),
+    [ProductionTool.RunScript]: (args, ctx) => inTurn(ctx.signal, () => runScript(args, ctx, deps)),
+    [ProductionTool.Retrieve]: (args, ctx) => retrieve(textOf(args.id), ctx),
+  };
   return {
-    async action(name, _args, ctx) {
-      if (name !== ProductionTool.Status) throw new Error(MESSAGE.UnknownOperation);
-      return runtimeStatus(ctx);
+    async action(name, args, ctx) {
+      if (name === ProductionTool.Status) {
+        found = null;
+        return runtimeStatus(ctx);
+      }
+      if (!desk.has(name)) throw new Error(MESSAGE.UnknownOperation);
+      return desk.act(name, args, await deskContext(ctx));
+    },
+    async review(name, args, ctx) {
+      return desk.review(name, args, await deskContext(ctx));
     },
     async tool(name, args: ToolArgs, ctx) {
-      if (name === ProductionTool.Status)
-        return { ...(await runtimeStatus(ctx)), jobs: ctx.project ? await recentJobs(ctx) : [] };
-      if (name === ProductionTool.ListTools)
-        return textOf(args.tool) ? describeTool(textOf(args.tool)) : listTools(textOf(args.pack));
-      if (name === ProductionTool.Retrieve) return retrieve(textOf(args.id), ctx);
-      if (name !== ProductionTool.RunTool) throw new Error(MESSAGE.UnknownOperation);
-      return inTurn(ctx.signal, () => runTool(args, ctx));
+      const run = Object.hasOwn(tools, name) ? tools[name as keyof typeof tools] : undefined;
+      if (!run) throw new Error(MESSAGE.UnknownOperation);
+      return run(args, ctx);
     },
   };
-};
+}
+
+/** The plugin's backend on this computer. */
+export const activate: Activate = () =>
+  productionBackend({
+    ...systemDeps(process.platform, homedir()),
+    fetch,
+    system: `${process.platform}-${process.arch}`,
+  });

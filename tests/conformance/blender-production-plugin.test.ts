@@ -9,7 +9,7 @@ import { cp, mkdir, readdir, readFile, symlink, writeFile } from "node:fs/promis
 import path from "node:path";
 import { describe, it } from "node:test";
 import type { PluginContext } from "../../src/plugin-sdk/index.d.ts";
-import { activate } from "../../src/plugins/blender-production/backend.ts";
+import { activate, productionBackend } from "../../src/plugins/blender-production/backend.ts";
 import { agentArguments } from "../../src/plugins/blender-production/request.ts";
 import type { PluginManifest } from "../../src/shared/plugins.ts";
 import { tmpDir } from "../helpers/tmp.ts";
@@ -24,6 +24,7 @@ interface Request {
   open: string | null;
   inputs: string[];
   collections: string[];
+  look?: { script: string; out: string };
 }
 interface Job {
   job: string;
@@ -66,8 +67,12 @@ async function game(run: (request: Request) => Run = () => ({}), runtime: object
   const asked: string[] = [];
   const made = new Map<string, Record<string, unknown>>();
 
+  const packs: string[] = [];
+  const storage = path.join(root, "storage");
+
   const nativeRun = async (job: Job) => {
     jobs.push(job);
+    if (job.inputs.pack) packs.push(await readFile(path.join(storage, job.inputs.pack), "utf8"));
     const { answer = {}, files = {}, job: outcome = {} } = run(unpack(job));
     const id = `00000000-0000-4000-8000-${String(jobs.length).padStart(12, "0")}`;
     const output = path.join(root, "jobs", id);
@@ -89,7 +94,7 @@ async function game(run: (request: Request) => Run = () => ({}), runtime: object
   };
   const services: Record<string, (args: never) => unknown> = {
     "runtime.detect": () => runtime,
-    "storage.root": () => path.join(root, "storage"),
+    "storage.root": () => storage,
     "jobs.read": ({ id }: { id: string }) => records.get(id) ?? null,
     "jobs.write": ({ id, value }: { id: string; value: unknown }) => void records.set(id, structuredClone(value)),
     "native.run": nativeRun,
@@ -103,11 +108,20 @@ async function game(run: (request: Request) => Run = () => ({}), runtime: object
   };
   const context = (signal = new AbortController().signal) =>
     ({ project: "chairs", directory, signal, callId: 1, host }) as unknown as PluginContext;
-  const plugin = await activate({} as never);
+  const offline = async () => assert.fail("a job's tools reach no network and start no Blender themselves");
+  const plugin = productionBackend({
+    platform: "win32",
+    home: path.join(root, "home"),
+    system: "win32-x64",
+    fetch: offline,
+    isRunning: offline,
+    start: offline,
+  });
   const call = (name: string, args: Record<string, unknown> = {}, signal?: AbortSignal) =>
     (plugin.tool ?? assert.fail("no tools"))(name, args as never, context(signal)) as Promise<Answer>;
   const runTool = (args: Record<string, unknown>) => call("run-tool", args);
-  return { directory, root, jobs, asked, records, call, run: runTool };
+  const runScript = (args: Record<string, unknown>) => call("run-script", args);
+  return { directory, root, storage, jobs, packs, asked, records, call, run: runTool, runScript };
 }
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -325,6 +339,139 @@ describe("what run-tool refuses before anything runs", () => {
     const plugin = await activate({} as never);
     const context = { signal: new AbortController().signal, host: assert.fail } as unknown as PluginContext;
     await assert.rejects(async () => plugin.tool?.("run-tool", { tool: "skills/qa_check" }, context), /game/);
+  });
+});
+
+describe("Blender Production's run-script", () => {
+  const SCRIPT = "assets/src/step.py";
+  const LOD = "lod_gen";
+  const PERSONS = "home/AppData/Roaming/Blender Foundation/Blender/5.3/extensions/blender_org";
+
+  /** A game with the script, LODGen in the person's Blender, and Genex's checked copy of it when asked for. */
+  async function scripted(options: { copy?: boolean; installed?: string[] } = {}) {
+    const g = await game();
+    const write = async (file: string, text: string) => {
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(file, text);
+    };
+    await write(path.join(g.directory, SCRIPT), "result = {}");
+    for (const id of options.installed ?? [LOD]) {
+      const at = path.join(g.root, PERSONS, id);
+      await write(path.join(at, "blender_manifest.toml"), `id = "${id}"\nversion = "1.0.0"\n`);
+      await write(path.join(at, "__init__.py"), "persons = True");
+    }
+    if (options.copy) {
+      const zip = path.join(g.storage, "addons", `${LOD}.zip`);
+      await write(zip, "checked archive");
+      const copy = { version: "1.2.0", sha256: sha256("checked archive"), bytes: 15, at: "2026-12-15" };
+      await write(path.join(g.storage, "addons/copies.json"), JSON.stringify({ [LOD]: copy }));
+    }
+    return { ...g, write };
+  }
+
+  it("runs the game's script on its model, keeps the scene and draws it afterwards", async () => {
+    const { runScript, jobs } = await scripted();
+    const answer = await runScript({ script: SCRIPT, file: CHAIR });
+    const [job] = jobs;
+    const request = unpack(job ?? assert.fail());
+    assert.equal(job?.job, "files-4");
+    assert.equal(request.open, CHAIR);
+    assert.deepEqual(said(request), [
+      `--script=<${SCRIPT}>`,
+      `--label=${SCRIPT}`,
+      "--out=<chair-v001/>",
+      "--save=<chair-v001.blend>",
+    ]);
+    assert.match(request.look?.script ?? "", /review_shots\.py$/);
+    assert.equal(request.look?.out, "chair-v001-review.png");
+    assert.equal(answer.version, "chair-v001");
+    await runScript({ script: SCRIPT, save: false, review: false, name: "crate" });
+    const plain = unpack(jobs[1] ?? assert.fail());
+    assert.deepEqual([plain.look, said(plain).at(-1)], [undefined, "--out=<crate-v001/>"]);
+  });
+
+  it("hands the job Genex's checked copy before the person's add-on, and keeps no pack afterwards", async () => {
+    for (const copy of [true, false]) {
+      const { runScript, jobs, packs, storage } = await scripted({ copy });
+      const answer = await runScript({ script: SCRIPT, file: CHAIR, addons: `${LOD}, rigify` });
+      assert.equal(jobs[0]?.job, "addons-4");
+      const line = said(unpack(jobs[0] ?? assert.fail())).join(" ");
+      assert.match(line, new RegExp(`--addons ${LOD} --builtins rigify`));
+      const [head = "", ...rest] = (packs[0] ?? "").split("\n");
+      const files = (JSON.parse(head) as Array<{ path: string }>).map((file) => file.path);
+      assert.deepEqual(files, copy ? [`${LOD}.zip`] : [`${LOD}/__init__.py`, `${LOD}/blender_manifest.toml`]);
+      assert.equal(rest.join("\n").startsWith(copy ? "checked archive" : "persons = True"), true);
+      assert.deepEqual((answer as unknown as { addons: object }).addons, { [LOD]: copy ? "1.2.0" : "1.0.0" });
+      assert.match(answer.notes.join(" "), /Nobody has run LODGen in a job yet/);
+      assert.deepEqual(await readdir(path.join(storage, "packs")), []);
+    }
+  });
+
+  it("uses only jobs and inputs the manifest declares, the pack from the plugin's storage", async () => {
+    const manifest = JSON.parse(await readFile("src/plugins/blender-production/plugin.json", "utf8")) as PluginManifest;
+    const { runScript, jobs, write, directory } = await scripted();
+    const pictures = Array.from({ length: 14 }, (_, i) => `assets/${i}.png`);
+    for (const file of pictures) await write(path.join(directory, file), "png");
+    for (const count of [0, 14])
+      await runScript({ script: SCRIPT, addons: LOD, inputs: pictures.slice(0, count).join(",") });
+    for (const { job, inputs } of jobs) {
+      const recipe = manifest.nativeJobs?.find(({ id }) => id === job) ?? assert.fail(job);
+      assert.deepEqual(Object.keys(inputs), recipe.inputs);
+      assert.deepEqual(recipe.storageInputs, ["pack"]);
+      assert.equal(recipe.inputs.at(-1), "pack", "the wrapper takes the last file as the pack");
+    }
+    assert.deepEqual(
+      jobs.map(({ job }) => job),
+      ["addons-4", "addons-15"],
+    );
+    await write(path.join(directory, "assets/more.png"), "png");
+    const inputs = [...pictures, "assets/more.png"].join(",");
+    await assert.rejects(runScript({ script: SCRIPT, addons: LOD, inputs }), /at most 15 files/);
+  });
+
+  const refused: Array<[string, Record<string, unknown>, RegExp]> = [
+    ["a missing add-on", { addons: "zeeks_auto_uv_unwrap" }, /Settings, Plugins, Blender Production, Add-ons/],
+    ["an add-on that needs a window", { addons: "thebetterbaker" }, /window's timer/],
+    ["an add-on that needs the whole project", { addons: "goblend" }, /starts Godot/],
+    ["an add-on outside the catalogue", { addons: "stranger" }, /no add-on "stranger"/],
+    ["an add-on by a path", { addons: "../../x" }, /no add-on/],
+    ["a name every object has", { addons: "__proto__" }, /no add-on/],
+    ["a script that is no script", { script: CHAIR }, /\.py file/],
+    ["a script out of the game", { script: "../outside.py" }, /no path in this game/],
+    ["a script by its full path", { script: "C:/Windows/x.py" }, /no path in this game/],
+    ["no script", { script: "" }, /\.py file/],
+    ["a companion out of the game", { inputs: "../secret.json" }, /no path in this game/],
+    ["a key file as a companion", { inputs: "assets/credentials.json" }, /no path in this game/],
+    ["a result name with a path", { name: "../x" }, /name takes letters/],
+  ];
+  for (const [what, args, why] of refused)
+    it(`refuses ${what}, with no job, no number taken and no pack`, async () => {
+      const { runScript, jobs, records, storage, root, write } = await scripted({
+        installed: [LOD, "thebetterbaker", "goblend"],
+      });
+      await write(path.join(root, "outside.py"), "x");
+      await assert.rejects(runScript({ script: SCRIPT, ...args }), why);
+      assert.deepEqual([jobs.length, records.size, existsSync(path.join(storage, "packs"))], [0, 0, false]);
+    });
+
+  it("refuses a copy of Genex's that changed after it was checked", async () => {
+    const { runScript, jobs, storage } = await scripted({ copy: true });
+    await writeFile(path.join(storage, "addons", `${LOD}.zip`), "changed archive");
+    await assert.rejects(runScript({ script: SCRIPT, addons: LOD }), /copy-changed/);
+    assert.equal(jobs.length, 0);
+  });
+
+  it("tells an agent which add-ons are ready, and that only the person adds one", async () => {
+    const { call } = await scripted({ copy: true });
+    const list = (await call("list-tools", { pack: "addons" })) as unknown as {
+      addons: Array<{ id: string; ready?: string; runs: string }>;
+      next: string;
+    };
+    assert.deepEqual(
+      list.addons.filter(({ ready }) => ready).map(({ id, ready }) => [id, ready]),
+      [[LOD, "1.2.0"]],
+    );
+    assert.match(list.next, /only the person adds it/);
   });
 });
 

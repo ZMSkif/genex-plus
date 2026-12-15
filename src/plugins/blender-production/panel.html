@@ -9,6 +9,28 @@
   main [hidden]{display:none}
   .uses{margin:0;padding-left:18px}
   .uses li{margin:4px 0}
+  /* Add-ons: a group opens on its rows; a row is a tick, what it is, and its two states side by side. */
+  summary{display:flex;align-items:baseline;gap:12px;padding:10px 16px;cursor:pointer;list-style:none}
+  summary::-webkit-details-marker{display:none}
+  summary::before{content:"";width:6px;height:6px;flex:none;align-self:center;border-right:1.5px solid var(--quiet);border-bottom:1.5px solid var(--quiet);rotate:-45deg;transition:rotate .15s}
+  details[open] > summary::before{rotate:45deg}
+  summary:hover{background:var(--row-hover)}
+  details:first-child > summary{border-radius:13px 13px 0 0}
+  summary .counts{margin-inline-start:auto;text-align:end}
+  details ul{margin:0;padding:0 0 8px;list-style:none}
+  .addon{display:grid;grid-template-columns:auto minmax(0,1fr) 92px 92px;column-gap:12px;align-items:start;padding:7px 16px;cursor:pointer}
+  .addon:hover{background:var(--row-hover)}
+  .addon input{margin:3px 0 0;accent-color:var(--accent-fill);cursor:inherit}
+  .addon .what{display:grid;min-width:0;overflow-wrap:anywhere}
+  .addon .has{font-size:13px;line-height:20px;color:var(--quiet);overflow-wrap:anywhere}
+  .addon .has[data-tone="ok"]{color:var(--ok)}
+  .columns{display:grid;grid-template-columns:13px minmax(0,1fr) 92px 92px;column-gap:12px;padding:6px 16px}
+  .all{justify-self:start;min-height:0;padding:0;font-family:var(--sans);font-size:13px;letter-spacing:0}
+  button.all:hover{background:none;text-decoration:underline}
+  .foot.stick{position:sticky;bottom:0;background:var(--block)}
+  .foot .said{flex:1 0 100%}
+  @media (max-width:480px){.addon{grid-template-columns:auto minmax(0,1fr)}.addon .has{grid-column:2}.columns{display:none}}
+  @media (prefers-reduced-motion:reduce){summary::before{transition:none}}
 </style>
 </head>
 <body>
@@ -29,6 +51,31 @@
       </div>
     </div>
   </section>
+  <section class="group" aria-labelledby="addons-title" id="addons" hidden>
+    <h3 id="addons-title" class="label" data-t>Add-ons</h3>
+    <p class="quiet small" data-t>Extra tools from Blender's official site. “For agents” keeps a checked copy in Genex for their scripts. “In my Blender” installs it in your own Blender, for your own work. The two do not depend on each other.</p>
+    <div class="block">
+      <div id="groups"></div>
+      <div class="foot stick">
+        <p class="quiet small said" id="picked" role="status"></p>
+        <button type="button" id="add" class="primary" data-t>Add for agents</button>
+        <button type="button" id="install" data-t>Install in my Blender</button>
+        <button type="button" id="drop" class="quiet" hidden data-t>Remove from agents</button>
+        <button type="button" id="remove" class="quiet" hidden data-t>Remove from my Blender</button>
+        <button type="button" id="stop" hidden data-t>Stop</button>
+        <p class="error small said" id="addons-error" role="alert"></p>
+      </div>
+    </div>
+    <p class="quiet small" id="mine"></p>
+  </section>
+  <!-- The confirmations' own words, which the backend says (words.ts): here they join the list of words to translate. -->
+  <template>
+    <p data-t>Download {count, plural, one {# add-on} other {# add-ons}}, about {size} MB, for Genex's agents?</p>
+    <p data-t>Install {count, plural, one {# add-on} other {# add-ons}}, about {size} MB, in your own Blender {version}?</p>
+    <p data-t>Remove {count, plural, one {# add-on} other {# add-ons}} from your own Blender {version}?</p>
+    <p data-t>{name}: {size} MB</p>
+    <p data-t>and {more} more</p>
+  </template>
   <section class="group" aria-labelledby="uses-title">
     <h3 id="uses-title" class="label" data-t>What agents can do with it</h3>
     <div class="block">
@@ -98,11 +145,231 @@
       }
     }
 
-    $("recheck").onclick = () => void refresh();
+    const REFRESH_MS = 2000;
+    const MIB = 1024 * 1024;
+    const RECOMMENDED = "recommended";
+    /** The catalogue's groups in the order a game's model goes through them, what Godot needs first. */
+    const GROUPS = [
+      [RECOMMENDED, t("Recommended to start with")],
+      ["export", t("Export and Godot")],
+      ["modeling", t("Modelling")],
+      ["sculpting", t("Sculpting")],
+      ["retopology", t("Retopology")],
+      ["uv", t("UVs")],
+      ["baking", t("Baking")],
+      ["materials", t("Materials")],
+      ["lod", t("Lighter copies (LOD)")],
+      ["characters", t("Characters and faces")],
+      ["rigging", t("Skeletons")],
+      ["weights", t("Weights")],
+      ["animation", t("Animation")],
+      ["clothing-and-hair", t("Clothing and hair")],
+      ["environment", t("Terrain and plants")],
+      ["light", t("Light")],
+      ["nodes", t("Node trees")],
+      ["2d", t("2D")],
+      ["libraries", t("Asset libraries")],
+      ["window", t("Blender's window")],
+    ];
+    const GODOT_FIRST = ["omi_physics_body_gltf_extension", "godot_path3d_export", "goblend"];
+    const number = new Intl.NumberFormat(studioPlugin.locale, { maximumFractionDigits: 1 });
+    const picked = new Set();
+    let addons = [];
+    let working = false;
+    let asking = false;
+
+    const make = (tag, className, words) => {
+      const element = document.createElement(tag);
+      if (className) element.className = className;
+      if (words !== undefined) element.textContent = words;
+      return element;
+    };
+    const nameOf = (id) => addons.find((addon) => addon.id === id)?.name ?? id;
+    const canRun = (addon) => addon.runs !== "window-only" && addon.runs !== "needs-project";
+    const membersOf = (group) =>
+      addons
+        .filter((addon) => (group === RECOMMENDED ? addon.recommended : addon.group === group))
+        .sort((a, b) => GODOT_FIRST.includes(b.id) - GODOT_FIRST.includes(a.id) || a.name.localeCompare(b.name));
+    const sizeOf = (some) => number.format(Math.max(0.1, some.reduce((sum, { bytes }) => sum + bytes, 0) / MIB));
+
+    /** What each button would work on: the ticked add-ons it can do something for. */
+    const targets = () => {
+      const chosen = addons.filter(({ id }) => picked.has(id));
+      return {
+        add: chosen.filter(canRun),
+        install: chosen.filter(({ mine }) => !mine),
+        drop: chosen.filter(({ copy }) => copy),
+        remove: chosen.filter(({ mine }) => mine?.byGenex),
+      };
+    };
+
+    function rowOf(addon) {
+      const row = make("label", "addon");
+      row.dataset.id = addon.id;
+      const tick = make("input");
+      tick.type = "checkbox";
+      tick.onchange = () => pick([addon.id], tick.checked);
+      const what = make("span", "what");
+      what.append(make("span", "", addon.name), make("span", "quiet small", addon.line));
+      const size = t("{size} MB", { size: sizeOf([addon]) });
+      const limits = [size, canRun(addon) ? "" : t("only in Blender's window"), addon.network ? t("uses the internet") : ""];
+      what.append(make("span", "quiet small", limits.filter(Boolean).join(" · ")));
+      row.append(tick, what, make("span", "has agents"), make("span", "has own"));
+      const item = make("li");
+      item.append(row);
+      return item;
+    }
+
+    function groupOf([group, title]) {
+      const box = make("details");
+      box.dataset.group = group;
+      const head = make("summary");
+      head.append(make("span", "", title), make("span", "counts quiet small"));
+      const columns = make("div", "columns quiet small");
+      const all = make("button", "all quiet", t("Choose all"));
+      all.type = "button";
+      all.onclick = () => {
+        const ids = membersOf(group).map(({ id }) => id);
+        pick(ids, !ids.every((id) => picked.has(id)));
+      };
+      columns.append(make("span"), all, make("span", "", t("For agents")), make("span", "", t("In my Blender")));
+      const list = make("ul");
+      list.append(...membersOf(group).map(rowOf));
+      box.append(head, columns, list);
+      box.open = group === RECOMMENDED;
+      return box;
+    }
+
+    function pick(ids, chosen) {
+      for (const id of ids) chosen ? picked.add(id) : picked.delete(id);
+      showPicked();
+    }
+
+    function showPicked() {
+      for (const row of document.querySelectorAll(".addon")) row.querySelector("input").checked = picked.has(row.dataset.id);
+      const can = targets();
+      for (const [id, some] of Object.entries(can)) $(id).disabled = working || asking || !some.length;
+      for (const id of ["drop", "remove"]) $(id).hidden = !can[id].length;
+      if (working) return;
+      const chosen = addons.filter(({ id }) => picked.has(id));
+      $("picked").textContent = chosen.length
+        ? t("Chosen: {count}, {size} MB.", { count: chosen.length, size: sizeOf(chosen) })
+        : t("Tick the add-ons you want.");
+    }
+
+    function showStates() {
+      for (const row of document.querySelectorAll(".addon")) {
+        const { copy, mine } = addons.find(({ id }) => id === row.dataset.id) ?? {};
+        const [agents, own] = [row.querySelector(".agents"), row.querySelector(".own")];
+        agents.textContent = copy ?? "–";
+        agents.dataset.tone = copy ? "ok" : "";
+        agents.setAttribute("aria-label", copy ? t("For agents: {version}", { version: copy }) : t("Not added for agents"));
+        own.textContent = mine ? (mine.on ? t("{version}, on", { version: mine.version }) : t("{version}, off", { version: mine.version })) : "–";
+        own.dataset.tone = mine?.on ? "ok" : "";
+        own.setAttribute("aria-label", mine ? t("In my Blender: {state}", { state: own.textContent }) : t("Not in my Blender"));
+      }
+      for (const box of document.querySelectorAll("details[data-group]")) {
+        const members = membersOf(box.dataset.group);
+        const ready = members.filter(({ copy }) => copy).length;
+        const mine = members.filter((addon) => addon.mine).length;
+        box.querySelector(".counts").textContent = t("for agents {ready} of {all}, in my Blender {mine} of {all}", { ready, mine, all: members.length });
+      }
+    }
+
+    /** What went wrong, by its code. */
+    function problemWords({ code, facts }) {
+      const words = {
+        "choice": () => t("This add-on is not in the list. Open the page again."),
+        "busy": () => t("Genex is still busy with the last choice. Wait for it, or press Stop."),
+        "stopped": () => t("Stopped."),
+        "not-offered": () => t("The official site has no version for Blender {blender}.", facts),
+        "blocked": () => t("The official site has blocked it: {reason}", facts),
+        "site-unreachable": () => t("extensions.blender.org did not answer. Check the internet connection and try again."),
+        "site-refused": () => t("extensions.blender.org refused the download (code {status}). Try again later.", facts),
+        "site-elsewhere": () => t("The official site sent the download to another address ({host}), so Genex did not take it.", facts),
+        "site-answer": () => t("extensions.blender.org answered something Genex can't read. Nothing was downloaded."),
+        "bad-download": () => t("The downloaded file is not the one the site lists, so it was deleted. Try again."),
+        "copy-changed": () => t("Genex's copy has changed since it was checked. Remove it from agents and add it again."),
+        "no-blender": () => t("No Blender 5.2 or newer was found."),
+        "no-own-blender": () => t("Genex found no Blender of your own on this computer. The one Genex downloaded for itself takes add-ons only “for agents”."),
+        "blender-running": () => t("Blender is open. Save your work, close Blender and press again."),
+        "cannot-tell": () => t("Genex can't tell whether Blender is open, so your Blender was not touched. Try again."),
+        "already-there": () => t("It is already in your Blender. Blender updates it itself: Edit, Preferences, Get Extensions."),
+        "not-ours": () => t("Genex removes only what it installed. Remove these in Blender: {names}", facts),
+        "command-failed": () => t("Blender did not do it. It said: {log}", facts),
+        "packages-lost": () => t("Something that was in your Blender is missing now: {names}. To bring Python packages back: close Blender, delete the file extensions/.cache/compat.dat in Blender's user folder and start Blender. Your settings from before are in {kept}", facts),
+      };
+      return (words[code] ?? (() => t("It did not work: {detail}", { detail: facts.detail ?? code })))();
+    }
+
+    /** How the last press went: what is being done, or what was and what was not. */
+    function showWork(work) {
+      working = Boolean(work?.active);
+      $("stop").hidden = !working;
+      if (!work) return;
+      const doing = { "addons-add": t("Adding for agents"), "addons-drop": t("Removing from agents"), "blender-install": t("Installing in your Blender"), "blender-remove": t("Removing from your Blender") }[work.action];
+      const tried = work.done.length + work.failures.length;
+      if (working) $("picked").textContent = t("{doing}: {name}, {at} of {all}.", { doing, name: nameOf(work.ids[Math.min(tried, work.ids.length - 1)]), at: Math.min(tried + 1, work.ids.length), all: work.ids.length });
+      $("addons-error").textContent = work.failures.map((failure) => (failure.id ? `${nameOf(failure.id)}: ` : "") + problemWords(failure)).join("\n");
+    }
+
+    function showAddons(state) {
+      addons = state.addons;
+      $("addons").hidden = false;
+      if (!$("groups").childElementCount) $("groups").append(...GROUPS.filter(([group]) => membersOf(group).length).map(groupOf));
+      $("mine").textContent = state.blender
+        ? t("Your own Blender is {version}. Close it before you install or remove. Genex installs an add-on without switching it on: turn it on in Blender, Edit, Preferences, Add-ons.", state.blender)
+        : "";
+      const ended = working && !state.work?.active;
+      showWork(state.work);
+      if (ended && !state.work.failures.length) picked.clear();
+      showStates();
+      showPicked();
+      if (state.refusal) $("addons-error").textContent = problemWords(state.refusal);
+    }
+
+    async function ask(name, args, options) {
+      const state = await studioPlugin.call("action", name, args, options);
+      if (!closed) showAddons(state);
+      return state;
+    }
+
+    const failed = (error) => {
+      if (!closed && error.code !== "cancelled") $("addons-error").textContent = String(error.message || error);
+    };
+
+    async function press(action, some) {
+      if (asking || working) return;
+      asking = true;
+      $("addons-error").textContent = "";
+      showPicked();
+      try {
+        const changesBlender = action.startsWith("blender-");
+        const checked = changesBlender ? await ask("addons-check", {}) : null;
+        if (!checked?.refusal) await ask(action, { ids: some.map(({ id }) => id) });
+      } catch (error) {
+        failed(error);
+      } finally {
+        asking = false;
+        if (!closed) showPicked();
+      }
+    }
+
+    $("add").onclick = () => press("addons-add", targets().add);
+    $("install").onclick = () => press("blender-install", targets().install);
+    $("drop").onclick = () => press("addons-drop", targets().drop);
+    $("remove").onclick = () => press("blender-remove", targets().remove);
+    $("stop").onclick = () => void ask("addons-stop", {}).catch(failed);
+    $("recheck").onclick = () => void refresh().then(() => ask("addons", {})).catch(failed);
+    const timer = setInterval(() => {
+      if (working && !asking) void ask("addons", {}).catch(failed);
+    }, REFRESH_MS);
     window.addEventListener("pagehide", () => {
       closed = true;
+      clearInterval(timer);
     });
     void refresh();
+    void ask("addons", {}).catch(failed);
   </script>
 </main>
 </body>

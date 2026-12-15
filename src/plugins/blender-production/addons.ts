@@ -1,7 +1,8 @@
 /**
  * The Blender add-ons a script may ask for: the catalogue made from the official extensions index
  * (`addons.json`), what is known of each one's use in a background job, and the copy of the named ones
- * a job gets. The person's Blender user folder is only read.
+ * a job gets, from Genex's own checked archives or from what the person has. The person's Blender user
+ * folder is only read here.
  */
 import { createWriteStream } from "node:fs";
 import { lstat, mkdir, readdir, readFile, realpath } from "node:fs/promises";
@@ -51,6 +52,32 @@ const KNOWN: Readonly<Record<string, readonly [AddonRuns, string]>> = {
   ],
 };
 
+/** Groups no job has a use for, with the reason: what they add is only there in Blender's window. */
+const WINDOW_GROUPS: Readonly<Record<string, string>> = {
+  window: "it changes Blender's own window",
+  libraries: "it is a library Blender downloads from while you work in its window",
+};
+
+/**
+ * The set the page offers first: small, with no network use, one or two for each step a Godot game's
+ * model goes through.
+ */
+export const RECOMMENDED: readonly string[] = [
+  "omi_physics_body_gltf_extension",
+  "godot_path3d_export",
+  "autopivotbaker",
+  "looptools",
+  "bool_tool",
+  "extra_mesh_objects",
+  "zeeks_auto_uv_unwrap",
+  "texel_density_checker",
+  "lod_gen",
+  "easyweight",
+  "import_mixamo_root_motion",
+  "inplace_anim_tool",
+  "antlandscape",
+];
+
 /** The add-ons that come with Blender and a script may name, by their module. */
 export const BUILT_IN_ADDONS: readonly string[] = [
   "rigify",
@@ -73,7 +100,7 @@ export const AddonRefusal = {
 } as const;
 export type AddonRefusal = (typeof AddonRefusal)[keyof typeof AddonRefusal];
 
-const MIB = 1024 * 1024;
+export const MIB = 1024 * 1024;
 const MAX_ADDONS = 8;
 /** The largest the named add-ons may be together, and how many files. */
 const MAX_PACK_BYTES = 512 * MIB;
@@ -88,7 +115,7 @@ const MESSAGE = {
   Unknown: (id: string) =>
     `There is no add-on ${quoted(id)} in the catalogue: status lists the ones there are, and these come with Blender: ${BUILT_IN_ADDONS.join(", ")}.`,
   Missing: (id: string, blender: string) =>
-    `${id} is not installed in Blender ${blender}. Ask the person to install it in Blender (Edit, Preferences, Get Extensions), or do this step without it.`,
+    `${id} is neither in Genex nor in Blender ${blender}. Ask the person to add it on this plugin's page (Settings, Plugins, Blender Production, Add-ons), or do this step without it.`,
   Runs: (id: string, why: string) => `${id} can't run in a job: ${why}.`,
   Unusable: (id: string, why: string) => `${id} can't be copied for the job: ${why}.`,
   Link: "its folder holds a link",
@@ -101,26 +128,30 @@ const refuse = (message: string, code: AddonRefusal) => Object.assign(new Error(
 
 /** How the add-on does in a job, and why when it can't run there. */
 export function addonRuns(id: string): { runs: AddonRuns; why?: string } {
-  const [runs, why] = KNOWN[id] ?? [AddonRuns.Unknown];
-  return why ? { runs, why } : { runs };
+  const known = KNOWN[id];
+  if (known) return { runs: known[0], why: known[1] };
+  const window = WINDOW_GROUPS[ADDONS[id]?.group ?? ""];
+  return window ? { runs: AddonRuns.WindowOnly, why: window } : { runs: AddonRuns.Unknown };
 }
 
-/** The folder where this Blender keeps add-ons from the official site, for the person whose home and settings folders these are. */
-export function officialAddonsFolder(blender: string, home: string, platform: NodeJS.Platform): string | null {
+/** The user folder this Blender keeps its settings and add-ons in, for the person whose home folder this is. */
+export function blenderUserFolder(blender: string, home: string, platform: NodeJS.Platform): string | null {
   const release = VERSION.exec(blender)?.[1];
   if (!release) return null;
-  const tail = [release, "extensions", "blender_org"];
-  if (platform === "win32") return path.join(home, "AppData/Roaming/Blender Foundation/Blender", ...tail);
-  if (platform === "darwin") return path.join(home, "Library/Application Support/Blender", ...tail);
-  return path.join(home, ".config/blender", ...tail);
+  if (platform === "win32") return path.join(home, "AppData/Roaming/Blender Foundation/Blender", release);
+  if (platform === "darwin") return path.join(home, "Library/Application Support/Blender", release);
+  return path.join(home, ".config/blender", release);
 }
+
+/** Where add-ons from the official site are in a Blender user folder. */
+export const officialAddons = (userFolder: string) => path.join(userFolder, "extensions", "blender_org");
 
 /** A manifest's own top-level `id` or `version`. */
 const field = (manifest: string, name: string) =>
   new RegExp(`^${name}\\s*=\\s*["']([^"'\\n]{1,80})["']`, "m").exec(manifest.split(/^\[/m)[0] ?? "")?.[1];
 
 /** The installed version of one add-on, or null when the folder holds no such add-on. */
-async function installedVersion(folder: string, id: string): Promise<string | null> {
+export async function installedVersion(folder: string, id: string): Promise<string | null> {
   const file = path.join(folder, id, MANIFEST);
   const found = await lstat(file).catch(() => null);
   if (!found?.isFile() || found.size > MAX_MANIFEST_BYTES) return null;
@@ -151,6 +182,9 @@ export function chooseAddons(names: readonly string[], installed: Readonly<Recor
   }
   return { builtIn, official };
 }
+
+/** Where a job's copy of one add-on comes from: the folder the person has it in, or Genex's checked archive. */
+export type AddonSource = { folder: string } | { archive: string; version: string };
 
 /** One file of a pack: where it goes, its size and where it is now. */
 interface PackedFile {
@@ -194,19 +228,29 @@ async function* packBytes(files: readonly PackedFile[]) {
   }
 }
 
-/** Copy the named add-ons into one file for a job; answers each one's version. Nothing in `folder` changes. */
-export async function packAddons(folder: string, ids: readonly string[], target: string) {
+/** The version and files of one named add-on; an archive goes in whole, and the job unpacks it. */
+async function sourceFiles(id: string, source: AddonSource): Promise<{ version: string; files: PackedFile[] }> {
+  if ("archive" in source) {
+    const { size } = await lstat(source.archive);
+    return { version: source.version, files: [{ path: `${id}.zip`, size, source: source.archive }] };
+  }
+  const version = await installedVersion(source.folder, id);
+  if (!version) throw refuse(MESSAGE.Unusable(id, MESSAGE.Manifest), AddonRefusal.Unusable);
+  return { version, files: await addonFiles(source.folder, id) };
+}
+
+/** Copy the named add-ons into one file for a job; answers each one's version. No source is changed. */
+export async function packAddons(sources: ReadonlyMap<string, AddonSource>, target: string) {
   const versions: Record<string, string> = {};
   const files: PackedFile[] = [];
-  for (const id of ids) {
-    const version = await installedVersion(folder, id);
-    if (!version) throw refuse(MESSAGE.Unusable(id, MESSAGE.Manifest), AddonRefusal.Unusable);
-    versions[id] = version;
-    files.push(...(await addonFiles(folder, id)));
+  for (const [id, source] of sources) {
+    const found = await sourceFiles(id, source);
+    versions[id] = found.version;
+    files.push(...found.files);
   }
   const total = files.reduce((sum, { size }) => sum + size, 0);
   if (total > MAX_PACK_BYTES || files.length > MAX_PACK_FILES)
-    throw refuse(MESSAGE.Unusable(ids.join(", "), MESSAGE.TooLarge), AddonRefusal.Unusable);
+    throw refuse(MESSAGE.Unusable([...sources.keys()].join(", "), MESSAGE.TooLarge), AddonRefusal.Unusable);
   await mkdir(path.dirname(target), { recursive: true });
   await pipeline(Readable.from(packBytes(files)), createWriteStream(target, { flags: "wx" }));
   return versions;

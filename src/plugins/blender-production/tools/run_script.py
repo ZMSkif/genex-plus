@@ -1,7 +1,7 @@
 """Run a bpy script of the game on the opened scene, with the add-ons it names switched on.
 
-The add-ons come in one pack made from what the person has installed, and are unpacked into this
-job's own Blender user folder: the person's is never read or written here. They are switched on
+The add-ons come in one pack made from Genex's checked copies and from what the person has installed,
+and are unpacked into this job's own Blender user folder: the person's is never read or written here. They are switched on
 after the scene is opened, because opening an imported model resets Blender's settings.
 
 The script finds the game's files by their game paths in ASSET_INPUTS and writes everything it wants
@@ -10,8 +10,10 @@ to keep to OUTPUT, a folder.
 import importlib
 import json
 import os
+import shutil
 import sys
 import traceback
+import zipfile
 
 import bpy
 
@@ -19,6 +21,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import _bpyx as bx  # noqa: E402
 
 REPOSITORY = "blender_org"   # the official repository's module, present in factory settings
+MANIFEST = "blender_manifest.toml"
 MAX_TRACE_CHARS = 1500
 
 
@@ -38,6 +41,26 @@ def game_files(root):
     return found
 
 
+def open_archive(archive, folder):
+    """Unpack an add-on's own archive: its files are at the top, or all in one folder, as Blender reads it."""
+    with zipfile.ZipFile(archive) as source:
+        names = [name for name in source.namelist() if not name.startswith(".")]
+        roots = {name[:-len(MANIFEST)] for name in names if name == MANIFEST or name.endswith("/" + MANIFEST) and name.count("/") == 1}
+        root = "" if "" in roots else roots.pop() if len(roots) == 1 else None
+        if root is None:
+            raise ValueError(f"{os.path.basename(archive)} is no add-on archive")
+        for name in names:
+            if not name.startswith(root) or name.endswith("/"):
+                continue
+            path = os.path.abspath(os.path.join(folder, *name[len(root):].split("/")))
+            if os.path.commonpath([path, folder]) != folder:
+                raise ValueError(f"{os.path.basename(archive)} names a file outside its folder")
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with source.open(name) as packed, open(path, "wb") as out:
+                shutil.copyfileobj(packed, out)
+    os.remove(archive)
+
+
 def unpack(pack, target):
     """Write the pack's files: one line of JSON listing each file's path and size, then their bytes in that order."""
     target = os.path.abspath(target)
@@ -55,6 +78,8 @@ def unpack(pack, target):
                         raise ValueError("the add-on pack ends early")
                     left -= len(block)
                     out.write(block)
+            if os.path.dirname(path) == target and path.endswith(".zip"):
+                open_archive(path, path[:-len(".zip")])
 
 
 def switch_on(module):

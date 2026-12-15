@@ -108,7 +108,7 @@ describe("the person's add-ons in a Blender job", {
   async function run(script: string, addons: string[]) {
     await writeFile(path.join(game, SCRIPT), script);
     const pack = path.join(root, "packs", `${addons.join("-") || "none"}.pack`);
-    await packAddons(ADDONS, addons, pack);
+    await packAddons(new Map(addons.map((id) => [id, { folder: ADDONS }])), pack);
     await copyFile(pack, path.join(game, PACK));
     const request = {
       tool: "genex/run-script",

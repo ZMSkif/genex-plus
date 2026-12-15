@@ -26,7 +26,7 @@ export const MAX_INPUTS = 16;
 const MAX_TEXT_CHARS = 200;
 const MAX_LIST = 64;
 /** Files a job may be handed beside the ones its arguments name: what a scene or a model points at. */
-const COMPANION_KINDS = [
+export const COMPANION_KINDS = [
   ...[".blend", ".glb", ".gltf", ".bin", ".fbx", ".obj", ".mtl", ".usd", ".usda", ".usdc", ".usdz"],
   ...[".png", ".jpg", ".jpeg", ".webp", ".tga", ".exr", ".hdr", ".tif", ".tiff", ".json"],
 ] as const;
@@ -61,7 +61,12 @@ const MESSAGE = {
 } as const;
 
 /** One piece of the command line: text as it is, or a path the wrapper puts in. */
-export type Token = string | { scene: string } | { flag?: string; in: string } | { flag?: string; out: string };
+export type Token =
+  | string
+  | { scene: string }
+  | { pack: string }
+  | { flag?: string; in: string }
+  | { flag?: string; out: string };
 
 /** The request the wrapper reads. */
 export interface WrapperRequest {
@@ -72,6 +77,10 @@ export interface WrapperRequest {
   sort: boolean;
   inputs: string[];
   collections: string[];
+  /** Whether the job's last file is a pack of add-ons from the plugin's storage. */
+  pack?: boolean;
+  /** A shipped script that draws the scene once the tool is done, with its arguments and the picture's name. */
+  look?: { script: string; argv: string[]; out: string };
   echo: { tool: string; stem: string; arguments: Record<string, unknown>; file: string | null };
 }
 

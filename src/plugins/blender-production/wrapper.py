@@ -338,8 +338,20 @@ def check_own_profile():
             raise RuntimeError(f"Blender's {kind} folder is not the job's own")
 
 
+def review_pictures(look, toolbox, scratch, out):
+    """Draw the scene the tool left, with another of the shipped scripts: what a script made is judged by eye."""
+    path = unpack(toolbox, look["script"], os.path.join(scratch, "look"))
+    target = os.path.join(out, *look["out"].split("/"))
+    code, said, log = run_tool(path, [*look["argv"], f"--out={target}"])
+    if code == 0:
+        return []
+    why = (said or {}).get("error") or (log[-1] if log else "no reason given")
+    return [f"no review pictures: {why}"]
+
+
 def work(request, toolbox, staged, slots):
     check_own_profile()
+    pack = staged.pop() if request.get("pack") else None   # the plugin's own file, no game path
     scratch = tempfile.mkdtemp(prefix="production-")
     game, out = os.path.join(scratch, "game"), os.path.join(scratch, "out")
     os.makedirs(game)
@@ -360,6 +372,8 @@ def work(request, toolbox, staged, slots):
             return token
         if "scene" in token:
             return token["scene"] + scene
+        if "pack" in token:
+            return token["pack"] + pack
         if "in" in token:
             return token.get("flag", "") + at(token["in"])
         target = os.path.join(out, *token["out"].split("/"))
@@ -371,6 +385,8 @@ def work(request, toolbox, staged, slots):
     # The image-to-3d tools pass over a collection that is not there in silence: the backend says so.
     missing = [name for name in request["collections"] if name not in bpy.data.collections]
     warnings += pack_pictures(out)
+    if request.get("look") and code == 0:
+        warnings += review_pictures(request["look"], toolbox, scratch, out)
     folders = (out, game, scratch)
     files, reports = hand_over(out, slots, folders)
     return {"exit": code, "result": without_folders(said, folders), "log": without_folders(log, folders),
