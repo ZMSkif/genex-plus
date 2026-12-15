@@ -254,7 +254,7 @@
   "panels": [
     {
       "id": "setup",
-      "title": "Blender Production",
+      "title": "Blender add-ons",
       "file": "panel.html",
       "placement": "settings"
     }
