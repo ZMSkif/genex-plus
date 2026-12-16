@@ -587,26 +587,27 @@ async function copyBundledLicences(root, metafile, target) {
 /** What stands in for the packages that read and resize pictures (scripts/no-pixels). */
 const NO_PIXELS = "ndarray-pixels";
 
-/** Asset Optimizer: its backend, and the thread it works on a model in, which carries the model library. */
-async function buildAssetOptimizer(root, resources, sdk) {
-  const source = path.join(root, "src/plugins/asset-optimizer");
-  const target = path.join(resources, "plugins/asset-optimizer");
+/** A plugin of this build's own with a TypeScript backend: its files, its panel and the bundled backend; answers its two folders. */
+async function buildTypedPlugin(root, resources, id, sdk) {
+  const source = path.join(root, "src/plugins", id);
+  const target = path.join(resources, "plugins", id);
   await mkdir(target, { recursive: true });
   for (const file of ["plugin.json", "icon.svg"]) await cp(path.join(source, file), path.join(target, file));
   await cp(path.join(source, "skills"), path.join(target, "skills"), { recursive: true });
   await copyLocales(source, target);
-  await writePanel(
-    root,
-    await readFile(path.join(source, "panel.html"), "utf8"),
-    target,
-    sdk,
-    path.join(source, "locales"),
-  );
+  const panel = await readFile(path.join(source, "panel.html"), "utf8");
+  await writePanel(root, panel, target, sdk, path.join(source, "locales"));
   await build({
     ...NODE_BACKEND,
     entryPoints: [path.join(source, "backend.ts")],
     outfile: path.join(target, "backend.mjs"),
   });
+  return { source, target };
+}
+
+/** Asset Optimizer: its backend, and the thread it works on a model in, which carries the model library. */
+async function buildAssetOptimizer(root, resources, sdk) {
+  const { source, target } = await buildTypedPlugin(root, resources, "asset-optimizer", sdk);
   const { metafile } = await build({
     ...NODE_BACKEND,
     entryPoints: [path.join(source, "worker.ts")],
@@ -634,6 +635,7 @@ export async function buildPlugins(root, resources, { dependencies = true } = {}
   await buildRoblox(root, resources, sdk);
   await buildBlenderProduction(root, resources, sdk);
   await buildAssetOptimizer(root, resources, sdk);
+  await buildTypedPlugin(root, resources, "tasks", sdk);
   // This build's own plugins: Hunyuan 3D's web studio and the studio habits for Godot games.
   const own = [
     "hunyuan-web",

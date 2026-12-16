@@ -110,6 +110,20 @@ covers the auto-rigger for the game's own humanoid and retargeting in Godot with
 SkeletonProfileHumanoid, or `FBXLoader` in three.js), and `import-download` takes one fresh FBX
 (binary or ASCII, by its first bytes) from Downloads, read through one checked handle, delivered as
 `<name>.fbx` with provenance naming the Mixamo FAQ's terms.
+`tasks` shows the tasks, pull requests, commits and comments of the repository the game's git remote
+names (`origin` first), on Gitea, Forgejo or GitHub, and which agent works on which; it writes nothing
+there. `repo.ts` reads the address: plain http only for this computer and its own network, a login in it
+dropped, and every page it opens is an address it made itself. The person saves one access token on the
+Tasks page (`connect`, kept only once the server accepted it; the app takes it out again at each launch
+through the declared `account`); it belongs to the server it was saved for (`token-server`), goes to no
+other and follows no redirect. Agents are recorded at `worker.start`, `worker.end` and `run.end`
+(`agents.ts`); an agent's branch is read off `git worktree list` while its copy
+`autopilot/<run or chat-…>/worker-<id>` is there, and kept after. `links.ts` then goes from the branch to
+its pull request and the tasks that names, else to the task whose title opens with the branch's code
+(`claude/MENU-7`, "MENU-7: …"), or by `#N` in the agent's title. One reading of the server serves the page
+and the agents for a minute (ten on GitHub without a token, which allows sixty requests an hour); the button's badge, asked every half a minute, never calls it. Agents call
+`list-tasks` and `read-task`. Gitea sorts tasks only by their making, so the lately closed ones are those
+changed in two weeks, sorted here.
 `asset-optimizer` works on the `.glb` and `.gltf` files of a game's Godot project. `analyze-model`
 reads (the Khronos validator's word, costs, textures, keys, repeated data, the profile's budget);
 `optimize-models` writes a lighter copy of each and checks it. `worker.ts` does the work on one model in

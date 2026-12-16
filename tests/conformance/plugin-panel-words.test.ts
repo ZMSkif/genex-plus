@@ -285,6 +285,7 @@ const SPEAKING = [
   "mixamo",
   "roblox",
   "stable-audio",
+  "tasks",
   "tripo",
   "unity",
   "unreal",

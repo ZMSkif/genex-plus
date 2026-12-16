@@ -373,6 +373,8 @@
   "tests/conformance/studio-chat.test.ts",
   "tests/conformance/studio-dev-cli.test.ts",
   "tests/conformance/syntax-highlight.test.ts",
+  "tests/conformance/tasks-plugin-package.test.ts",
+  "tests/conformance/tasks-plugin.test.ts",
   "tests/conformance/terminal.test.ts",
   "tests/conformance/test-helpers.test.ts",
   "tests/conformance/test-launch-switches.test.ts",

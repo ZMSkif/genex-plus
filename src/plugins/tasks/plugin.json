@@ -1,0 +1,93 @@
+{
+  "apiVersion": 3,
+  "id": "tasks",
+  "version": "0.1.0",
+  "icon": "icon.svg",
+  "name": "Tasks",
+  "publisher": "ZMSkif (local)",
+  "description": "Shows the game's tasks, pull requests, commits and comments from its Gitea or GitHub server, and which agent works on which task. It reads only and changes nothing on the server.",
+  "backend": "backend.mjs",
+  "capabilities": ["project.read", "jobs", "network", "credentials"],
+  "tools": [
+    {
+      "name": "list-tasks",
+      "description": "The tasks of this game's repository on its Gitea or GitHub server, with their labels, milestone, pull requests and the agents working on each now, and the open pull requests with their branches. Reads only. Call it before choosing what to work on or handing work to a worker, so two agents don't take one task.",
+      "timeoutMs": 60000,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "description": "open (the usual), closed (lately) or all."
+          },
+          "search": {
+            "type": "string",
+            "description": "Words that must all be in the task's number, title or labels, as P1 sound."
+          }
+        }
+      }
+    },
+    {
+      "name": "read-task",
+      "description": "One task or pull request of this game's repository in full: its text, comments, labels, linked pull requests or tasks, commits and the agents that worked on it. Reads only. Call it before starting work on a task.",
+      "timeoutMs": 60000,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "number": { "type": "number", "description": "The task's number, as 42 for #42." }
+        },
+        "required": ["number"]
+      }
+    },
+    {
+      "name": "note-agent",
+      "audience": "harness",
+      "description": "Records an agent's start and end for the Tasks page.",
+      "parameters": { "type": "object", "properties": {} }
+    }
+  ],
+  "hooks": [
+    { "on": "worker.start", "tool": "note-agent" },
+    { "on": "worker.end", "tool": "note-agent" },
+    { "on": "run.end", "tool": "note-agent" }
+  ],
+  "skills": [
+    {
+      "name": "tasks",
+      "summary": "Working from the game's tasks on Gitea or GitHub: finding what is free, reading a task, and naming a worker, branch and pull request so the person sees who works on what. Read before taking a task or handing one to a worker.",
+      "file": "skills/tasks.md"
+    }
+  ],
+  "panels": [{ "id": "tasks", "title": "Tasks", "file": "panel.html", "placement": "project" }],
+  "settings": [],
+  "account": {
+    "connect": "connect",
+    "unlock": "unlock",
+    "disconnect": "disconnect",
+    "status": "status"
+  },
+  "actions": [
+    { "name": "overview", "label": "Show tasks" },
+    { "name": "detail", "label": "Show a task" },
+    { "name": "open-page", "label": "Open in the browser", "native": true },
+    { "name": "connect", "label": "Save access token" },
+    { "name": "unlock", "label": "Use saved token" },
+    {
+      "name": "disconnect",
+      "label": "Remove access token",
+      "confirmation": "Removes the saved access token from this computer. The token itself stays valid on the server until you delete it there."
+    },
+    { "name": "status", "label": "Agents at work" }
+  ],
+  "toolbar": [
+    {
+      "id": "tasks",
+      "label": "Tasks",
+      "ariaLabel": "Tasks of this game",
+      "icon": "☑",
+      "requiresProject": true,
+      "target": { "kind": "panel", "id": "tasks" },
+      "status": "status"
+    }
+  ]
+}

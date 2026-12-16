@@ -6,7 +6,6 @@ Assets groups media in `assets/`, `public/assets/` and the project kind's asset 
 Unity `Assets`, Blender files, a plugin's) by source and generation, engine files by name;
 deliveries and outside changes refresh it. Cards hide metadata; [jobs being made](../plugins.md#assets-being-made)
 (any tool's) keep their spot, chat included; animation-only GLBs fold into models.
-Tabs and sorting narrow it.
 
 An opened file has only Reveal and Close: images (click: full size), audio/video, 3D
 models with clips, textures, bounded text; unsupported formats and decoder failures say why.
@@ -21,7 +20,7 @@ Enabled, connected, signed in and permitted differ.
 The Plugins page (Plugins/Skills, search, details) lists installed plugins, your servers,
 Community plugins and the plugin guide ([icons](../plugins.md#icons)). Install from GitHub pins a link's latest release
 (else newest commit). Games build, preview and export without plugins. The host draws Genex's
-app-wide page (balance, routed tools, candidate pictures) and Local Blender's runtime card. Connect,
+app-wide page and Local Blender's runtime card. Connect,
 unapproved, turns Genex on and reuses a saved account or opens browser sign-in; setup survives restart and reinstall.
 Spend: usage panel; prices: Credits. Genex's advice (`genex-recommendations`) runs hidden, on with Genex.
 Generations wait for unaccepted terms (Review: sidebar, chat).
@@ -36,6 +35,8 @@ the agent kept (after a landed build, `genex__cover` takes a picture, clip optio
 ([Remix](../play.md)); else Studio's plain frame, never blank; consented `genex__cover-set` sends it now; chat shows it. Multiplayer (built, single-player) asks chat (Genex
 off: enable it); Publish needs only the account. Agents read
 Genex’s guide via `genex__skill`, not game files. Plugin MCPs connect on first use.
+
+Tasks (toolbar) reads the game's Gitea or GitHub: who works on what.
 
 The curated catalog (`plugins.genex.games`; reviewed releases in `genex-games/genex-plugins`) lists
 Genex and Local Blender as official; its installs require native-code trust
@@ -54,7 +55,7 @@ included/excluded file for a second approval. Revoking stops future calls, not r
 Removal (never Genex's) keeps data, credentials and jobs; updates (newer compatible releases) also keep
 settings: rows offer **Update to x**, the sidebar's **plugin updates** the ticked ones. Built-ins install
 unasked and update with Studio at launch. Reusing a plugin's id from another source needs **Replace and erase data** (never a
-bundled id). Reinstall is explicit; local reinstall reviews a fresh snapshot. Host-managed secrets
+bundled id). Local reinstall reviews a fresh snapshot. Host-managed secrets
 never enter composer text.
 
 Skills lists Studio’s own (local chat, planner, director), the game’s, providers’ global and plugin

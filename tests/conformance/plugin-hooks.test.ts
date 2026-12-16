@@ -53,6 +53,8 @@ import { personAllowsLocalTools } from "../helpers/plugins.ts";
 import { tmpDir } from "../helpers/tmp.ts";
 
 /** A one-pixel PNG, as a handler hands one back. */
+/** The bundled plugin that hears of the workers of every game. */
+const TASKS_PLUGIN = "tasks";
 const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
 type Api = Record<string, (input: unknown) => Promise<unknown>>;
@@ -255,6 +257,8 @@ describe("Genex's moments in a real core", () => {
   });
 
   it("a plugin's steps reach only games with its facts, and only while it is on", async () => {
+    // Flipped: the bundled Tasks plugin hears of every game's workers, so it is off while this one's moments are told.
+    await lite.core.plugins.setEnabled(TASKS_PLUGIN, false);
     const listed = async (name: string) => (await lite.core.games.list()).find((game) => game.name === name);
     assert.deepEqual((await listed(DESK))?.hookEvents, [
       HookEvent.RunPrepare,
@@ -285,6 +289,7 @@ describe("Genex's moments in a real core", () => {
       assert.deepEqual(await hk.trail(), [], "a plugin that is off runs nothing");
     } finally {
       await lite.core.plugins.setEnabled(HOOK_PLUGIN, true);
+      await lite.core.plugins.setEnabled(TASKS_PLUGIN, true);
     }
   });
 

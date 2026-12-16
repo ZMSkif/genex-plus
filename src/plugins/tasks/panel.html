@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<!-- STUDIO_PANEL_FONTS -->
+<!-- STUDIO_PANEL_LOOK -->
+<style>
+  [hidden]{display:none !important}
+  .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .bar > .state{flex:1 1 auto}
+  .view-head{display:flex;align-items:flex-start;gap:8px}
+  button.icon{flex:none;width:32px;padding:0;background:transparent}
+  button.icon svg{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+  /* A choice of list: one of four, the chosen one filled. */
+  .tabs{display:flex;flex-wrap:wrap;gap:4px}
+  .tabs button{min-height:30px;padding:0 12px;background:transparent;color:var(--quiet)}
+  .tabs button[aria-pressed="true"]{background:var(--field);color:var(--fg)}
+  .tabs .count{font-variant-numeric:tabular-nums;opacity:.7}
+  /* A task a line: its number and title, then what is known of it. The whole line opens it. */
+  .tasks{margin:0;padding:0;list-style:none}
+  .tasks:empty{display:none}
+  .tasks > li + li{border-top:1px solid var(--line)}
+  .line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;width:100%;min-height:0;padding:10px 16px;text-align:start;white-space:normal;font:14px/20px var(--sans);letter-spacing:0;background:transparent;border-radius:0}
+  button.line:hover{background:var(--row-hover)}
+  button.line:active:not(:disabled){scale:none}
+  .line .name{overflow-wrap:anywhere}
+  .line .number{color:var(--quiet);font-variant-numeric:tabular-nums}
+  .line .end{color:var(--quiet);font-size:13px;white-space:nowrap}
+  .line .more{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:13px;line-height:18px;color:var(--quiet);overflow-wrap:anywhere}
+  .line .more:empty{display:none}
+  .label-tag{display:inline-flex;align-items:center;gap:5px}
+  .label-tag::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--tag,var(--quiet))}
+  .at-work{color:var(--ok)}
+  .text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+  .comment{display:grid;gap:4px;padding:12px 16px}
+  .steps{margin:0;padding-inline-start:20px;display:grid;gap:4px}
+  .linkish{min-height:0;padding:0;background:transparent;font:inherit;letter-spacing:0;text-align:start;white-space:normal;text-decoration:underline;text-underline-offset:3px}
+  .linkish:hover{background:transparent;color:var(--fg)}
+</style>
+</head>
+<body>
+<main>
+  <section id="list-view">
+    <div class="intro" data-panel-head>
+      <h2 data-t>Tasks</h2>
+      <p class="quiet" data-t>The tasks of this game from its server, and who works on what. Nothing is changed there.</p>
+    </div>
+    <div class="bar">
+      <div class="state" id="state" role="status"><span class="dot"></span><span class="said"></span></div>
+      <button type="button" id="refresh" data-t>Refresh</button>
+    </div>
+    <section class="group" id="connection" aria-labelledby="connection-title" hidden>
+      <h3 id="connection-title" class="label" data-t>Connection</h3>
+      <div class="block">
+        <div class="pad">
+          <p id="why"></p>
+          <ol class="steps small quiet" id="steps"></ol>
+          <div class="field">
+            <label for="token" data-t>Access token</label>
+            <input id="token" type="password" autocomplete="off" spellcheck="false" />
+          </div>
+          <p class="quiet small" id="where"></p>
+          <p class="error" id="token-problem" role="alert"></p>
+        </div>
+        <div class="foot">
+          <button type="button" class="primary" id="save" data-t>Save</button>
+          <button type="button" id="use-saved" data-t hidden>Use the saved token</button>
+        </div>
+      </div>
+    </section>
+    <section class="group" id="working-group" aria-labelledby="working-title">
+      <h3 id="working-title" class="label" data-t>Working now</h3>
+      <div class="block">
+        <ul class="tasks" id="working"></ul>
+        <p class="pad quiet small" id="working-none" data-t>No agent works right now.</p>
+      </div>
+    </section>
+    <section class="group" id="lists" hidden>
+      <div class="tabs" id="tabs" role="group" aria-label="What to show" data-t="aria-label"></div>
+      <input id="filter" type="search" placeholder="Number, words or a label" aria-label="Find a task" data-t="placeholder aria-label" />
+      <div class="block">
+        <ul class="tasks" id="rows"></ul>
+        <p class="pad quiet small" id="rows-none"></p>
+      </div>
+      <p class="quiet small" id="account" hidden><button type="button" class="linkish quiet" id="remove" data-t>Remove the access token</button></p>
+    </section>
+  </section>
+  <section id="task-view" hidden>
+    <div class="view-head" data-panel-head><button type="button" id="back" class="icon" aria-label="Back" data-t="aria-label" data-panel-back><svg width="16" height="16" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><h2 id="task-title" tabindex="-1" data-t>Tasks</h2></div>
+    <div class="bar">
+      <div class="state" id="task-state" role="status"><span class="dot"></span><span class="said"></span></div>
+      <button type="button" id="open" data-t hidden>Open in the browser</button>
+    </div>
+    <div id="task-body" style="display:grid;gap:20px;min-width:0"></div>
+  </section>
+  <p class="error" id="problem" role="alert"></p>
+  <!-- STUDIO_PANEL_SDK -->
+  <script type="module">
+    await studioPlugin.ready;
+    const { t } = studioPlugin;
+    const look = async () => studioLook.apply(await studioPlugin.call("context").catch(() => null));
+    await look();
+    const ACTION_WAIT_MS = 60_000;
+    /** How often an open page reads again; the server itself is asked at most once a minute. */
+    const POLL_MS = 30_000;
+    const MINUTE_S = 60;
+    const HOUR_S = 60 * MINUTE_S;
+    const DAY_S = 24 * HOUR_S;
+    const SHORT_SHA = 8;
+    const at = (id) => document.querySelector(`#${id}`);
+    const act = (name, args = {}) => studioPlugin.call("action", name, args, { timeoutMs: ACTION_WAIT_MS });
+
+    /** Why nothing can be read, in the person's words, by the backend's code. */
+    const PROBLEM = {
+      "no-git": () => t("This game's folder has no git repository, so there is nothing to read tasks from."),
+      "no-remote": () => t("This game isn't connected to a Gitea or GitHub server: its git repository has no such remote."),
+      "needs-token": () => t("This repository is private. Save an access token once, and its tasks appear here."),
+      "token-refused": () => t("The server refused this token. It may have been deleted or copied in part."),
+      "no-access": () => t("The token works, but it can't read this repository. It needs to read repositories and issues."),
+      busy: () => t("The server takes no more requests for now. Try again later."),
+      unreachable: () => t("The server doesn't answer. Check the connection and try again."),
+      "not-a-forge": () => t("The server answered, but not as Gitea or GitHub does."),
+      "no-such-task": () => t("There is no task with this number."),
+      "bad-token": () => t("This doesn't look like a token: it is one word without spaces."),
+    };
+    const ASKS_TOKEN = new Set(["needs-token", "token-refused", "no-access"]);
+    const STATE = {
+      open: () => [t("Open"), "ok"],
+      closed: () => [t("Closed"), ""],
+      merged: () => [t("Merged"), "ok"],
+    };
+    const STEPS = {
+      gitea: () => [
+        t("Open the server in the browser and go to Settings, then Applications."),
+        t("Make a new token that may read repositories and issues."),
+        t("Copy it and paste it here."),
+      ],
+      github: () => [
+        t("On GitHub, open Settings, then Developer settings, then Personal access tokens."),
+        t("Make a token for this repository that may read its contents, issues and pull requests."),
+        t("Copy it and paste it here."),
+      ],
+    };
+    const TABS = [
+      ["open", () => t("Open tasks"), ({ tasks }) => tasks.filter(({ state }) => state === "open")],
+      ["pulls", () => t("Pull requests"), ({ pulls }) => pulls],
+      ["closed", () => t("Closed lately"), ({ tasks }) => tasks.filter(({ state }) => state !== "open")],
+      ["commits", () => t("Commits"), ({ commits }) => commits],
+    ];
+
+    let seen = null;
+    let shown = "";
+    let tab = "open";
+    /** What the open task page shows; null on the list. */
+    let opened = null;
+
+    function ago(time) {
+      const seconds = Math.round((new Date(time).getTime() - Date.now()) / 1000);
+      const words = new Intl.RelativeTimeFormat(document.documentElement.lang, { numeric: "auto" });
+      const past = Math.abs(seconds);
+      if (past < MINUTE_S) return words.format(0, "second");
+      if (past < HOUR_S) return words.format(Math.trunc(seconds / MINUTE_S), "minute");
+      if (past < DAY_S) return words.format(Math.trunc(seconds / HOUR_S), "hour");
+      return words.format(Math.trunc(seconds / DAY_S), "day");
+    }
+    function make(tag, className, ...inside) {
+      const element = document.createElement(tag);
+      if (className) element.className = className;
+      element.append(...inside.filter(Boolean));
+      return element;
+    }
+    const span = (className, ...inside) => make("span", className, ...inside);
+    function say(id, tone, words) {
+      at(id).dataset.tone = tone;
+      at(id).querySelector(".said").textContent = words;
+    }
+    const complain = (error) => {
+      if (error?.code === "cancelled") return;
+      at("problem").textContent = error ? String(error.message || error) : "";
+    };
+    const tagOf = ({ name, color }) => {
+      const tag = span("label-tag", name);
+      if (color) tag.style.setProperty("--tag", `#${color}`);
+      return tag;
+    };
+    const numbered = ({ number, title }) => span("name", span("number", `#${number} `), title);
+
+    /** A line of a list; one with a number opens that task. */
+    function line(name, end, more, number) {
+      const inside = [name, span("end", end), span("more", ...more)];
+      if (!number) return make("li", "", make("div", "line", ...inside));
+      const button = make("button", "line", ...inside);
+      button.type = "button";
+      button.addEventListener("click", () => openTask(number));
+      return make("li", "", button);
+    }
+    const taskLine = (task) =>
+      line(
+        numbered(task),
+        task.state === "open" ? ago(task.updatedAt) : ago(task.closedAt ?? task.updatedAt),
+        [
+          ...task.labels.map(tagOf),
+          task.milestone && span("", task.milestone),
+          ...task.pulls.map(({ number }) => span("", t("Pull request #{number}", { number: String(number) }))),
+          task.comments && span("", t("{count, plural, one {# comment} other {# comments}}", { count: task.comments })),
+          ...task.agents
+            .filter(({ working }) => working)
+            .map(({ title }) => span("at-work", t("Working on it: {name}", { name: title }))),
+        ],
+        task.number,
+      );
+    const pullLine = (pull) =>
+      line(
+        numbered(pull),
+        ago(pull.updatedAt),
+        [
+          span("", STATE[pull.state]()[0]),
+          pull.draft && span("", t("Draft")),
+          span("", pull.branch),
+          ...pull.refs.slice(0, 4).map((number) => span("", `#${number}`)),
+        ],
+        pull.number,
+      );
+    const commitLine = (commit) =>
+      line(span("name", commit.title), ago(commit.at), [
+        span("number", commit.sha.slice(0, SHORT_SHA)),
+        span("", commit.author),
+        ...commit.refs.map((number) => span("", `#${number}`)),
+      ]);
+    function workingLine({ title, since, branches, tasks, pulls }) {
+      const known = tasks[0] ?? pulls[0];
+      const more = [
+        ...tasks.map(({ number, title: name }) => span("", t("Task #{number}: {title}", { number: String(number), title: name }))),
+        ...pulls.map(({ number, title: name }) =>
+          span("", t("Pull request #{number}: {title}", { number: String(number), title: name })),
+        ),
+        !known && span("", branches.at(-1) ?? t("Its task isn't known yet")),
+      ];
+      return line(span("name", title), ago(since), more, known?.number);
+    }
+
+    function showRows() {
+      const [, , pick] = TABS.find(([id]) => id === tab);
+      const words = at("filter").value.toLowerCase().split(/\s+/).filter(Boolean);
+      const fits = (row) => {
+        const labels = (row.labels ?? []).map(({ name }) => name).join(" ");
+        const text = `#${row.number ?? row.sha} ${row.title} ${labels} ${row.branch ?? ""}`.toLowerCase();
+        return words.every((word) => text.includes(word));
+      };
+      const rows = pick(seen).filter(fits);
+      const draw = { commits: commitLine, pulls: pullLine }[tab] ?? taskLine;
+      at("rows").replaceChildren(...rows.map(draw));
+      at("rows-none").textContent = rows.length ? "" : t("Nothing here.");
+      at("rows").hidden = rows.length === 0;
+      at("rows-none").hidden = rows.length > 0;
+      for (const button of at("tabs").children) button.setAttribute("aria-pressed", String(button.dataset.tab === tab));
+    }
+    function showTabs() {
+      at("tabs").replaceChildren(
+        ...TABS.map(([id, words, pick]) => {
+          const count = id === "open" ? (seen.openCount ?? pick(seen).length) : pick(seen).length;
+          const button = make("button", "", words(), span("count", String(count)));
+          button.type = "button";
+          button.dataset.tab = id;
+          button.addEventListener("click", () => {
+            tab = id;
+            showRows();
+          });
+          return button;
+        }),
+      );
+    }
+    function showConnection() {
+      const { problem, repo, saved, connected } = seen;
+      const asks = ASKS_TOKEN.has(problem);
+      at("connection").hidden = !asks;
+      if (!asks) return;
+      at("why").textContent = PROBLEM[problem]();
+      at("steps").replaceChildren(...STEPS[repo.kind]().map((step) => make("li", "", step)));
+      at("where").textContent = t("It is kept in this computer's protected storage and sent only to {server}.", { server: repo.server });
+      at("use-saved").hidden = !saved || connected;
+    }
+    function show(found) {
+      seen = found;
+      const { problem, repo, readAt, working, connected } = found;
+      const asks = ASKS_TOKEN.has(problem);
+      if (problem) say("state", asks ? "warn" : "bad", asks ? repo.name : PROBLEM[problem]());
+      else say("state", "ok", t("{repository}, read {when}", { repository: repo.name, when: ago(readAt) }));
+      const { readAt: _, ...rest } = found;
+      const now = JSON.stringify(rest);
+      if (now === shown) return;
+      shown = now;
+      showConnection();
+      at("working").replaceChildren(...working.map(workingLine));
+      at("working").hidden = working.length === 0;
+      at("working-none").hidden = working.length > 0;
+      at("lists").hidden = Boolean(problem);
+      at("account").hidden = !connected;
+      if (problem) return;
+      showTabs();
+      showRows();
+    }
+    async function load(refresh = false) {
+      if (!seen) say("state", "", t("Reading the tasks…"));
+      at("refresh").disabled = true;
+      try {
+        show(await act("overview", { refresh }));
+        complain(null);
+      } catch (error) {
+        complain(error);
+      } finally {
+        at("refresh").disabled = false;
+      }
+    }
+
+    const group = (title, ...inside) => make("section", "group", make("h3", "label", title), make("div", "block", ...inside));
+    const listOf = (lines) => make("ul", "tasks", ...lines);
+    function commentOf({ author, at: when, text }) {
+      const words = make("p", "text", text);
+      return make("div", "comment", make("p", "quiet small", `${author}, ${ago(when)}`), words);
+    }
+    function showTask({ task, pull, text, comments, earlier, agents, linked, commits }) {
+      const [word, tone] = STATE[pull?.state ?? task.state]();
+      say("task-state", tone, [word, task.author, task.milestone, pull?.branch].filter(Boolean).join(" · "));
+      at("task-title").textContent = `#${task.number} ${task.title}`;
+      at("open").hidden = false;
+      const agentLine = ({ title, working, startedAt, endedAt }) =>
+        line(span("name", title), ago(endedAt ?? startedAt), [working && span("at-work", t("Working now"))]);
+      const labels = task.labels.length ? make("div", "line", span("more", ...task.labels.map(tagOf))) : null;
+      const before = earlier
+        ? make("p", "pad quiet small", t("{count, plural, one {# earlier comment is} other {# earlier comments are}} on the server.", { count: earlier }))
+        : null;
+      at("task-body").replaceChildren(
+        ...[
+          group(t("Description"), make("div", "pad", make("p", text ? "text" : "quiet", text || t("No description."))), labels),
+          agents.length ? group(t("Agents"), listOf(agents.map(agentLine))) : null,
+          linked.length
+            ? group(
+                pull ? t("Its tasks") : t("Pull requests"),
+                listOf(linked.map((one) => line(numbered(one), one.state ? STATE[one.state]()[0] : "", [], one.number))),
+              )
+            : null,
+          commits.length ? group(t("Commits"), listOf(commits.map(commitLine))) : null,
+          comments.length ? group(t("Comments"), before, ...comments.map(commentOf)) : null,
+        ].filter(Boolean),
+      );
+    }
+    async function openTask(number) {
+      opened = number;
+      at("list-view").hidden = true;
+      at("task-view").hidden = false;
+      at("task-title").textContent = `#${number}`;
+      at("task-body").replaceChildren();
+      at("open").hidden = true;
+      say("task-state", "", t("Reading the task…"));
+      scrollTo(0, 0);
+      at("task-title").focus();
+      try {
+        const found = await act("detail", { number });
+        if (opened !== number) return;
+        if (found.problem) return say("task-state", "bad", PROBLEM[found.problem]());
+        showTask(found);
+      } catch (error) {
+        if (opened === number) say("task-state", "bad", String(error.message || error));
+      }
+    }
+    function closeTask() {
+      opened = null;
+      at("task-view").hidden = true;
+      at("list-view").hidden = false;
+    }
+
+    at("back").addEventListener("click", closeTask);
+    at("open").addEventListener("click", () => act("open-page", { number: opened }).catch(complain));
+    at("refresh").addEventListener("click", () => load(true));
+    at("filter").addEventListener("input", showRows);
+    async function saveToken() {
+      if (at("save").disabled) return;
+      at("save").disabled = true;
+      at("token-problem").textContent = "";
+      try {
+        const { problem } = await act("connect", { token: at("token").value });
+        if (problem) at("token-problem").textContent = PROBLEM[problem]();
+        else {
+          at("token").value = "";
+          await load(true);
+        }
+      } catch (error) {
+        at("token-problem").textContent = String(error.message || error);
+      } finally {
+        at("save").disabled = false;
+      }
+    }
+    // A plugin's page may not submit forms: its button and Enter in the field are listened to instead.
+    at("save").addEventListener("click", saveToken);
+    at("token").addEventListener("keydown", ({ key }) => {
+      if (key === "Enter") saveToken();
+    });
+    at("use-saved").addEventListener("click", () => act("unlock").then(() => load(true), complain));
+    at("remove").addEventListener("click", () => act("disconnect").then(() => load(true), complain));
+    studioPlugin.onContextChanged(async () => {
+      await look();
+      seen = null;
+      shown = "";
+      closeTask();
+      load();
+    });
+    setInterval(() => {
+      if (opened === null && !document.hidden) load();
+    }, POLL_MS);
+    load();
+  </script>
+</main>
+</body>
+</html>
