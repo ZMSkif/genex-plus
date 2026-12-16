@@ -39,9 +39,18 @@ import { usePeopleSync } from "../play/use-people-sync.ts";
 import { PlayRecent } from "../play/PlayRecent.tsx";
 import { PlaySwitch } from "../play/PlaySwitch.tsx";
 import { SidebarFriends } from "../play/SidebarFriends.tsx";
-import { useAgentsStart, useGenexReviewLines, usePeople, usePlay, useShallow, useUpdate } from "../state/hooks.ts";
+import {
+  useAgentsStart,
+  useGenexReviewLines,
+  usePeople,
+  usePlay,
+  useQuestions,
+  useShallow,
+  useUpdate,
+} from "../state/hooks.ts";
 import { type ReviewLineView, reviewLineView } from "./plugins/genex/review-line-view.ts";
 import { PlayPage } from "../state/play.ts";
+import { waitingCount } from "../state/questions.ts";
 import { besideRemix, remixCovers, remixShare } from "../play/remix-model.ts";
 import { remixTitle } from "../../shared/play.ts";
 import { studio as studioApp } from "../state/studio.ts";
@@ -79,6 +88,8 @@ interface Props {
   /** Create › Items is up (marketplace plan 10.3): its row is the selected one. */
   itemsOpen: boolean;
   onItems: () => void;
+  questionsOpen: boolean;
+  onQuestions: () => void;
   /** Play is up: the rooms fold away and the list is the games played last. */
   playOpen: boolean;
   /** Play or Create, from the switch under the wordmark (or the plate, or a friend), which `via` names. */
@@ -492,6 +503,8 @@ function SidebarTop(props: Props & { studio: ConversationRecord | undefined; har
     onPlugins,
     itemsOpen,
     onItems,
+    questionsOpen,
+    onQuestions,
     onNewGame: newGame,
     onSelectThread,
     atHome,
@@ -540,6 +553,7 @@ function SidebarTop(props: Props & { studio: ConversationRecord | undefined; har
           >
             {t("Plugins")}
           </NavRow>
+          <QuestionsRow open={questionsOpen} onPress={press(NavItem.Questions, () => onQuestions())} />
           {/* Create › Items: Browse other creators' items, and Selling your own (P9: Play has none). */}
           <NavRow
             icon="layers"
@@ -617,6 +631,16 @@ const SHELF_ICONS = {
  * Play's shelves in the rooms' place: Games, Tools and Assets, each with its count, as genex.games
  * lists them. Friends are under the games (`SidebarFriends`), not a row here.
  */
+function QuestionsRow({ open, onPress }: { open: boolean; onPress: () => void }): JSX.Element {
+  const waiting = useQuestions(waitingCount);
+  return (
+    <NavRow icon="help" data-sidebar-room="questions" current={open} onClick={onPress}>
+      <span className="min-w-0 flex-1 truncate">{t("Questions")}</span>
+      {waiting > 0 && <span className="sidebar-badge">{waiting}</span>}
+    </NavRow>
+  );
+}
+
 function PlayShelfRows({ onPick }: { onPick: () => void }): JSX.Element {
   const onShelf = usePlay((s) => s.view.page === PlayPage.Shelf);
   const shown = usePlay((s) => s.shelf);

@@ -243,6 +243,9 @@ const FIXTURE_SAFE = [
   "studio:design.drop",
   "studio:design.marks",
   "studio:design.marks.save",
+  // The agents' questions and the person's answer: the profile's own data, and a message as `studio:send` sends.
+  "studio:questions",
+  "studio:question.answer",
   "studio:game.asset.still",
   "studio:engines",
   "studio:engines.recheck",

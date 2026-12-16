@@ -42,6 +42,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { DESIGN_SCHEME } from "../shared/design-board.ts";
+import { QUESTION_SCHEME } from "../shared/questions.ts";
 import { linuxSession } from "../shared/linux-desktop.ts";
 import { type ThreadStatusMap, UiEvent } from "../shared/ui-events.ts";
 import { onSoundShortcut } from "./game-sound.ts";
@@ -131,6 +132,7 @@ import { registerUpdateIpc } from "./ipc/update.ts";
 import { registerGamesIpc } from "./ipc/games.ts";
 import { registerStorageIpc } from "./ipc/storage.ts";
 import { registerJobsIpc } from "./ipc/jobs.ts";
+import { registerQuestionsIpc, serveQuestionMedia } from "./ipc/questions.ts";
 import { registerLearningIpc } from "./ipc/learning.ts";
 import { registerLoginIpc } from "./ipc/login.ts";
 import { registerCliInstallIpc } from "./ipc/cli-install.ts";
@@ -509,6 +511,8 @@ registerGameScheme([
   // page's closed frame has no origin, so the fonts Genex serves it are asked for across origins:
   // the scheme takes such requests, and only the font answers allow one (`serveDesignFont`).
   { scheme: DESIGN_SCHEME, privileges: { standard: true, secure: true, stream: true, corsEnabled: true } },
+  // What the agents' questions show: pictures, videos that seek, and sounds.
+  { scheme: QUESTION_SCHEME, privileges: { standard: true, secure: true, stream: true } },
 ]);
 
 const isSelfTest = hasFlag(StudioFlag.SelfTest);
@@ -2550,6 +2554,7 @@ function registerIpc(studio: StudioCore, engines: EngineBoot): void {
   registerMentionRetry(handle, studio);
   registerGamesIpc(handle, { core: studio, runSummaryReader, pushUiEvent });
   registerStorageIpc(handle, { core: studio });
+  registerQuestionsIpc(handle, { core: studio });
   registerJobsIpc(handle, { core: studio, openExternal: (url) => shell.openExternal(url) });
   registerModelsIpc(handle, {
     core: studio,
@@ -3224,6 +3229,7 @@ async function launchStudio(studio: StudioCore): Promise<StartedStudio | null> {
     if (fixtureProviders && dev?.fixture === FixtureName.UpdateReady) updates.downloaded(FIXTURE_UPDATE_RELEASE);
     protocol.handle("studio-plugin", (request) => servePluginPanel(studio, request));
     protocol.handle(DESIGN_SCHEME, (request) => serveDesignFile(studio, request));
+    protocol.handle(QUESTION_SCHEME, (request) => serveQuestionMedia(studio, request));
     serveFixtureLibraryFiles();
     const fixture = fixtureProviders && dev ? await prepareFixture(studio, dev.fixture) : null;
     await prepareNativeGames(studio).catch((error: unknown) => studioLog.write("main", `native games: ${error}`));

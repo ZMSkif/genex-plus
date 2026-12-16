@@ -28,7 +28,7 @@ import { usePlayRemixes } from "./play/use-play-remixes.ts";
 import { AppSidebar } from "./shell/AppSidebar.tsx";
 import { PluginsRoom, Toasts } from "./shell/store-leaves.tsx";
 import { useBesideRoom } from "./shell/use-beside-room.ts";
-import { useChatWidthVariable } from "./shell/use-shell-chrome.ts";
+import { type ShellChrome, useChatWidthVariable } from "./shell/use-shell-chrome.ts";
 import { noticeState } from "./shell/use-shell-notices.ts";
 import { useShell } from "./shell/use-shell.ts";
 import { Workspace } from "./shell/Workspace.tsx";
@@ -36,6 +36,9 @@ import { useEngines, usePlay, useUpdate } from "./state/hooks.ts";
 import { CodexLoginPanel } from "./ui/CodexLoginPanel.tsx";
 
 /** Create › Items, a room over the workspace: loaded the first time it opens, as most sessions never do. */
+const QuestionsPage = lazy(() =>
+  import("./panels/questions/QuestionsPage.tsx").then((room) => ({ default: room.QuestionsPage })),
+);
 const ItemsPage = lazy(() => import("./panels/items/ItemsPage.tsx").then((room) => ({ default: room.ItemsPage })));
 /** The welcome, shown once on a first launch: loaded only then, so every later session starts without it. */
 const Onboarding = lazy(() =>
@@ -48,17 +51,22 @@ const PlayPages = lazy(() => import("./play/PlayPages.tsx").then((room) => ({ de
 const PLUGINS_ROOM = "plugins";
 /** `data-room` while Create › Items covers it. */
 const ITEMS_ROOM = "items";
+const QUESTIONS_ROOM = "questions";
 /** `data-room` while Play's dashboard covers it. */
 const PLAY_ROOM = "play";
 
-/** The room `data-room` names: Plugins, Items or Play over the workspace, else the open conversation's. */
-const roomName = (chrome: { pluginsOpen: boolean; itemsOpen: boolean; playOpen: boolean }, room: string): string => {
+/** The room `data-room` names: Plugins, Items, Questions or Play over the workspace, else the open conversation's. */
+const roomName = (
+  chrome: Pick<ShellChrome, "pluginsOpen" | "itemsOpen" | "questionsOpen" | "playOpen">,
+  room: string,
+): string => {
   if (chrome.pluginsOpen) return PLUGINS_ROOM;
   if (chrome.itemsOpen) return ITEMS_ROOM;
+  if (chrome.questionsOpen) return QUESTIONS_ROOM;
   return chrome.playOpen ? PLAY_ROOM : room;
 };
 
-/** What covers the workspace when it is up: Plugins, Create › Items or Play. */
+/** What covers the workspace when it is up: Plugins, Create › Items, Questions or Play. */
 function Rooms({
   app,
   chrome,
@@ -84,6 +92,15 @@ function Rooms({
             sidebarHidden={chrome.sidebarHidden}
             onToggleSidebar={chrome.toggleSidebar}
             onOpenGame={navigation.enterProject}
+          />
+        </Suspense>
+      )}
+      {chrome.questionsOpen && (
+        <Suspense fallback={null}>
+          <QuestionsPage
+            sidebarHidden={chrome.sidebarHidden}
+            onToggleSidebar={chrome.toggleSidebar}
+            onOpenChat={navigation.selectThread}
           />
         </Suspense>
       )}

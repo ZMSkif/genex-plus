@@ -112,6 +112,11 @@ export const FixtureName = {
    * level's map, and the chat that asked for them.
    */
   DesignBoard: "design-board",
+  /**
+   * The Questions page: a look to choose among three pictures, a list where several can be picked,
+   * a clip and a sound to judge, and two questions closed before; one more arrives as news.
+   */
+  Questions: "questions",
 } as const;
 export type FixtureName = (typeof FixtureName)[keyof typeof FixtureName];
 

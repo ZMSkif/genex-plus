@@ -56,6 +56,8 @@ import { neverTouchList } from "./never-touch-list.ts";
 import { EngineKind } from "../../shared/engine-descriptor.ts";
 import { writableRoots } from "../../substrate/engines/never-touch.ts";
 import { forwardWorkerTool, heldInPlan, offeredWorkerTools } from "./worker-tools.ts";
+import { ASKER_OF, callQuestionTool, heldForAnswer, type QuestionCaller, questionToolsFor } from "./question-tools.ts";
+import type { QuestionNews } from "./questions.ts";
 import { callJobTool, type JobCaller, type JobNews, jobNews, jobToolsFor } from "./job-tools.ts";
 import { appLookFor, type LookCaller, type LookSave, runAppLook } from "./app-look-tool.ts";
 import { type JobOwner, JobRole, JobScopeKind, JobStopper } from "../../shared/jobs.ts";
@@ -314,6 +316,12 @@ interface SessionTools {
   jobNews: JobNews;
   /** `app_look` (`app-look-tool.ts`): the chat's own session's, a lead's and every seated worker's, readers included. */
   look: LiveToolSpec[];
+  /** The question tools (`question-tools.ts`): the chat's own session's, a lead's and a writing worker's. */
+  questions: LiveToolSpec[];
+  /** Whose questions it asks; null for a session without them. */
+  questionCaller: QuestionCaller | null;
+  /** The chat's or a lead's news of its game's questions: what waits, and answers no message carried. */
+  questionNews: QuestionNews;
   /** Whom its looks answer to; null for a session without `app_look`. */
   lookCaller: LookCaller | null;
   mcp: McpLiveTool[];
@@ -765,6 +773,36 @@ export class DelegationService {
   }
 
   /**
+   * The question tools, in every mode: for the chat's own session, a lead and a worker with host
+   * tools, with the chat its answers go to. The chat and a lead start each turn told what waits. A
+   * plugin tool of the same name is refused.
+   */
+  async #offerQuestions(
+    p: DelegateParams,
+    target: DelegationTarget,
+    grants: DelegationGrants,
+    session: DelegationSession,
+    tools: SessionTools,
+  ): Promise<void> {
+    if (!session.hostTools || !this.#seatsWorkers(target.engineId)) return;
+    const seat = projectToolSeat(p, session);
+    const asker = ASKER_OF[seat];
+    const offered = questionToolsFor(seat).filter((tool) => offers(session, tool.name));
+    if (!asker || !offered.length) return;
+    const taken = tools.plugins.find((plugin) => offered.some((tool) => tool.name === plugin.name));
+    if (taken) throw new Error(MESSAGE.toolCollision(taken.name));
+    tools.questions = offered;
+    tools.questionCaller = {
+      project: p.project,
+      threadId: (await this.#lookChat(p, grants, session)) ?? null,
+      asker,
+      ...(session.worker ? { worker: session.worker.title } : {}),
+      folder: session.leads ?? target.workCwd,
+    };
+    if (seat !== ProjectToolSeat.Worker && !p.compact) tools.questionNews = await this.#core.questions.news(p.project);
+  }
+
+  /**
    * Where a look's picture may be kept: the folder a session that runs jobs writes (the chat's own
    * session, a lead, a writing worker), outside what it never touches, never while its chat is in
    * Plan; nowhere for a reader or a reviewer, which have no job tools.
@@ -797,9 +835,16 @@ export class DelegationService {
   }
 
   /** A worker tool call of the chat's own session, answered by the harness's pool for the turn it answers. */
-  #forwardWorkerTool(session: DelegationSession, name: string, args: Record<string, unknown>): Promise<LiveToolResult> {
+  async #forwardWorkerTool(
+    project: string,
+    session: DelegationSession,
+    name: string,
+    args: Record<string, unknown>,
+  ): Promise<LiveToolResult> {
     const turn = session.chatTurn;
     if (!turn) throw new Error(MESSAGE.unknownTool(name));
+    const waits = await heldForAnswer(this.#core, project, name, args);
+    if (waits) return waits;
     const host = {
       hasCapability: (capability: HarnessCapability) => this.#core.host.hasCapability(capability),
       dispatch: (action: Parameters<StudioCore["host"]["dispatch"]>[0], timeoutMs: number) =>
@@ -814,7 +859,8 @@ export class DelegationService {
   /**
    * A run tool, answered by the harness process that owns the loops and the merge. While the chat
    * the run was started in plans, a writer's start and a merge wait for the plan's approval, as
-   * the chat's own session's do (`heldInPlan`): no snapshot, copy or merge is dispatched.
+   * the chat's own session's do (`heldInPlan`): no snapshot, copy or merge is dispatched. A worker
+   * on a task that waits for the person's answer is not started either (`heldForAnswer`).
    */
   async #forwardDirectorTool(
     d: Pick<DirectorGrant, "runId" | "threadId" | "project">,
@@ -824,6 +870,8 @@ export class DelegationService {
     const { runId } = d;
     if (!this.#core.host.hasCapability(HarnessCapability.Director))
       return `the studio's loop code predates the director — ${name} is unavailable until the harness is upgraded`;
+    const waits = await heldForAnswer(this.#core, d.project, name, args);
+    if (waits) return waits;
     const types = name === WorkerTool.Start ? await this.#gameWorkerTypes(d.project) : [];
     const held = heldInPlan(name, args, () => types);
     if (held) {
@@ -1079,6 +1127,7 @@ export class DelegationService {
       asking = reach.person ?? reach.lead;
       await this.#offerJobTools(p, target, grants, session, reach, tools);
       await this.#offerLook(p, target, grants, session, tools);
+      await this.#offerQuestions(p, target, grants, session, tools);
       // Stop can arrive while tools are being prepared under the workspace lock.
       if (session.abort.signal.aborted)
         throw new EngineError(EngineFailureKind.Aborted, engineId, "stopped before the contractor started");
@@ -1090,6 +1139,7 @@ export class DelegationService {
         ...this.#checkpointField(p, target, session, seat),
       };
       await this.#core.jobs.markTold(p.project, tools.jobNews.told);
+      await this.#core.questions.markTold(tools.questionNews.told);
       const result = await withPlanApproval({
         engine: engineId,
         request,
@@ -2275,7 +2325,9 @@ export class DelegationService {
   #notices(p: DelegateParams, session: DelegationSession, tools: SessionTools): string[] {
     const told = session.hostTools && !p.compact;
     tools.cutOffs = told ? peekCutOffs(this.#x.cutOffCalls, p.threadId) : [];
-    return [...(p.notices ?? []), cutOffNotice(tools.cutOffs), tools.jobNews.notice].filter(Boolean);
+    return [...(p.notices ?? []), cutOffNotice(tools.cutOffs), tools.jobNews.notice, tools.questionNews.notice].filter(
+      Boolean,
+    );
   }
 
   /**
@@ -2346,6 +2398,8 @@ export class DelegationService {
         ...tools.workers.map(withPrompt),
         ...tools.jobs,
         ...tools.look,
+        // Loaded with the prompt, as the worker tools are: an agent that must not guess has to see it can ask.
+        ...tools.questions.map(withPrompt),
         ...controls,
         ...tools.plugins,
         ...tools.mcp,
@@ -2383,7 +2437,7 @@ export class DelegationService {
     tools: SessionTools,
   ): Promise<LiveToolResult> {
     const signal = session.abort.signal;
-    const sessionTool = this.#sessionTool(name, args, session, tools);
+    const sessionTool = this.#sessionTool(p.project, name, args, session, tools);
     if (sessionTool) return sessionTool;
     if (tools.project.some((tool) => tool.name === name))
       return callProjectTool(this.#core, this.#x, name, args, {
@@ -2450,15 +2504,19 @@ export class DelegationService {
    * session was handed; null otherwise.
    */
   #sessionTool(
+    project: string,
     name: string,
     args: Record<string, unknown>,
     session: DelegationSession,
     tools: SessionTools,
   ): Promise<LiveToolResult> | null {
     if (tools.desktop && name === DESKTOP_TOOL_NAME) return tools.desktop.onLiveTool(name, args);
-    if (tools.workers.some((tool) => tool.name === name)) return this.#forwardWorkerTool(session, name, args);
+    if (tools.workers.some((tool) => tool.name === name)) return this.#forwardWorkerTool(project, session, name, args);
     const looker = tools.lookCaller;
     if (looker && tools.look.some((tool) => tool.name === name)) return runAppLook(this.#core, args, looker);
+    const asker = tools.questionCaller;
+    if (asker && tools.questions.some((tool) => tool.name === name))
+      return callQuestionTool(this.#core, name, args, asker);
     const caller = tools.jobReach;
     if (!caller || !tools.jobs.some((tool) => tool.name === name)) return null;
     return callJobTool(this.#core, this.#x, name, args, caller, session.abort.signal);
@@ -2636,6 +2694,9 @@ function sessionTools(plugins: Pick<PluginSnapshot, "tools" | "guidance">, hande
     jobNews: { notice: "", told: [] },
     look: [],
     lookCaller: null,
+    questions: [],
+    questionCaller: null,
+    questionNews: { notice: "", told: [] },
     mcp: [],
     plugins: plugins.tools,
     pluginGuidance: plugins.guidance,

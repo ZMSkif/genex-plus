@@ -29,6 +29,7 @@ export function useShellNotices(
     dialogs: Dialogs;
     away: boolean;
     openPlay: (play: boolean, via?: PlayModeVia) => void;
+    openQuestion: (question: string) => void;
   },
   navigation: Navigation,
   views: StageViews,
@@ -51,6 +52,10 @@ export function useShellNotices(
         app.play.showGame(to.slug);
         return NoticeWent.Play;
       }
+      if (to.to === "question") {
+        input.openQuestion(to.question);
+        return NoticeWent.Questions;
+      }
       if (to.to === "nowhere") return NoticeWent.Nowhere;
       noteNav(NavVia.Notification);
       selectThread(to.threadId);
@@ -62,7 +67,7 @@ export function useShellNotices(
       if (to.publish) openPluginSetupFor(to.publish, GENEX_PLUGIN_ID);
       return NoticeWent.Thread;
     },
-    [app, openSettings, selectThread, chooseStageView, input.openPlay],
+    [app, openSettings, selectThread, chooseStageView, input.openPlay, input.openQuestion],
   );
   const openNotice = useCallback(
     (notice: Notice, via: NoticeVia) => {

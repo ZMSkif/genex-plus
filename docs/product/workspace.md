@@ -4,7 +4,7 @@
 
 The sidebar holds Search, Notifications, Send feedback
 ([data](../../PRIVACY.md#send-feedback)), the Play/Create switch, New game, Plugins,
-Settings, Games, Friends and, once they wait, **Genex terms updated**,
+[Questions](../questions.md), Settings, Games, Friends and, once they wait, **Genex terms updated**,
 **plugin updates**, **Relaunch to update** (Linux: **Download**) and, once updated, **Updated to**. Pinned games lead, then recent activity. Every launch
 opens **home** (also the wordmark): one composer over an optional picture. A game opens its
 conversation beside the stage (Live, Builds once planned, Assets), Harness its conversation
@@ -45,7 +45,7 @@ administrator prompt, two with Secondary Logon off).
 - Home's **Open a folder…** inspects before writing (Claude settings and hooks trusted unless
   switched off); only a web folder gets starter files.
 - A game's menu: Rename (same folder), Pin/Unpin, Change image, Delete (only the library
-  entry; active work blocks it; reopening restores it).
+  entry; active work blocks it; reopening restores).
 - The chat header: title, Show in Finder, Terminal, ⋯ (Export game…, Rename), **Free N GB**
   past 1 GB (not Harness or unbound drafts). Search reaches older and unbound chats.
 - Command-B: navigation, Command-K: search, Command-2: Harness, Command-1: last chat.

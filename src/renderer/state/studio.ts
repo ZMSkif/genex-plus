@@ -85,6 +85,7 @@ import {
 } from "./play.ts";
 import { createPeopleStore, type PeopleStore } from "./people.ts";
 import { createGameAnalyticsStore, type GameAnalyticsStore } from "./game-analytics.ts";
+import { createQuestionsStore, type QuestionsStore } from "./questions.ts";
 import { createItemsStore, type ItemsStore, ItemsRead } from "./items.ts";
 import { createGenexReviewStore, type GenexReviewStore } from "./genex-review.ts";
 import { createPreviewAiStore, type PreviewAiStore } from "./preview-ai.ts";
@@ -168,6 +169,8 @@ export interface Studio {
   readonly gameAnalytics: GameAnalyticsStore;
   /** Create › Items: Browse, Selling and the presses on an item (`items.ts`). */
   readonly items: ItemsStore;
+  /** The agents' questions to the person, and the answers being made (`questions.ts`). */
+  readonly questions: QuestionsStore;
   /** The sidebar's line under each game on Genex: Public, In review, Taken down… (`genex-review.ts`). */
   readonly genexReview: GenexReviewStore;
   /** Save and Share on the open game's assets (`sharing.ts`). */
@@ -271,6 +274,7 @@ interface Stores {
   readonly people: PeopleStore;
   readonly gameAnalytics: GameAnalyticsStore;
   readonly items: ItemsStore;
+  readonly questions: QuestionsStore;
   readonly genexReview: GenexReviewStore;
   readonly sharing: SharingStore;
   readonly previewAi: PreviewAiStore;
@@ -343,6 +347,7 @@ function createStores(api: StudioApi, host: StoresHost): Stores {
     people,
     gameAnalytics: gameAnalyticsFor(api, people, host),
     items: createItemsStore(api, timers),
+    questions: createQuestionsStore(api, storage),
     genexReview: createGenexReviewStore(api),
     sharing: createSharingStore(api, timers),
     previewAi: createPreviewAiStore(api),
@@ -445,8 +450,8 @@ function bootstrapper(
   storage: KeyValueStorage | null,
   chance: Chance,
 ): () => Promise<void> {
-  const { session, eventLog, library, engines, threads, plugins, agentScreens, update, agentsStart, genexReview } =
-    stores;
+  const { session, eventLog, library, engines, threads, plugins, agentScreens, update, agentsStart } = stores;
+  const { genexReview, questions } = stores;
   let generation = 0;
   return async () => {
     const version = ++generation;
@@ -468,6 +473,7 @@ function bootstrapper(
       void plugins.refresh();
       void plugins.refreshIndex();
       void genexReview.refresh();
+      void questions.refresh();
       // An update downloaded before this window opened, or before a reload, still waits.
       const ready = await api.readyUpdate().catch(() => null);
       // The version an update just brought, until the person has answered its line.
@@ -499,6 +505,7 @@ function applyUiEvent(
     agentsStart,
     providerUsage,
     items,
+    questions,
     genexReview,
     previewAi,
   }: Stores,
@@ -507,6 +514,11 @@ function applyUiEvent(
   switch (event.type) {
     case UiEvent.PreviewAi:
       previewAi.heard(event.payload);
+      break;
+    case UiEvent.QuestionsChanged:
+    case UiEvent.GameChanged:
+      // A game taken off the list, or back on it, takes its questions along.
+      void questions.refresh();
       break;
     case UiEvent.GenexReviewChanged:
       // A game's review changed: the sidebar's lines are read again.

@@ -10,6 +10,7 @@ import { AnalyticsEvent } from "../analytics/events.ts";
 import { PlayMode, PlayModeVia, SidebarVia } from "../analytics/workspace-vocabulary.ts";
 import type { AppDialogs as Dialogs } from "../panels/AppDialogs.tsx";
 import { chatWidthOf, sidebarToggled } from "../state/layout.ts";
+import { questionChosen } from "../state/questions.ts";
 import type { Studio } from "../state/studio.ts";
 import { OPEN_PLAY_EVENT } from "../play/open-play.ts";
 import { OPEN_PLUGINS_EVENT } from "../ui/ComposerAddMenu.tsx";
@@ -122,11 +123,32 @@ function useSidebarToggle(
   return { toggleSidebar, toggleSidebarFrom, closeDrawer };
 }
 
+/**
+ * Questions, from its sidebar row or a notice: over the workspace, in the other rooms' place.
+ * `question` is the one to show; the row shows the first that waits.
+ */
+function useOpenQuestions(app: Studio, rooms: RoomSetters, setDrawerOpen: (open: boolean) => void) {
+  const { setPlayOpen, setPluginsOpen, setItemsOpen, setQuestionsOpen } = rooms;
+  return useCallback(
+    (question: string | null = null) => {
+      app.questions.setState((state) => questionChosen(state, question), true);
+      void app.questions.refresh();
+      setPluginsOpen(false);
+      setItemsOpen(false);
+      setPlayOpen(false);
+      setQuestionsOpen(true);
+      setDrawerOpen(false);
+    },
+    [app, setPluginsOpen, setItemsOpen, setPlayOpen, setQuestionsOpen, setDrawerOpen],
+  );
+}
+
 /** The setters Play's switch closes and opens rooms with. */
 interface RoomSetters {
   setPlayOpen: (open: boolean) => void;
   setPluginsOpen: (open: boolean) => void;
   setItemsOpen: (open: boolean) => void;
+  setQuestionsOpen: (open: boolean) => void;
 }
 
 /**
@@ -134,7 +156,8 @@ interface RoomSetters {
  * switch the person asked for names its `via`, and counts when it changes the side. Another place
  * asking for Play (the Credits tab's invite) brings it up over Plugins.
  */
-function useChoosePlay(playOpen: boolean, { setPlayOpen, setPluginsOpen, setItemsOpen }: RoomSetters) {
+function useChoosePlay(playOpen: boolean, { setPlayOpen, ...others }: RoomSetters) {
+  const { setPluginsOpen, setItemsOpen, setQuestionsOpen } = others;
   const playNow = useRef(playOpen);
   playNow.current = playOpen;
   const choosePlay = useCallback(
@@ -142,12 +165,13 @@ function useChoosePlay(playOpen: boolean, { setPlayOpen, setPluginsOpen, setItem
       if (play) {
         setPluginsOpen(false);
         setItemsOpen(false);
+        setQuestionsOpen(false);
       }
       if (via && play !== playNow.current)
         track(AnalyticsEvent.PlayModeSwitched, { to: play ? PlayMode.Play : PlayMode.Create, via });
       setPlayOpen(play);
     },
-    [setPlayOpen, setPluginsOpen, setItemsOpen],
+    [setPlayOpen, setPluginsOpen, setItemsOpen, setQuestionsOpen],
   );
   useEffect(() => {
     const open = () => choosePlay(true, PlayModeVia.OpenPlayEvent);
@@ -167,8 +191,10 @@ export function useShellChrome(app: Studio, dialogs: Dialogs, sidebarOpen: boole
   const [playOpen, setPlayOpen] = useState(false);
   // Create › Items is a room like Plugins: either one, never both (marketplace plan 10.3).
   const [itemsOpen, setItemsOpen] = useState(false);
+  const [questionsOpen, setQuestionsOpen] = useState(false);
   const leaveForPlugins = useCallback(() => {
     setItemsOpen(false);
+    setQuestionsOpen(false);
     setPlayOpen(false);
   }, []);
   const plugins = usePluginsRoom(dialogs, setDrawerOpen, leaveForPlugins);
@@ -177,6 +203,7 @@ export function useShellChrome(app: Studio, dialogs: Dialogs, sidebarOpen: boole
   const closeOverlays = useCallback(() => {
     setPluginsOpen(false);
     setItemsOpen(false);
+    setQuestionsOpen(false);
     setPlayOpen(false);
     setDrawerOpen(false);
   }, [setPluginsOpen, setDrawerOpen]);
@@ -187,11 +214,14 @@ export function useShellChrome(app: Studio, dialogs: Dialogs, sidebarOpen: boole
   const openItems = useCallback(() => {
     if (itemsOpen) void app.items.refresh();
     setPluginsOpen(false);
+    setQuestionsOpen(false);
     setPlayOpen(false);
     setItemsOpen(true);
     setDrawerOpen(false);
   }, [app, itemsOpen, setPluginsOpen, setDrawerOpen]);
-  const choosePlay = useChoosePlay(playOpen, { setPlayOpen, setPluginsOpen, setItemsOpen });
+  const rooms = useMemo(() => ({ setPlayOpen, setPluginsOpen, setItemsOpen, setQuestionsOpen }), [setPluginsOpen]);
+  const openQuestions = useOpenQuestions(app, rooms, setDrawerOpen);
+  const choosePlay = useChoosePlay(playOpen, rooms);
   const { toggleSidebar, toggleSidebarFrom, closeDrawer } = useSidebarToggle(app, {
     compactWindow,
     drawerOpen,
@@ -209,11 +239,15 @@ export function useShellChrome(app: Studio, dialogs: Dialogs, sidebarOpen: boole
       itemsOpen,
       setItemsOpen,
       openItems,
+      /** The agents' questions are up in place of the workspace. */
+      questionsOpen,
+      setQuestionsOpen,
+      openQuestions,
       /** Play's dashboard is up in place of the workspace. */
       playOpen,
       setPlayOpen: choosePlay,
-      /** Something covers the workspace (Plugins, Items or Play): it is hidden and inert. */
-      workspaceCovered: pluginsOpen || itemsOpen || playOpen,
+      /** Something covers the workspace (Plugins, Items, Questions or Play): it is hidden and inert. */
+      workspaceCovered: pluginsOpen || itemsOpen || questionsOpen || playOpen,
       compactWindow,
       setDrawerOpen,
       sidebarVisible,
@@ -234,6 +268,8 @@ export function useShellChrome(app: Studio, dialogs: Dialogs, sidebarOpen: boole
       openPlugins,
       itemsOpen,
       openItems,
+      questionsOpen,
+      openQuestions,
       playOpen,
       choosePlay,
       compactWindow,

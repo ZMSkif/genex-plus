@@ -16,6 +16,7 @@ export function Lightbox({
   actions,
   children,
   onDismiss,
+  onEscape,
   testId,
 }: {
   /** The file's name, for assistive technology only: nothing names it on screen. */
@@ -24,6 +25,8 @@ export function Lightbox({
   actions?: ReactNode;
   children: ReactNode;
   onDismiss: () => void;
+  /** Escape first ends what is being done inside (true); else it closes the lightbox. */
+  onEscape?: () => boolean;
   testId?: string;
 }) {
   const [open, setOpen] = useState(true);
@@ -68,7 +71,10 @@ export function Lightbox({
             event.preventDefault();
             if (opener?.isConnected) opener.focus();
           }}
-          onEscapeKeyDown={(event) => event.stopPropagation()}
+          onEscapeKeyDown={(event) => {
+            event.stopPropagation();
+            if (onEscape?.()) event.preventDefault();
+          }}
           onClick={onBackdrop}
           className="no-drag fixed inset-0 z-[211] grid place-items-center outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:duration-(--duration-fast) data-[state=closed]:duration-(--duration-quick) ease-(--ease-smooth-out) motion-reduce:animate-none"
         >

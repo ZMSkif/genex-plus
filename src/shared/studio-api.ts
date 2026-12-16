@@ -101,6 +101,7 @@ import type { CodexLoginState } from "./codex-login.ts";
 import type { ClaudeLoginState } from "./claude-login.ts";
 import type { DesignBoard } from "./design-board.ts";
 import type { DesignMarks } from "./design-marks.ts";
+import type { Question, QuestionAnswer, QuestionAnswered } from "./questions.ts";
 import type { ProjectAsset, ProjectAssetRead, ProjectAssets } from "./game-assets.ts";
 import type { ModelRig } from "./model-rig.ts";
 import type { UiEvent } from "./ui-events.ts";
@@ -878,6 +879,10 @@ export interface StudioApi {
   designMarks(project: string): Promise<DesignMarks>;
   /** Keep what the person did on the game's design board, in the board's own folder; false when it could not be kept. */
   saveDesignMarks(project: string, marks: DesignMarks): Promise<boolean>;
+  /** The agents' questions of every game in the library, newest first: those that wait, and the closed ones kept. */
+  questions(): Promise<Question[]>;
+  /** Answer a question: kept, and sent to the chat that asked; null when it says nothing or no longer waits. */
+  answerQuestion(id: string, answer: QuestionAnswer): Promise<QuestionAnswered | null>;
   /** The Genex account's asset library on genex.games, newest first; throws signed out. */
   assetLibrary(query: LibraryQuery): Promise<LibraryPage>;
   /** Where each of a game's files stands with the library: saved, shared, can be shared. */

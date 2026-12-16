@@ -46,6 +46,11 @@ export type StudioLayout = {
    * (`main/asset-thumbnails.ts`). Outside every agent-writable root, like `jobs`.
    */
   assetThumbnails: string;
+  /**
+   * The agents' questions to the person, their answers, and Genex's own copies of what they show
+   * (`core/questions.ts`). Outside every agent-writable root, like `jobs`.
+   */
+  questions: string;
 };
 
 export function layoutFor(userData: string): StudioLayout {
@@ -67,5 +72,6 @@ export function layoutFor(userData: string): StudioLayout {
     installedGames: path.join(userData, "installed-games"),
     itemPictures: path.join(userData, "item-pictures"),
     assetThumbnails: path.join(userData, "asset-thumbnails"),
+    questions: path.join(userData, "questions"),
   };
 }

@@ -467,6 +467,7 @@ describe("usage analytics: the screen of a game's analytics page", () => {
     openFolder: false,
     plugins: false,
     items: false,
+    questions: false,
     play: PlayPage.GameAnalytics,
     playTab: AnalyticsTab.Retention,
     room: Room.Build,

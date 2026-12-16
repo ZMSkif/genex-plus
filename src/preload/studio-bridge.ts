@@ -185,6 +185,8 @@ function gameCalls(bridge: BridgeCalls) {
     designBoard: (project) => invoke("studio:design.board", { project }),
     dropOnDesign: (project, name, data) => invoke("studio:design.drop", { project, name, data }),
     designMarks: (project) => invoke("studio:design.marks", { project }),
+    questions: () => invoke("studio:questions"),
+    answerQuestion: (id, answer) => invoke("studio:question.answer", { id, answer }),
     saveDesignMarks: (project, marks) => invoke("studio:design.marks.save", { project, marks }),
     assetLibrary: (query) => invoke("studio:assets.library", query),
     assetLibraryStates: (project) => invoke("studio:assets.states", { project }),

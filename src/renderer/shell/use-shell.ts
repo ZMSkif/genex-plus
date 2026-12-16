@@ -3,7 +3,7 @@ import type { FolderInspection } from "../../shared/game-project.ts";
 import { reportFirstScreen } from "../analytics/events/launch.ts";
 import { firstScreenReady, useAppLoaderDismissal } from "../app-loader.ts";
 import { firstAsksFromEvents } from "../chat-labels.ts";
-import { useAppDialogs } from "../panels/AppDialogs.tsx";
+import { type AppDialogs, useAppDialogs } from "../panels/AppDialogs.tsx";
 import { threadLog } from "../state/event-log.ts";
 import { useEventLog, useShallow, useLayoutView, useSession, useSessionView, useThreads } from "../state/hooks.ts";
 import { type Studio, studio } from "../state/studio.ts";
@@ -13,7 +13,7 @@ import { useChatHistory } from "../use-chat-history.ts";
 import { useComposerHandoff } from "./use-composer-handoff.ts";
 import { useGameLinks } from "./use-game-links.ts";
 import { useNavigation } from "./use-navigation.ts";
-import { useShellChrome } from "./use-shell-chrome.ts";
+import { type ShellChrome, useShellChrome } from "./use-shell-chrome.ts";
 import { useShellNotices } from "./use-shell-notices.ts";
 import { usePublishAsksFollowWork } from "../panels/plugins/genex/use-publish-card.ts";
 import { useShellShortcuts } from "./use-shell-shortcuts.ts";
@@ -29,6 +29,18 @@ function useFirstScreen(app: Studio, ready: boolean): void {
     if (ready) reportFirstScreen(app);
   }, [ready, app]);
 }
+
+/** What lies over the workspace, as analytics names the screens. */
+const coversOf = ({ state }: AppDialogs, chrome: ShellChrome) => ({
+  settings: state.settingsOpen ? state.settingsSection : null,
+  searching: state.searching,
+  feedback: state.feedback !== null,
+  openFolder: state.picked !== null,
+  plugins: chrome.pluginsOpen,
+  items: chrome.itemsOpen,
+  questions: chrome.questionsOpen,
+  playOpen: chrome.playOpen,
+});
 
 /**
  * Everything the shell holds and wires: its chrome, navigation, the stage's views, notifications,
@@ -69,7 +81,13 @@ export function useShell() {
   usePublishAsksFollowWork();
   const notices = useShellNotices(
     app,
-    { ready, dialogs, away: chrome.workspaceCovered, openPlay: chrome.setPlayOpen },
+    {
+      ready,
+      dialogs,
+      away: chrome.workspaceCovered,
+      openPlay: chrome.setPlayOpen,
+      openQuestion: chrome.openQuestions,
+    },
     navigation,
     views,
   );
@@ -85,13 +103,7 @@ export function useShell() {
   const welcome = useWelcomeExit(app, handoff);
   const analytics = useUsageAnalytics(app, {
     welcoming,
-    settings: dialogs.state.settingsOpen ? dialogs.state.settingsSection : null,
-    searching: dialogs.state.searching,
-    feedback: dialogs.state.feedback !== null,
-    openFolder: dialogs.state.picked !== null,
-    plugins: chrome.pluginsOpen,
-    items: chrome.itemsOpen,
-    playOpen: chrome.playOpen,
+    ...coversOf(dialogs, chrome),
     room,
     stageView,
   });

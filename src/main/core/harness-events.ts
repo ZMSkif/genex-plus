@@ -25,6 +25,9 @@ const HOST_CUSTOM_EVENTS: ReadonlySet<unknown> = new Set([
   // A job's start and end are recorded by the app that owns the job (`substrate/jobs.ts`).
   CustomEvent.JobStarted,
   CustomEvent.JobEnded,
+  // A question's records raise and settle its notice: the host that keeps the question writes them.
+  CustomEvent.QuestionAsked,
+  CustomEvent.QuestionClosed,
   // What macOS access `app_look` still needs is the app's own finding.
   CustomEvent.AppLookAccess,
   // That an agent went ahead of the person is the lock table's finding, from the plugin's probe.

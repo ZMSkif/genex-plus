@@ -196,6 +196,7 @@ describe("usage analytics: screens and properties", () => {
     openFolder: false,
     plugins: false,
     items: false,
+    questions: false,
     play: null,
     playTab: null,
     room: Room.Build,

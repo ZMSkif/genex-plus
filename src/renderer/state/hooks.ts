@@ -23,6 +23,7 @@ import type { PreviewAiStoreState } from "./preview-ai.ts";
 import type { AiBudgetState } from "./ai-budget.ts";
 import type { PlayState } from "./play.ts";
 import type { PluginsState } from "./plugins.ts";
+import type { QuestionsState } from "./questions.ts";
 import type { ProviderUsageState } from "./provider-usage.ts";
 import type { SharingState } from "./sharing.ts";
 import { type SessionState, SessionStatus } from "./session.ts";
@@ -48,6 +49,8 @@ export const usePeople = <T>(select: Selector<PeopleState, T>): T => useStore(st
 export const useGameAnalytics = <T>(select: Selector<GameAnalyticsState, T>): T =>
   useStore(studio().gameAnalytics, select);
 export const useItems = <T>(select: Selector<ItemsState, T>): T => useStore(studio().items, select);
+/** The agents' questions to the person (`questions.ts`). */
+export const useQuestions = <T>(select: Selector<QuestionsState, T>): T => useStore(studio().questions, select);
 /** The sidebar's line under each game on Genex (`genex-review.ts`). */
 export const useGenexReviewLines = <T>(select: Selector<GenexReviewState, T>): T =>
   useStore(studio().genexReview, select);

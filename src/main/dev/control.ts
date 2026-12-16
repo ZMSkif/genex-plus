@@ -25,6 +25,8 @@ const VIRTUAL_KEY: Record<string, number> = {
 };
 /** Where a scroll with no selector turns the wheel: inside the studio's content, clear of the title bar. */
 const DEFAULT_SCROLL_POINT = { x: 40, y: 80 };
+/** The moves a drag is made of: enough for what follows the pointer to follow it. */
+const DRAG_MOVES = 8;
 
 /**
  * What a key press types: Enter its return, a printable character itself (so it types into whatever
@@ -90,6 +92,18 @@ export class DesktopControl {
     await this.cdp(wc, "Input.dispatchMouseEvent", { type: "mouseMoved", x: params.x, y: params.y });
     return { dispatched: true, x: params.x, y: params.y };
   }
+  /** Press at `x`, `y`, draw the pointer to `toX`, `toY` in a few moves, and let go. */
+  async drag(wc: WebContents, { x, y, toX, toY }: { x: number; y: number; toX: number; toY: number }) {
+    const held = { button: "left", clickCount: 1 };
+    await this.cdp(wc, "Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+    await this.cdp(wc, "Input.dispatchMouseEvent", { type: "mousePressed", x, y, ...held, buttons: 1 });
+    for (let step = 1; step <= DRAG_MOVES; step += 1) {
+      const at = { x: x + ((toX - x) * step) / DRAG_MOVES, y: y + ((toY - y) * step) / DRAG_MOVES };
+      await this.cdp(wc, "Input.dispatchMouseEvent", { type: "mouseMoved", ...at, button: "left", buttons: 1 });
+    }
+    await this.cdp(wc, "Input.dispatchMouseEvent", { type: "mouseReleased", x: toX, y: toY, ...held, buttons: 0 });
+    return { dispatched: true, x, y, toX, toY };
+  }
   async key(wc: WebContents, params: { key: string; code: string; modifiers?: string[] }) {
     const modifiers = (params.modifiers ?? []).reduce((n, k) => n | (CDP_MODIFIER[k] ?? 0), 0);
     const windowsVirtualKeyCode =
@@ -118,6 +132,8 @@ export class DesktopControl {
         return this.key(wc, op.params);
       case DevMethod.Move:
         return this.move(wc, op.params);
+      case DevMethod.Drag:
+        return this.drag(wc, op.params);
       case DevMethod.Type:
         return this.#type(wc, op);
       case DevMethod.Select:

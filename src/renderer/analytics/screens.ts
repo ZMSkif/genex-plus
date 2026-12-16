@@ -19,6 +19,7 @@ export const AnalyticsScreen = {
   Harness: "/harness",
   Plugins: "/plugins",
   Items: "/items",
+  Questions: "/questions",
   Search: "/search",
   Feedback: "/feedback",
   OpenFolder: "/open-folder",
@@ -53,6 +54,7 @@ export interface ScreenPlace {
   openFolder: boolean;
   plugins: boolean;
   items: boolean;
+  questions: boolean;
   /** Play's page while Play covers the workspace, else null. */
   play: PlayPage | null;
   /** The tab of a game's analytics page while that is Play's page, else null. */
@@ -73,6 +75,7 @@ const COVERS: ReadonlyArray<[(place: ScreenPlace) => boolean, (place: ScreenPlac
   [(p) => p.openFolder, () => AnalyticsScreen.OpenFolder],
   [(p) => p.plugins, () => AnalyticsScreen.Plugins],
   [(p) => p.items, () => AnalyticsScreen.Items],
+  [(p) => p.questions, () => AnalyticsScreen.Questions],
   [(p) => p.play !== null, (p) => playScreen(p.play ?? PlayPage.Shelf, p.playTab)],
 ];
 

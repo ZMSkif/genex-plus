@@ -18,6 +18,7 @@ import type { StudioApi } from "./studio-api.ts";
 import type { StudioErrorCode } from "./error-codes.ts";
 import type { AddSource, ShareItem } from "./asset-library.ts";
 import type { DesignMarks } from "./design-marks.ts";
+import type { QuestionAnswer } from "./questions.ts";
 import type { ExportReview, GithubVersion } from "./plugins.ts";
 import type { ModelOverride } from "./local-server.ts";
 import type { PlayControl, PlayPoint, PlayShelf } from "./play.ts";
@@ -303,6 +304,8 @@ export const STUDIO_INVOKE_CHANNELS = {
   "studio:design.drop": "dropOnDesign",
   "studio:design.marks": "designMarks",
   "studio:design.marks.save": "saveDesignMarks",
+  "studio:questions": "questions",
+  "studio:question.answer": "answerQuestion",
   "studio:game.asset.still": "readProjectAsset",
   "studio:run.feedback": "runFeedback",
   "studio:review.play": "playSnapshot",
@@ -648,6 +651,8 @@ export interface StudioInvokePayloads {
   "studio:design.drop": { project: string; name: string; data: Uint8Array };
   "studio:design.marks": { project: string };
   "studio:design.marks.save": { project: string; marks: DesignMarks };
+  "studio:questions": undefined;
+  "studio:question.answer": { id: string; answer: QuestionAnswer };
   "studio:assets.library": Arg<"assetLibrary", 0>;
   "studio:assets.states": { project: string };
   "studio:assets.save": { project: string; files: string[]; saved: boolean };

@@ -18,27 +18,29 @@ const fromHome = (app: Studio) => (select: () => void) => {
 
 /** The rooms over the workspace: left for it on the way somewhere, or left for the Play remix being made. */
 function useRoomExits(app: Studio, chrome: ShellChrome) {
-  const { setPluginsOpen, setItemsOpen, setPlayOpen, setDrawerOpen } = chrome;
-  /** Leave Plugins, Items and Play for the workspace, and a remix being made for where the person is going. */
+  const { setPluginsOpen, setItemsOpen, setQuestionsOpen, setPlayOpen, setDrawerOpen } = chrome;
+  /** Leave Plugins, Items, Questions and Play for the workspace, and a remix being made for where the person is going. */
   const leaveRooms = useCallback(() => {
     setPluginsOpen(false);
     setItemsOpen(false);
+    setQuestionsOpen(false);
     setPlayOpen(false);
     app.play.setState(remixSetAside, true);
-  }, [app, setPluginsOpen, setItemsOpen, setPlayOpen]);
+  }, [app, setPluginsOpen, setItemsOpen, setQuestionsOpen, setPlayOpen]);
   /** Back to the Play remix being made, over Create. */
   const showRemix = useCallback(() => {
     setPluginsOpen(false);
     setItemsOpen(false);
+    setQuestionsOpen(false);
     setPlayOpen(false);
     app.play.setState(remixReturnedTo, true);
     setDrawerOpen(false);
-  }, [app, setPluginsOpen, setItemsOpen, setPlayOpen, setDrawerOpen]);
+  }, [app, setPluginsOpen, setItemsOpen, setQuestionsOpen, setPlayOpen, setDrawerOpen]);
   return { leaveRooms, showRemix };
 }
 
 /**
- * Moving between conversations and games: each closes Plugins, Create › Items, Play and the drawer on
+ * Moving between conversations and games: each closes Plugins, Create › Items, Questions, Play and the drawer on
  * the way, and sets a Play remix being made aside (its sidebar row brings it back).
  */
 export function useNavigation(app: Studio, chrome: ShellChrome, handoff: ComposerHandoff) {

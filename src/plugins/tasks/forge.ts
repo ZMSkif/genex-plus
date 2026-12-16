@@ -4,6 +4,7 @@
  * server it was saved for and nowhere else: a redirect is refused, never followed.
  */
 import { DAY_MS, SECOND_MS } from "../../shared/duration.ts";
+import { taskNumbersIn } from "../../shared/task-names.ts";
 import { ProblemCode, TasksProblem } from "./problem.ts";
 import { commitPageOf, ForgeKind, pageOf, type Repo } from "./repo.ts";
 
@@ -23,7 +24,6 @@ const MAX_TEXT_CHARS = 20_000;
 /** How many tasks one text may be linked to: a list of every task is no link. */
 const MAX_REFS = 12;
 const CLIENT = "Genex-Tasks";
-const REFERENCE = /(?<![\w/&])#(\d{1,7})\b/g;
 
 /** How a task or a pull request stands. */
 export const TaskState = { Open: "open", Closed: "closed", Merged: "merged" } as const;
@@ -109,8 +109,7 @@ const loginOf = (value: unknown): string => textOf(rowOf(value).login);
 
 /** The task numbers a text names, each once, in their order. */
 export function referencesIn(text: string): number[] {
-  const numbers = [...text.matchAll(REFERENCE)].map(([, digits]) => Number(digits));
-  return [...new Set(numbers)].slice(0, MAX_REFS);
+  return taskNumbersIn(text).slice(0, MAX_REFS);
 }
 
 function labelOf(value: Row): Label {

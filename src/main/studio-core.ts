@@ -72,6 +72,7 @@ import { viewStill, type ViewStillOptions } from "./core/view-still.ts";
 import { hostOnGenex, renameOnGenex } from "./core/genex-publish.ts";
 import { ToolPermissionBy } from "../shared/permissions.ts";
 import { type JobRecord, JobScopeKind, JobStopper } from "../shared/jobs.ts";
+import { coreQuestions, type QuestionService } from "./core/questions.ts";
 import { recordJobEnded, recordJobStarted } from "./core/job-records.ts";
 import { coreJobWake, wakeForJob } from "./core/job-wake.ts";
 import { playsItsApp } from "./core/project-tools.ts";
@@ -632,6 +633,8 @@ export class StudioCore {
   readonly games: GameWorkspaces;
   /** The games' design boards: read for the Design tab, served to its frames, shown by a game's agent. */
   readonly design: DesignBoardService = new DesignBoardService(this);
+  /** The agents' questions to the person, and the tasks they hold until they are answered. */
+  readonly questions: QuestionService;
   /** Play-time models in the previews: practice helpers, and real models in Live once the person approved a cap. */
   readonly previewAi: PreviewAiService;
   /** Live's helper named to the Unreal editor, for the game whose Unreal card Live shows. */
@@ -761,6 +764,7 @@ export class StudioCore {
     this.#consent = new PluginConsent({ timeoutMs: options.consentTimeoutMs ?? CONSENT_TIMEOUT_MS });
     this.locks = this.#createLocks();
     this.layout = layoutFor(options.paths.userData);
+    this.questions = coreQuestions(this);
     this.fastDecisions = new FastDecisions(
       secretKeyStore(path.join(this.layout.secrets, "providers"), TYPESAFE_KEY_SECRET),
     );

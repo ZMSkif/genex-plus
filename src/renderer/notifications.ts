@@ -65,6 +65,8 @@ export const NoticeKind = {
   Play: "play",
   /** Genex's review of a game's apps or its takedown (`genex_review`). */
   Review: "review",
+  /** An agent's question on the Questions page (`question_asked`): it holds its task until it is answered there. */
+  Asked: "asked",
 } as const;
 export type NoticeKind = (typeof NoticeKind)[keyof typeof NoticeKind];
 
@@ -100,6 +102,8 @@ export interface Notice {
   /** What changed in a review row's game, and how many things it has to fix: its macOS and toast words. */
   change?: GenexReviewChange;
   count?: number;
+  /** An asked question's id: opening the row shows it on the Questions page. */
+  question?: string;
 }
 
 export interface NoticeState {
@@ -124,6 +128,7 @@ const noticeKey = {
   play: (slug: string) => `play:${slug}`,
   /** A game's review: one row per game, its newest change, which waits while the game must be fixed. */
   review: (project: string) => `review:${project}`,
+  asked: (question: string) => `asked:${question}`,
 };
 const AUTOPLAN_PREFIX = noticeKey.autoplan("");
 
@@ -236,6 +241,12 @@ function readNoticeEvent(feed: FeedDraft, event: EventEnvelope): void {
     case CustomEvent.InterviewQuestion:
       onQuestion(feed, event, about);
       break;
+    case CustomEvent.QuestionAsked:
+      onAsked(feed, event, about);
+      break;
+    case CustomEvent.QuestionClosed:
+      onQuestionClosed(feed, event);
+      break;
     case CustomEvent.PlanReview:
       onPlanReview(feed, event, about);
       break;
@@ -293,6 +304,25 @@ function onQuestion(feed: FeedDraft, event: EventEnvelope, about: About): void {
     text: question,
     ...about,
   });
+}
+
+/** A question on the Questions page: only its own answer settles it, never a reply in its chat. */
+function onAsked(feed: FeedDraft, event: EventEnvelope, about: About): void {
+  const { id, title } = payloadOf(event, CustomEvent.QuestionAsked);
+  if (!id || !title) return;
+  raise(feed, event, {
+    kind: NoticeKind.Asked,
+    key: noticeKey.asked(id),
+    waiting: true,
+    text: title,
+    question: id,
+    ...about,
+  });
+}
+
+function onQuestionClosed(feed: FeedDraft, event: EventEnvelope): void {
+  const { id } = payloadOf(event, CustomEvent.QuestionClosed);
+  if (id) settle(feed, (item) => item.key === noticeKey.asked(id));
 }
 
 function onPlanReview(feed: FeedDraft, event: EventEnvelope, about: About): void {
@@ -545,6 +575,7 @@ const SYSTEM_NOTES_MAX = 3;
 
 const NOTICE_SUBTITLES: Partial<Record<NoticeKind, string>> = {
   [NoticeKind.Question]: t("Waiting for your answer"),
+  [NoticeKind.Asked]: t("Waiting for your answer"),
   [NoticeKind.Plan]: t("Plan ready for review"),
   [NoticeKind.Permission]: t("Permission needed"),
 };
@@ -606,6 +637,7 @@ export type NoticeDestination =
   | { to: "thread"; threadId: string; view?: Notice["view"]; publish?: string }
   | { to: "settings" }
   | { to: "play"; slug: string }
+  | { to: "question"; question: string }
   | { to: "nowhere" };
 
 /**
@@ -621,6 +653,7 @@ export function noticeDestination(
 ): NoticeDestination {
   if (notice.kind === NoticeKind.SignIn) return { to: "settings" };
   if (notice.kind === NoticeKind.Play) return notice.slug ? { to: "play", slug: notice.slug } : { to: "nowhere" };
+  if (notice.kind === NoticeKind.Asked && notice.question) return { to: "question", question: notice.question };
   if (!chatExists(notice.threadId)) return { to: "nowhere" };
   if (notice.kind === NoticeKind.Review && notice.project && !fixed)
     return { to: "thread", threadId: notice.threadId, publish: notice.project };

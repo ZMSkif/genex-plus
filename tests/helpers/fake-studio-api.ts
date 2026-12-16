@@ -275,6 +275,8 @@ const METHODS = [
   "dropOnDesign",
   "designMarks",
   "saveDesignMarks",
+  "questions",
+  "answerQuestion",
   "assetLibrary",
   "assetLibraryStates",
   "assetSave",

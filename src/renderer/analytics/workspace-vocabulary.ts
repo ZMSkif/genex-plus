@@ -47,6 +47,7 @@ export const NavItem = {
   GamesPlus: "games_plus",
   Plugins: "plugins",
   Items: "items",
+  Questions: "questions",
   Harness: "harness",
   Settings: "settings",
   Search: "search",
@@ -254,7 +255,13 @@ export const NoticeVia = {
 export type NoticeVia = (typeof NoticeVia)[keyof typeof NoticeVia];
 
 /** Where opening a notification took the person. */
-export const NoticeWent = { Thread: "thread", Settings: "settings", Play: "play", Nowhere: "nowhere" } as const;
+export const NoticeWent = {
+  Thread: "thread",
+  Settings: "settings",
+  Play: "play",
+  Questions: "questions",
+  Nowhere: "nowhere",
+} as const;
 export type NoticeWent = (typeof NoticeWent)[keyof typeof NoticeWent];
 
 /** How old something is, in steps that say enough. */

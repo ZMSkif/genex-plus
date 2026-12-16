@@ -142,6 +142,8 @@ export interface UiEventMap {
   "design.choices": DesignChoices;
   /** The person's notes and picks on the board went to the agent with their message: they are told. */
   "design.told": DesignTold;
+  /** A game's questions to the person changed: asked, answered or taken back. */
+  "questions.changed": { project: string };
   "delegation.started": { project: string; engine: string; active: number };
   "delegation.finished": { project: string; engine: string; active: number };
   "delegation.checkpoint": { project: string; cwd: string; note: string };
@@ -294,6 +296,7 @@ export const UiEvent = {
   DesignMaking: "design.making",
   DesignChoices: "design.choices",
   DesignTold: "design.told",
+  QuestionsChanged: "questions.changed",
   DelegationStarted: "delegation.started",
   DelegationFinished: "delegation.finished",
   DelegationCheckpoint: "delegation.checkpoint",

@@ -83,10 +83,10 @@ export function AppSidebar({
   const update = useUpdate((s) => s.ready);
   const plugins = usePluginUpdates(app);
   const busyThreads = useMemo(() => busyThreadIds(threadStatus), [threadStatus]);
-  const { pluginsOpen, itemsOpen } = chrome;
+  const { pluginsOpen, itemsOpen, questionsOpen } = chrome;
   // A remix Create shows is the selected row; nothing else is.
   const remixing = useCoveredByRemix();
-  const unselected = pluginsOpen || itemsOpen || remixing;
+  const unselected = pluginsOpen || itemsOpen || questionsOpen || remixing;
   const hidden = !chrome.sidebarVisible || welcoming;
   const notifyFailure = notifyProblem(app.notify);
   const restartToUpdate = (): Promise<boolean> =>
@@ -127,6 +127,8 @@ export function AppSidebar({
           onPlugins={chrome.openPlugins}
           itemsOpen={itemsOpen}
           onItems={chrome.openItems}
+          questionsOpen={questionsOpen}
+          onQuestions={chrome.openQuestions}
           playOpen={chrome.playOpen}
           onPlayMode={chrome.setPlayOpen}
           onNav={(item) => trackNavClicked(app, item, { play: chrome.playOpen, compact: chrome.compactWindow })}

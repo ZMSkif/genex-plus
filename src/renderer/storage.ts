@@ -32,6 +32,8 @@ export const STORAGE_KEYS = {
   homeBackdropFound: "studio.homeBackdropFound",
   /** The notifications feed (`notifications.ts` owns the format). */
   notifications: "studio.notifications",
+  /** Answers to the agents' questions not sent yet (`state/questions.ts` owns the format). */
+  questionDrafts: "studio.questions.drafts",
   /** Set once the first-launch welcome is finished or skipped on this profile. */
   welcomed: "studio.welcomed",
   /** The newest version of the app whose "Updated to" line the person has answered (`updated-version.ts`). */

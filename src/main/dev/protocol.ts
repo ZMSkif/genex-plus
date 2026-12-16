@@ -67,6 +67,8 @@ export const DevMethod = {
   Key: "key",
   /** The pointer moves to a point of a surface, as a mouse over it would. */
   Move: "move",
+  /** Press at a point and drag to another, as a mouse draws a box. */
+  Drag: "drag",
   Select: "select",
   Scroll: "scroll",
   GameInput: "game.input",
@@ -164,6 +166,13 @@ export const operationSchema = z.discriminatedUnion("method", [
   }),
   operation(DevMethod.Key, key),
   operation(DevMethod.Move, { surface, x: z.number().min(0).max(20000), y: z.number().min(0).max(20000) }),
+  operation(DevMethod.Drag, {
+    surface,
+    x: z.number().min(0).max(20000),
+    y: z.number().min(0).max(20000),
+    toX: z.number().min(0).max(20000),
+    toY: z.number().min(0).max(20000),
+  }),
   operation(DevMethod.Select, { ...target, value: z.string().max(1000) }),
   operation(DevMethod.Scroll, {
     surface,

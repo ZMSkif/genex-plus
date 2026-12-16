@@ -29,6 +29,7 @@ import type { EngineLinkedPayload, EngineLinkUndonePayload, EngineStepsPayload }
 import type { DesignShownPayload } from "./design-board.ts";
 import type { PluginSuggestedPayload } from "./project-tools.ts";
 import type { AppLookAccessPayload, JobEndedPayload, JobStartedPayload } from "./jobs.ts";
+import type { QuestionPayload } from "./questions.ts";
 import type { AgentWentAheadPayload } from "./plugin-hooks.ts";
 import type { ChatJudgeResultPayload } from "./chat-judge.ts";
 import type { WorkerFinishedPayload, WorkerStartedPayload } from "./workers.ts";
@@ -71,6 +72,10 @@ export const CustomEvent = {
   JobStarted: "job_started",
   /** An agent's job ended, however it ended (shared/jobs.ts); written by the host only. */
   JobEnded: "job_ended",
+  /** An agent left the person a question on the Questions page (shared/questions.ts); written by the host only. */
+  QuestionAsked: "question_asked",
+  /** A question of the Questions page was answered or taken back; written by the host only. */
+  QuestionClosed: "question_closed",
   /** Genex cannot see app windows yet: the macOS access the person must allow (shared/jobs.ts); written by the host only. */
   AppLookAccess: "app_look_access",
   /** An agent went ahead of the person in what a plugin's lock guards, said once (shared/plugin-hooks.ts); written by the host only. */
@@ -822,6 +827,8 @@ export interface CustomEventMap {
   tool_permission: ToolPermissionEvent;
   job_started: Partial<JobStartedPayload>;
   job_ended: Partial<JobEndedPayload>;
+  question_asked: Partial<QuestionPayload>;
+  question_closed: Partial<QuestionPayload>;
   app_look_access: Partial<AppLookAccessPayload>;
   agent_went_ahead: Partial<AgentWentAheadPayload>;
   chat_judge_result: Partial<ChatJudgeResultPayload>;

@@ -58,7 +58,8 @@
         "docs/performance.md",
         "docs/play.md",
         "docs/usage-analytics.md",
-        "docs/design-board.md"
+        "docs/design-board.md",
+        "docs/questions.md"
       ],
       "commands": ["typecheck", "test:build-ui"]
     },
@@ -86,7 +87,8 @@
         "docs/PLUGIN_GUIDE.md",
         "docs/local-models.md",
         "docs/connections-and-context.md",
-        "docs/performance.md"
+        "docs/performance.md",
+        "docs/questions.md"
       ],
       "commands": ["test", "test:e2e"]
     },
