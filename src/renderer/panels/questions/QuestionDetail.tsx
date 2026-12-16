@@ -202,15 +202,18 @@ function AnswerForm({ question, draft }: { question: Question; draft: QuestionDr
 }
 
 /** How a closed question ended. */
-function ClosedAnswer({ question }: { question: Question }): JSX.Element | null {
+function ClosedAnswer({ question }: { question: Question }): JSX.Element {
   if (question.state === QuestionState.Withdrawn) return <p className="text-ink-2">{QUESTION_WORDS.withdrawn}</p>;
-  if (question.answer?.decide) return <p className="text-ink-2">{QUESTION_WORDS.decided}</p>;
-  if (!question.answer?.text) return null;
   return (
-    <div>
-      <p className="question-label">{QUESTION_WORDS.yourAnswer}</p>
-      <p className="question-text">{question.answer.text}</p>
-    </div>
+    <>
+      {question.answer?.text && (
+        <div>
+          <p className="question-label">{QUESTION_WORDS.yourAnswer}</p>
+          <p className="question-text">{question.answer.text}</p>
+        </div>
+      )}
+      {question.answer?.decide && <p className="text-ink-2">{QUESTION_WORDS.decided}</p>}
+    </>
   );
 }
 

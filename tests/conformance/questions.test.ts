@@ -97,6 +97,16 @@ describe("an answer from the window", () => {
     const answer = readAnswer({ options: ["1"], text: "  but warmer " }, question());
     assert.deepEqual(answer, { options: ["1"], text: "but warmer", marks: [], decide: false });
   });
+
+  it("left to the agent keeps the words and drops the pick", () => {
+    const left = readAnswer({ options: ["1"], text: "keep it calm", decide: true }, question());
+    assert.deepEqual(left, { options: [], text: "keep it calm", marks: [], decide: true });
+    assert.ok(left);
+    assert.equal(
+      answerMessage(question(), left),
+      "My answer to your question “Which menu?” (#42 MENU-7 Main menu):\n- keep it calm\n- Decide this yourself and go on.",
+    );
+  });
   for (const nothing of [null, "yes", {}, { options: ["9"] }, { text: "   " }, { marks: [{ media: "1.png", area }] }])
     it(`is none when it says nothing: ${JSON.stringify(nothing)}`, () =>
       assert.equal(readAnswer(nothing, question()), null));

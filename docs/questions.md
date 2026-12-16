@@ -17,7 +17,7 @@ answer; all other work goes on.
 - **The answer.** Options to pick, one or several as the question says, each with a picture,
   video or sound if the agent gave one; the person's own words, alone or beside the options; and
   marked areas. Pressing a picked option lets it go. **Send answer** sends all of it. **Decide for
-  me** leaves the choice to the agent. What was picked, written and marked is kept until it is
+  me** leaves the choice to the agent: words and marks go along, a pick does not. What was picked, written and marked is kept until it is
   sent, across a restart too.
 - **Pictures and video.** A press opens one over the whole window, as large as it goes; the corner
   button gives it the whole screen. ← and → step through the question's pictures and videos.

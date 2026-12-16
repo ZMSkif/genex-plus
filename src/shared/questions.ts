@@ -164,7 +164,8 @@ function readMark(value: unknown, media: readonly QuestionMedia[]): QuestionMark
 
 /**
  * An answer from the window as Genex keeps it: only the question's own options (one, unless it
- * takes several), only marks on what it shows. Null when nothing is left that answers it.
+ * takes several), only marks on what it shows. One left to the agent keeps the words and the marks
+ * but no pick, which would say the opposite. Null when nothing is left that answers it.
  */
 export function readAnswer(
   value: unknown,
@@ -173,12 +174,13 @@ export function readAnswer(
   if (!isRecord(value)) return null;
   const asked = Array.isArray(value.options) ? value.options : [];
   const picked = question.options.map(({ id }) => id).filter((id) => asked.includes(id));
-  const options = question.multiple ? picked : picked.slice(0, 1);
+  const decide = value.decide === true;
+  const most = question.multiple ? picked.length : 1;
+  const options = decide ? [] : picked.slice(0, most);
   const marks = (Array.isArray(value.marks) ? value.marks : [])
     .flatMap((mark) => readMark(mark, question.media))
     .slice(0, ANSWER_MARKS_MAX);
   const text = words(value.text);
-  const decide = value.decide === true;
   return options.length || text || marks.length || decide ? { options, text, marks, decide } : null;
 }
 
