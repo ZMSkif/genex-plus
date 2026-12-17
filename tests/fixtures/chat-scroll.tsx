@@ -272,6 +272,17 @@ async function scrollToEdge(edge: "top" | "bottom"): Promise<number> {
   return element.scrollTop;
 }
 
+/** How far the newest line is below the conversation's bottom edge, px. */
+function belowBottom(): number {
+  const element = scroller();
+  return Math.round(element.scrollHeight - element.scrollTop - element.clientHeight);
+}
+
+/** Land on the bottom in one step, with no wheel, key or press. */
+function stepToBottom(): void {
+  scroller().scrollTop = scroller().scrollHeight;
+}
+
 /** One drawn frame: where the scroll was and how much of the viewport no row covered. */
 interface ScrollFrame {
   at: number;
@@ -331,7 +342,7 @@ function startSampling(): void {
       frames.push({
         at,
         scrollTop: Math.round(element.scrollTop),
-        belowBottom: Math.round(element.scrollHeight - element.scrollTop - element.clientHeight),
+        belowBottom: belowBottom(),
         uncovered: uncoveredPx(),
         mounted: Number(document.querySelector<HTMLElement>("[data-chat-transcript]")?.dataset.mountedEntries ?? 0),
       });
@@ -380,6 +391,8 @@ Object.assign(window, {
   openChat,
   scrollerBox,
   scrollToEdge,
+  belowBottom,
+  stepToBottom,
   startSampling,
   stopSampling,
   startWork,

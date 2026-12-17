@@ -7,6 +7,7 @@ import {
   KEEP_SCREENS,
   LOAD_AHEAD_SCREENS,
   loadsEarlier,
+  returnsToBottom,
   MOUNT_SCREENS,
   mountedRange,
   type RowRange,
@@ -196,4 +197,22 @@ test("only the chat's own width changing holds the reading line", () => {
   ];
   for (const [previous, next, holds] of cases)
     assert.equal(resizedWidth(previous, next), holds, `${previous} → ${next}`);
+});
+
+test("a reader is back at the bottom only on the way down to it", () => {
+  // Each reader's distance from the bottom, scroll by scroll, from when they left it (0).
+  const followsAfter = (distances: number[]): boolean => {
+    let previous = 0;
+    for (const below of distances) {
+      if (returnsToBottom(previous, below)) return true;
+      previous = below;
+    }
+    return false;
+  };
+  assert.equal(followsAfter([2, 9, 21, 30]), false, "the first pixels of a slow scroll up");
+  assert.equal(followsAfter([30, 30, 75]), false, "a line arriving below does not bring the reader back");
+  assert.equal(followsAfter([30, 12]), true, "a small scroll up, then down again");
+  assert.equal(followsAfter([400, 220, 63]), true, "back down from further up");
+  assert.equal(followsAfter([400, 220, 64]), false, "not near yet");
+  assert.equal(followsAfter([400, 0]), true, "the bottom itself");
 });

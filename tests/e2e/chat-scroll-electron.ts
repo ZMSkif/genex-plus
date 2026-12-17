@@ -64,6 +64,13 @@ const LONG_PLACEHOLDER = Array.from(
 ).join(" ");
 /** A press this far inside the conversation's left edge lands in its padding, beside the rows: nothing there opens. */
 const PRESS_INSET_PX = 6;
+/** A slow scroll: this many turns of this many pixels, this far apart; then it glides out and more work lands. */
+const WHEEL_TURNS = 6;
+const WHEEL_PX = 30;
+/** Each turn back down: more than the chat grew meanwhile. */
+const WHEEL_BACK_PX = 400;
+const WHEEL_GAP_MS = 60;
+const WHEEL_SETTLE_MS = 900;
 /** Backspace, as a key the page receives. */
 const BACKSPACE = { key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 } as const;
 /** One image pixel per CSS pixel is plenty to find an empty stretch, and keeps each frame small. */
@@ -377,6 +384,50 @@ async function composerScenes(wc: WebContents): Promise<Record<string, unknown>>
   return result;
 }
 
+/** One turn of the wheel over the conversation, as a fine wheel or a touchpad sends it: positive `dy` scrolls down. */
+async function wheel(wc: WebContents, at: { x: number; y: number }, dy: number): Promise<void> {
+  await wc.debugger.sendCommand("Input.dispatchMouseEvent", { type: "mouseWheel", ...at, deltaX: 0, deltaY: dy });
+  await sleep(WHEEL_GAP_MS);
+}
+
+/**
+ * A slow scroll up from the newest line while the chat works: the first pixels of it are still
+ * near the bottom, and the next line to arrive must not throw the reader back down. Scrolled
+ * down again, the chat follows its newest line.
+ */
+async function leavingScene(wc: WebContents): Promise<Record<string, unknown>> {
+  await page(wc, "window.openChat()");
+  await page(wc, "window.startWork()");
+  const { x, y } = await page<{ x: number; y: number }>(wc, "window.scrollerBox()");
+  const turned = async (dy: number): Promise<number> => {
+    await page(wc, "window.startSampling()");
+    for (let turn = 0; turn < WHEEL_TURNS; turn++) await wheel(wc, { x, y }, dy);
+    await sleep(WHEEL_SETTLE_MS);
+    const { frames } = await page<{ frames: PageFrame[] }>(wc, "window.stopSampling()");
+    return frames.at(-1)?.belowBottom ?? 0;
+  };
+  const up = await turned(-WHEEL_PX);
+  if (up < (WHEEL_TURNS * WHEEL_PX) / 2)
+    fail("a slow scroll up was thrown back to the newest line", { belowBottom: up });
+  const down = await turned(WHEEL_BACK_PX);
+  if (down > 1) fail("a reader scrolled back to the bottom does not follow the newest line", { belowBottom: down });
+  // A press at the bottom stops the chat following without a scroll; the way back can be one step.
+  await page(wc, "window.openChat()");
+  await page(wc, "window.startWork()");
+  await sleep(WHEEL_SETTLE_MS);
+  await pressInConversation(wc);
+  await sleep(WHEEL_SETTLE_MS);
+  const pressed = await page<number>(wc, "window.belowBottom()");
+  if (pressed < 1) fail("the chat did not grow below a reader who pressed in it", { belowBottom: pressed });
+  await page(wc, "window.stepToBottom()");
+  await sleep(WHEEL_SETTLE_MS);
+  const landed = await page<number>(wc, "window.belowBottom()");
+  if (landed > 1) fail("one step back to the bottom after a press does not follow again", { belowBottom: landed });
+  await page(wc, "window.stopWork()");
+  console.log(`leaving the bottom slowly: ${up} px up, ${down} px below after coming back, ${landed} px after a press`);
+  return { up, down, landed };
+}
+
 /** The three ways the reader scrolls: up through history never seen, back down, and to and fro. */
 async function scenes(wc: WebContents, game: WebContents | null, speed: number): Promise<SceneResult[]> {
   const beside = game ? " beside a game" : "";
@@ -485,10 +536,11 @@ async function main(): Promise<void> {
     await wc.debugger.sendCommand("Performance.enable");
     report.chat = await page(wc, "window.openChat()");
     // `STUDIO_CHAT_SCROLL_PASS=game` runs only the flings beside a game, `composer` only the
-    // composer's paste (quicker looks while iterating).
+    // composer's paste, `leaving` only the slow scroll up (quicker looks while iterating).
     const pass = process.env.STUDIO_CHAT_SCROLL_PASS;
-    if (pass !== "game") report.composer = await composerScenes(wc);
-    if (pass !== "composer") await flings(wc, win, report, pass === "game");
+    if (pass !== "game") report.leaving = await leavingScene(wc);
+    if (!pass || pass === "composer") report.composer = await composerScenes(wc);
+    if (!pass || pass === "game") await flings(wc, win, report, pass === "game");
     writeFileSync(path.join(EVIDENCE, "chat.png"), (await wc.capturePage()).toPNG());
   } catch (error) {
     report.failure = error instanceof Error ? error.stack : String(error);

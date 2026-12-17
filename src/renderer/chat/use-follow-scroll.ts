@@ -7,10 +7,16 @@
  */
 import type { KeyboardEvent, PointerEvent, RefObject, WheelEvent } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { type EarlierHistory, heldScrollTop, loadsEarlier, readingLine, resizedWidth } from "./transcript-window.ts";
+import {
+  belowView,
+  type EarlierHistory,
+  heldScrollTop,
+  loadsEarlier,
+  readingLine,
+  resizedWidth,
+  returnsToBottom,
+} from "./transcript-window.ts";
 
-/** Within this many pixels of the bottom, the reader is at the bottom. */
-const AT_BOTTOM_PX = 64;
 /** The width counts as settled once it has not changed for this long (ms); a following chat then returns to its newest line. */
 const WIDTH_SETTLE_MS = 150;
 /** The blocks a reading line can be, inside the transcript row it falls in. */
@@ -53,6 +59,7 @@ export function useFollowScroll({
   const atBottom = history.following ?? ownPlace;
   const holding = useRef(false);
   const inspectingHistory = useRef(false);
+  const { leaveBottom, scrolledTo, grewTo } = useBottomPlace(atBottom);
   const lastCount = useRef(0);
   const [unseen, setUnseen] = useState(0);
 
@@ -109,6 +116,7 @@ export function useFollowScroll({
       // Follow before paint, including decoded media and composer resizing.
       if (hold.keep()) return;
       if (atBottom.current) element.scrollTop = element.scrollHeight;
+      else grewTo(belowView(element));
     });
     observer.observe(content);
     observer.observe(element);
@@ -127,18 +135,18 @@ export function useFollowScroll({
     handlers: {
       onWheel: (event) => {
         inspectingHistory.current = false;
-        if (event.deltaY < 0) atBottom.current = false;
+        if (event.deltaY < 0) leaveBottom();
       },
       onPointerDown: (event) => {
-        atBottom.current = false;
+        leaveBottom();
         inspectingHistory.current = Boolean((event.target as Element).closest("button[aria-expanded],summary"));
       },
       onKeyDown: (event) => {
         if (["Enter", " "].includes(event.key) && (event.target as Element).closest("button[aria-expanded],summary")) {
           inspectingHistory.current = true;
-          atBottom.current = false;
+          leaveBottom();
         }
-        if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home"].includes(event.key)) atBottom.current = false;
+        if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home"].includes(event.key)) leaveBottom();
         if (event.key === "End") {
           inspectingHistory.current = false;
           atBottom.current = true;
@@ -154,15 +162,38 @@ export function useFollowScroll({
           setUnseen(0);
           return;
         }
-        if (
-          !inspectingHistory.current &&
-          element.scrollHeight - element.scrollTop - element.clientHeight < AT_BOTTOM_PX
-        )
-          atBottom.current = true;
+        scrolledTo(belowView(element), inspectingHistory.current);
         if (atBottom.current) setUnseen(0);
         else setUnseen((current) => Math.max(1, current));
         loadAhead();
       },
+    },
+  };
+}
+
+/**
+ * Leaving the bottom and coming back to it: `leaveBottom` when the reader moves away, `scrolledTo`
+ * on each scroll after that, which returns them once they come back down (`returnsToBottom`). One
+ * `inspecting` a row they opened stays where they are. `grewTo` is the same distance when the chat
+ * grew below a reader who did not scroll: without it a single step back to the bottom is no nearer.
+ */
+function useBottomPlace(atBottom: RefObject<boolean>): {
+  leaveBottom(): void;
+  scrolledTo(below: number, inspecting: boolean): void;
+  grewTo(below: number): void;
+} {
+  const lastBelow = useRef(0);
+  return {
+    leaveBottom: () => {
+      if (atBottom.current) lastBelow.current = 0;
+      atBottom.current = false;
+    },
+    scrolledTo: (below, inspecting) => {
+      if (!inspecting && returnsToBottom(lastBelow.current, below)) atBottom.current = true;
+      lastBelow.current = below;
+    },
+    grewTo: (below) => {
+      lastBelow.current = Math.max(lastBelow.current, below);
     },
   };
 }

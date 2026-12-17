@@ -183,6 +183,20 @@ export interface ScrollPosition {
   scrollHeight: number;
 }
 
+/** Within this many pixels of the bottom, a reader on the way down is at the bottom. */
+export const AT_BOTTOM_PX = 64;
+
+/** How far the newest line is below the view, in pixels: 0 at the bottom. */
+export const belowView = (position: ScrollPosition): number =>
+  position.scrollHeight - position.scrollTop - position.clientHeight;
+
+/**
+ * Whether a reader who had left the bottom is back at it: near it, and nearer than they were
+ * (`previous`, 0 when they left). Near alone took a slow scroll up, still in its first pixels, for
+ * a return, and the next line to arrive threw the reader back down.
+ */
+export const returnsToBottom = (previous: number, below: number): boolean => below < AT_BOTTOM_PX && below < previous;
+
 /** What the chat knows about its earlier history. */
 export interface EarlierHistory {
   hasMore: boolean;
