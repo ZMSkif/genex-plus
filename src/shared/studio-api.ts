@@ -453,7 +453,11 @@ export interface StudioApi {
   undoRewind(threadId: string, rewindId: string): Promise<import("./chat-rewind.ts").UndoRewindResult>;
   /** Every thread's events after `after`; ask again with the returned `cursor`, not an event id. */
   events(after?: string): Promise<EventFeed>;
-  threadEvents(threadId: string): Promise<EventEnvelope[]>;
+  /**
+   * One thread's log: its newest records (`TRACED_RECORDS`) as they are and older ones without engine
+   * telemetry, or every record of it with `whole`.
+   */
+  threadEvents(threadId: string, whole?: boolean): Promise<EventEnvelope[]>;
   chatPage(threadId: string, before?: string): Promise<import("./chat-history.ts").ChatPage>;
   threads(): Promise<ConversationRecord[]>;
   newGameThread(project?: string): Promise<ConversationRecord>;

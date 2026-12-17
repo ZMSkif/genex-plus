@@ -2,9 +2,10 @@
  * What a build's agents are doing, from the tail of their chat's log: the latest calls and words
  * of each worker and of the lead, newest first, read from their sessions' mirrored records
  * (`workerKey`, the key of a worker's own start record; the lead's name its run). The log of a long Loop holds hundreds of thousands of records, so only
- * its last `TAIL_RECORDS` are read: a worker at work has called something lately.
+ * its last `TRACED_RECORDS` are read: a worker at work has called something lately.
  */
 import { SessionActivityRole } from "../shared/chat-activity.ts";
+import { TRACED_RECORDS } from "../shared/chat-history.ts";
 import { delegatedPayload, LEAD_PART } from "../shared/custom-events.ts";
 import type { EventEnvelope } from "../shared/event-log.ts";
 import type { LeadLine } from "../shared/run-summary.ts";
@@ -12,8 +13,6 @@ import { workerKeyOf } from "../shared/run-graph-events.ts";
 import { inputChip } from "./chat-entries.ts";
 import { toolActivityWords, toolWords } from "./words.ts";
 
-/** How many of the log's newest records are read for the workers' calls. */
-export const TAIL_RECORDS = 20_000;
 /** How many of a worker's latest calls its card lists. */
 export const RECENT_CALLS = 12;
 /** How many of an agent's latest words its card shows, and the longest one, in characters. */
@@ -99,7 +98,7 @@ export function workerActivity(
 ): Map<string, WorkerActivity> {
   const found = new Map<string, WorkerActivity>();
   const finished = new Set<string>();
-  const stop = Math.max(0, events.length - TAIL_RECORDS);
+  const stop = Math.max(0, events.length - TRACED_RECORDS);
   for (let at = events.length - 1; at >= stop; at--) {
     const event = events[at];
     const record = event ? delegatedPayload(event.data) : null;

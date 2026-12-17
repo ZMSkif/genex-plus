@@ -374,3 +374,39 @@ it("coordinator status is transient and never triggers event polling", async () 
   const { UiEvent } = await import("../../src/shared/ui-events.ts");
   assert.equal(uiEventReads({ type: UiEvent.CoordinatorStatus, payload: {} }).events, false);
 });
+
+it("a chat's log is asked for without its old traces, a worker's whole", async () => {
+  const { createEventLogStore, threadLog } = await import("../../src/renderer/state/event-log.ts");
+  const asked: Array<[string, boolean]> = [];
+  const store = createEventLogStore({
+    events: async () => ({ events: [], cursor: null }),
+    threadEvents: async (threadId, whole = false) => {
+      asked.push([threadId, whole]);
+      return [{ ...event(whole ? "00000001" : "00000002"), thread_id: threadId }];
+    },
+  });
+  store.bootstrap({ events: [], eventsCursor: null });
+  store.watchThread("chat");
+  store.watchThread("worker", { whole: true });
+  assert.deepEqual(asked, [
+    ["chat", false],
+    ["worker", true],
+  ]);
+  // A new bootstrap reads every watched log again, each the way its viewer asked for it.
+  store.bootstrap({ events: [], eventsCursor: null });
+  assert.deepEqual(asked.slice(2), [
+    ["chat", false],
+    ["worker", true],
+  ]);
+  await new Promise((resolve) => setImmediate(resolve));
+  // A log held without its old traces is read again for a viewer that needs them.
+  store.watchThread("chat", { whole: true });
+  assert.deepEqual(asked.slice(4), [["chat", true]]);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(
+    threadLog(store.getState(), "chat").map((one) => one.id),
+    ["00000001", "00000002"],
+  );
+  store.watchThread("chat");
+  assert.equal(asked.length, 5, "a whole log serves every viewer");
+});

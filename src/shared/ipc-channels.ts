@@ -399,7 +399,7 @@ export interface StudioInvokePayloads {
   "studio:chat.rewind": { threadId: string; eventId: string; messageId: string; files: boolean };
   "studio:chat.rewind.undo": { threadId: string; rewindId: string };
   "studio:events": { after?: string };
-  "studio:thread.events": { threadId: string };
+  "studio:thread.events": { threadId: string; whole?: boolean };
   "studio:chat.page": { threadId: string; before?: string };
   "studio:threads": undefined;
   "studio:thread.new": { project?: string };

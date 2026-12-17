@@ -6,6 +6,11 @@ import { ToolPermissionState } from "./permissions.ts";
 import { isWorkerOfGraph, workerKeyOf } from "./run-graph-events.ts";
 
 export const CHAT_PAGE_SIZE = 160;
+/**
+ * The newest records of a chat the window gets with every engine trace in them; older ones come
+ * without (`main/core/window-log.ts`). The Builds stage reads its workers' latest calls from these.
+ */
+export const TRACED_RECORDS = 20_000;
 export interface ChatPage {
   events: EventEnvelope[];
   before: string | null;

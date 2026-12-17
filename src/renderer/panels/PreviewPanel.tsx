@@ -295,7 +295,7 @@ function useStageGraph({
   );
   useEffect(() => {
     if (!buildsVisible) return;
-    const release = workers.map((worker) => studio().eventLog.watchThread(worker.id));
+    const release = workers.map((worker) => studio().eventLog.watchThread(worker.id, { whole: true }));
     return () => {
       for (const stop of release) stop();
     };

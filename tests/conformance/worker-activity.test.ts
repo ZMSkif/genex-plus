@@ -4,9 +4,10 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { leadActivityKey, RECENT_CALLS, TAIL_RECORDS, workerActivity } from "../../src/renderer/worker-activity.ts";
+import { leadActivityKey, RECENT_CALLS, workerActivity } from "../../src/renderer/worker-activity.ts";
 import { toolWords } from "../../src/renderer/words.ts";
 import { SessionActivityRole } from "../../src/shared/chat-activity.ts";
+import { TRACED_RECORDS } from "../../src/shared/chat-history.ts";
 import { DELEGATED_PREFIX } from "../../src/shared/custom-events.ts";
 import { type EventEnvelope, EventKind } from "../../src/shared/event-log.ts";
 import { EngineId } from "../../src/shared/providers.ts";
@@ -103,7 +104,7 @@ describe("what a build's workers are doing", () => {
     assert.equal(workerActivity(many, new Set([W1])).get(W1)?.calls.length, RECENT_CALLS);
     const buried = [
       mirrored(W2, [use("old", "Read", { file_path: "old" })]),
-      ...Array.from({ length: TAIL_RECORDS }, () => mirrored(null, [])),
+      ...Array.from({ length: TRACED_RECORDS }, () => mirrored(null, [])),
     ];
     assert.equal(workerActivity(buried, new Set([W2])).has(W2), false);
   });

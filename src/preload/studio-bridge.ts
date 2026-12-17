@@ -126,7 +126,7 @@ function threadCalls(bridge: BridgeCalls) {
       invoke("studio:chat.rewind", { threadId, eventId, messageId, files }),
     undoRewind: (threadId, rewindId) => invoke("studio:chat.rewind.undo", { threadId, rewindId }),
     events: (after) => invoke("studio:events", { after }),
-    threadEvents: (threadId) => invoke("studio:thread.events", { threadId }),
+    threadEvents: (threadId, whole) => invoke("studio:thread.events", { threadId, whole }),
     chatPage: (threadId, before) => invoke("studio:chat.page", { threadId, before }),
     threads: () => invoke("studio:threads"),
     newGameThread: (project) => invoke("studio:thread.new", project ? { project } : {}),

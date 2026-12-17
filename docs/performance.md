@@ -157,9 +157,13 @@ counters carry the regression gates.
   keeps fewer records than it last paged in to fill its height (`followingWindow`): a Loop's
   newest pages draw a few short tool rows, and a chat that dropped them read them back after
   every batch.
-- The Builds stage reads its chat's whole log once (`watchThread` in `state/event-log.ts`). When
-  it leaves a game, that log stays whole while the released logs fit `RELEASED_RECORDS_MAX`
-  records, so switching between two games with long Loops does not read either from disk again.
+- The Builds stage reads its chat's log from the start once (`watchThread` in `state/event-log.ts`).
+  Main hands it over without the engine traces older than its newest `TRACED_RECORDS` records
+  (`windowLog` in `main/core/window-log.ts`): nothing in the window draws those, and they were 312
+  of the 338 MB a log of 400,000 records sent to it. The log on disk and the chat's pages keep
+  them; a worker's own thread is read whole. When the stage leaves a game, that log stays while
+  the released logs fit `RELEASED_RECORDS_MAX` records, so switching between two games with long
+  Loops does not read either from disk again.
   Of a longer log only the records the stage draws stay (`stageKept`, at most `STAGE_KEPT_MAX`),
   grown as new ones arrive, so its builds are on the stage while the log is read again.
 - Concurrent run-summary readers share a matching evidence-version scan; a subsequent read

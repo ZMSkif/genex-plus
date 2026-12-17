@@ -3,6 +3,7 @@ import { type ThreadStatusMap, UiEvent } from "../../shared/ui-events.ts";
 import { MentionRetry, readMentionRefs } from "../../shared/prompt-mention.ts";
 import type { SmokeReadGates } from "../smoke/read-gates.ts";
 import type { StudioCore } from "../studio-core.ts";
+import { windowLog } from "../core/window-log.ts";
 import type { IpcHandle } from "./registrar.ts";
 import { CodedError, errorCodeIn, errorMessage } from "../../shared/errors.ts";
 import { SendFailure } from "../../shared/composer.ts";
@@ -163,7 +164,8 @@ export function registerThreadsIpc(handle: IpcHandle, deps: ThreadsIpcDeps): voi
     core.store.listAllSince(typeof payload?.after === "string" ? payload.after : undefined),
   );
   // The bootstrap's 600-event tail keeps startup fast, but a thread with a long run behind it
-  // loses its head — the intake conversation — to the window. Opening a thread backfills it.
+  // loses its head — the intake conversation — to the window. Opening a thread backfills it,
+  // without the old traces of its builders unless the reader asks for the `whole` log.
   handle("studio:thread.events", async (payload) => {
     if (smokeReads) {
       await smokeReads.thread;
@@ -171,7 +173,7 @@ export function registerThreadsIpc(handle: IpcHandle, deps: ThreadsIpcDeps): voi
         throw new Error(MESSAGE.fixtureThreadUnavailable);
       }
     }
-    return core.store.listEvents(payload.threadId);
+    return payload.whole === true ? core.store.listEvents(payload.threadId) : windowLog(core.store, payload.threadId);
   });
   handle("studio:chat.page", async (payload) => {
     if (smokeReads) {

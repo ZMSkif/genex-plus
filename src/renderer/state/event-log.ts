@@ -1,9 +1,11 @@
 /**
  * The renderer's copy of the event log: the all-threads feed main hands out after a cursor, and a
  * per-thread map built from it. A view that needs one thread's whole story (the Builds stage and
- * its workers) asks for a backfill, and that thread's slice then holds its full log, not just
- * what the bounded feed still carries. Once no view watches it, the full log is kept within a
- * budget (`RELEASED_RECORDS_MAX`) for the next viewer; of one past it, the stage's own records are.
+ * its workers) asks for a backfill, and that thread's slice then holds its log from the start, not
+ * just what the bounded feed still carries: a chat's without the old traces of its builders, which
+ * no view draws (`main/core/window-log.ts`), a worker's whole. Once no view watches it, the log is
+ * kept within a budget (`RELEASED_RECORDS_MAX`) for the next viewer; of one past it, the stage's
+ * own records are.
  *
  * Actions are pure `(state, input) => state`; `createEventLogStore` binds them to a `StudioApi`.
  */
@@ -261,10 +263,13 @@ export interface EventLogStore extends StoreApi<EventLogState> {
   bootstrap(boot: { events: EventEnvelope[]; eventsCursor?: string | null }): void;
   /** Start again: a bootstrap is being retried. Reads in flight land nowhere. */
   unbootstrap(): void;
-  /** Read a thread's whole log once, for a view that must see all of it. */
+  /** Read a thread's log from its start once, for a view that must see all of its story. */
   backfill(threadId: string): void;
-  /** Pin a full log until this viewer releases it. */
-  watchThread(threadId: string): () => void;
+  /**
+   * Pin a thread's log from its start until this viewer releases it; with `whole`, old engine traces
+   * included, for a viewer that reads them.
+   */
+  watchThread(threadId: string, options?: { whole?: boolean }): () => void;
   /** Drop a deleted or archived conversation. */
   forgetThread(threadId: string): void;
   /**
@@ -293,12 +298,15 @@ export function createEventLogStore(
     { publish },
   );
   const generations = new Map<string, object>();
+  // Threads a viewer needs every record of: they are read whole from then on.
+  const wholeThreads = new Set<string>();
   const backfill = (threadId: string): void => {
     if (store.getState().backfill[threadId]) return;
     const generation = {};
     generations.set(threadId, generation);
     store.setState((state) => backfillStarted(state, threadId), true);
-    void api.threadEvents(threadId).then(
+    const read = wholeThreads.has(threadId) ? api.threadEvents(threadId, true) : api.threadEvents(threadId);
+    void read.then(
       (events) => {
         if (generations.get(threadId) !== generation) return;
         generations.delete(threadId);
@@ -338,8 +346,13 @@ export function createEventLogStore(
       store.setState((state) => eventLogUnbootstrapped(state), true);
     },
     backfill,
-    watchThread(threadId: string): () => void {
+    watchThread(threadId: string, options: { whole?: boolean } = {}): () => void {
       store.setState((state) => threadWatched(state, threadId), true);
+      if (options.whole && !wholeThreads.has(threadId)) {
+        wholeThreads.add(threadId);
+        // A log read before without its old traces does not serve this viewer.
+        if (store.getState().backfill[threadId]) store.setState((state) => backfillFailed(state, threadId), true);
+      }
       backfill(threadId);
       let released = false;
       return () => {
@@ -350,6 +363,7 @@ export function createEventLogStore(
     },
     forgetThread(threadId: string): void {
       generations.delete(threadId);
+      wholeThreads.delete(threadId);
       store.setState((state) => threadForgotten(state, threadId), true);
     },
     onArrived(listener: (events: readonly EventEnvelope[]) => void): () => void {
