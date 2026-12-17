@@ -44,7 +44,7 @@ import { OPEN_BUILD_EVENT } from "../open-build.ts";
 import { replyAbout } from "../reply-about.ts";
 import { type RunGraph as RunGraphModel, runBuilding, runIdOf } from "../run-graph.ts";
 import { kindPendingGame, type StageWatch, StageView } from "../stage.ts";
-import { threadLog } from "../state/event-log.ts";
+import { stageSource, threadLog } from "../state/event-log.ts";
 import { useEventLog, useLaunch, useShallow, useThreads } from "../state/hooks.ts";
 import { isWorkingStatus } from "../state/threads.ts";
 import { studio } from "../state/studio.ts";
@@ -243,7 +243,8 @@ function useStageGraph({
   // The stage draws a thread's whole story, not the bounded all-threads tail: its log, and each of
   // the current run's workers' logs, are read in full once and then kept live.
   const log = useDeferredValue(useEventLog((s) => threadLog(s, threadId)));
-  const events = useStageLog(log);
+  // While a long log is read again, the stage's records kept from it stand in: its builds stay.
+  const events = useStageLog(useDeferredValue(useEventLog((s) => stageSource(s, threadId))));
   useEffect(() => {
     if (threadId) return studio().eventLog.watchThread(threadId);
   }, [threadId]);

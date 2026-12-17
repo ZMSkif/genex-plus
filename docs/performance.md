@@ -160,6 +160,8 @@ counters carry the regression gates.
 - The Builds stage reads its chat's whole log once (`watchThread` in `state/event-log.ts`). When
   it leaves a game, that log stays whole while the released logs fit `RELEASED_RECORDS_MAX`
   records, so switching between two games with long Loops does not read either from disk again.
+  Of a longer log only the records the stage draws stay (`stageKept`, at most `STAGE_KEPT_MAX`),
+  grown as new ones arrive, so its builds are on the stage while the log is read again.
 - Concurrent run-summary readers share a matching evidence-version scan; a subsequent read
   still validates the files. Toolbar status batches run one at a time, with at most one queued
   refresh after a burst; teardown cancels timers and ignores late answers.

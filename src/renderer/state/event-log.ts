@@ -3,13 +3,14 @@
  * per-thread map built from it. A view that needs one thread's whole story (the Builds stage and
  * its workers) asks for a backfill, and that thread's slice then holds its full log, not just
  * what the bounded feed still carries. Once no view watches it, the full log is kept within a
- * budget (`RELEASED_RECORDS_MAX`) for the next viewer.
+ * budget (`RELEASED_RECORDS_MAX`) for the next viewer; of one past it, the stage's own records are.
  *
  * Actions are pure `(state, input) => state`; `createEventLogStore` binds them to a `StudioApi`.
  */
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { followsTail, mergeChatEvents } from "../../shared/chat-history.ts";
 import type { EventEnvelope, EventFeed, StudioApi } from "../../shared/studio-api.ts";
+import { stageLogOf } from "../build-progress.ts";
 import { appendFeed, EventRefreshAction, eventRefreshAction, FEED_WINDOW } from "../event-feed.ts";
 import { createRefresher } from "./refresher.ts";
 
@@ -29,6 +30,12 @@ export const THREAD_SLICES_MAX = 64;
  * seconds on each switch between two games.
  */
 export const RELEASED_RECORDS_MAX = 120_000;
+/**
+ * The newest records kept for the Builds stage of a thread whose whole log went past that budget
+ * (`stageKept`): every build of a long game (400,000 records, 8,000 of them the stage's), and a
+ * bound for a thread that writes little else.
+ */
+export const STAGE_KEPT_MAX = 20_000;
 
 export interface EventLogState {
   pins: Record<string, number>;
@@ -46,6 +53,12 @@ export interface EventLogState {
   backfill: Record<string, BackfillState>;
   /** Threads no view watches whose whole log (or its read) is kept, the most recently released last. */
   released: string[];
+  /**
+   * The records the Builds stage reads (`stageLogOf`) of a thread whose whole log was let go, grown
+   * as new ones arrive, until that log is read again. Its slice is the newest `FEED_WINDOW`
+   * records, where a Loop of hours no longer has its start: the build left the stage, still running.
+   */
+  stageKept: Record<string, EventEnvelope[]>;
 }
 
 export const initialEventLog = (): EventLogState => ({
@@ -57,6 +70,7 @@ export const initialEventLog = (): EventLogState => ({
   deferred: false,
   backfill: {},
   released: [],
+  stageKept: {},
 });
 
 /** Merge events into the per-thread map; threads that got nothing keep their array. */
@@ -75,6 +89,21 @@ function sliced(state: EventLogState, events: readonly EventEnvelope[]): Record<
     if (merged.length === current.length && merged.every((event, index) => event.id === current[index]?.id)) continue;
     if (next === state.byThread) next = { ...next };
     next[threadId] = state.backfill[threadId] === BackfillState.Done ? merged : merged.slice(-FEED_WINDOW);
+  }
+  return next;
+}
+
+/** The stage's kept records with what `events` adds to them; untouched when that is nothing. */
+function stageGrown(state: EventLogState, events: readonly EventEnvelope[]): Record<string, EventEnvelope[]> {
+  let next = state.stageKept;
+  for (const [threadId, kept] of Object.entries(state.stageKept)) {
+    const fresh = events.filter((event) => event.thread_id === threadId);
+    if (fresh.length === 0) continue;
+    // The record before the batch comes along: a queued message's words can be in it.
+    const before = state.byThread[threadId]?.at(-1);
+    const read = stageLogOf(null, before ? mergeChatEvents([before], fresh) : fresh).events;
+    const grown = mergeChatEvents(kept, read);
+    if (grown.length > kept.length) next = { ...next, [threadId]: grown.slice(-STAGE_KEPT_MAX) };
   }
   return next;
 }
@@ -101,7 +130,7 @@ export function eventsArrived(state: EventLogState, read: EventFeed): EventLogSt
   const byThread = sliced(state, read.events);
   const unchanged = cursor === state.cursor && feed === state.feed && byThread === state.byThread;
   if (unchanged) return state;
-  return pruneSlices({ ...state, cursor, feed, byThread });
+  return pruneSlices({ ...state, cursor, feed, byThread, stageKept: stageGrown(state, read.events) });
 }
 
 export function backfillStarted(state: EventLogState, threadId: string): EventLogState {
@@ -115,8 +144,10 @@ export function threadBackfilled(
   events: readonly EventEnvelope[],
 ): EventLogState {
   const current = state.byThread[threadId] ?? [];
+  const { [threadId]: _kept, ...stageKept } = state.stageKept;
   const next: EventLogState = {
     ...state,
+    stageKept,
     byThread: {
       ...state.byThread,
       [threadId]: mergeChatEvents(
@@ -141,7 +172,9 @@ export function threadForgotten(state: EventLogState, threadId: string): EventLo
   const { [threadId]: _events, ...byThread } = state.byThread;
   const { [threadId]: _backfill, ...backfill } = state.backfill;
   const { [threadId]: _pin, ...pins } = state.pins;
-  return { ...state, byThread, backfill, pins, released: state.released.filter((id) => id !== threadId) };
+  const { [threadId]: _kept, ...stageKept } = state.stageKept;
+  const released = state.released.filter((id) => id !== threadId);
+  return { ...state, byThread, backfill, pins, released, stageKept };
 }
 
 function pruneSlices(state: EventLogState): EventLogState {
@@ -157,12 +190,15 @@ function pruneSlices(state: EventLogState): EventLogState {
   return next;
 }
 
-/** A thread's slice back to the window's recent tail, its whole log no longer held. */
+/** A thread's slice back to the window's recent tail, its whole log no longer held: only the stage's records are. */
 function trimmedToWindow(state: EventLogState, threadId: string): EventLogState {
-  const { [threadId]: _backfill, ...backfill } = state.backfill;
+  const { [threadId]: read, ...backfill } = state.backfill;
   const current = state.byThread[threadId];
   const byThread = current ? { ...state.byThread, [threadId]: current.slice(-FEED_WINDOW) } : state.byThread;
-  return { ...state, backfill, byThread, released: state.released.filter((id) => id !== threadId) };
+  const released = state.released.filter((id) => id !== threadId);
+  if (!current || read !== BackfillState.Done) return { ...state, backfill, byThread, released };
+  const kept = stageLogOf(null, current).events.slice(-STAGE_KEPT_MAX);
+  return { ...state, backfill, byThread, released, stageKept: { ...state.stageKept, [threadId]: kept } };
 }
 
 /** The released whole logs that fit `RELEASED_RECORDS_MAX`, newest first; the rest go back to the window. */
@@ -211,6 +247,13 @@ const EMPTY: EventEnvelope[] = [];
 /** One thread's events, oldest first (a stable empty array for a thread with none). */
 export const threadLog = (state: EventLogState, threadId: string | null | undefined): EventEnvelope[] =>
   (threadId ? state.byThread[threadId] : undefined) ?? EMPTY;
+
+/**
+ * What the Builds stage folds of a thread: its log, or the records kept for the stage while the
+ * thread's whole log is not held (`EventLogState.stageKept`).
+ */
+export const stageSource = (state: EventLogState, threadId: string | null | undefined): EventEnvelope[] =>
+  (threadId ? state.stageKept[threadId] : undefined) ?? threadLog(state, threadId);
 
 export interface EventLogStore extends StoreApi<EventLogState> {
   /** Read what is new; before the bootstrap this is remembered and runs right after it. */

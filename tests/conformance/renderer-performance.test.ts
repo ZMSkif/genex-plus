@@ -153,6 +153,63 @@ it("a game opened again keeps the whole log it read, so switching between two lo
   stop();
 });
 
+it("a running build stays on the stage while a log too large to keep is read again", async () => {
+  const { createEventLogStore, RELEASED_RECORDS_MAX, stageSource, threadLog } = await import(
+    "../../src/renderer/state/event-log.ts"
+  );
+  const { FEED_WINDOW } = await import("../../src/renderer/event-feed.ts");
+  const { buildHistory, stageLogOf } = await import("../../src/renderer/build-progress.ts");
+  const record = (index: number, event_type: string, payload: Record<string, unknown> = {}): EventEnvelope => ({
+    ...event(String(index).padStart(8, "0")),
+    thread_id: "big",
+    data: { type: EventKind.Custom, event_type, payload },
+  });
+  const trace = (index: number) => record(index, "delegated.claude-code");
+  const start = record(0, "run_started", { runId: "run_long", project: "big" });
+  const whole = [start, ...Array.from({ length: RELEASED_RECORDS_MAX }, (_, index) => trace(index + 1))];
+  const feed: EventEnvelope[][] = [];
+  const store = createEventLogStore({
+    events: async () => ({ events: feed.shift() ?? [], cursor: null }),
+    threadEvents: (() => {
+      const reads = [Promise.resolve(whole)];
+      // The second read of the log is still on its way for the whole test.
+      return () => reads.shift() ?? new Promise<EventEnvelope[]>(() => {});
+    })(),
+  });
+  store.bootstrap({ events: [], eventsCursor: null });
+  const runs = () => buildHistory(stageLogOf(null, stageSource(store.getState(), "big")).events, "big");
+  const leave = store.watchThread("big");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(
+    runs().map((run) => [run.runId, run.state]),
+    [["run_long", "running"]],
+  );
+  leave();
+
+  // Other work arrives while another game is open: more of it than the window keeps.
+  const next = whole.length;
+  feed.push(Array.from({ length: FEED_WINDOW + 10 }, (_, index) => trace(next + index)));
+  await store.refresh();
+  store.watchThread("big");
+  assert.equal(store.getState().backfill.big, "loading");
+  assert.equal(threadLog(store.getState(), "big").length, FEED_WINDOW, "the chat's own slice stays the newest records");
+  assert.deepEqual(
+    runs().map((run) => [run.runId, run.state]),
+    [["run_long", "running"]],
+    "the build is still there before the log is read again",
+  );
+
+  feed.push([record(next + FEED_WINDOW + 10, "run_finished", { runId: "run_long", project: "big", status: "done" })]);
+  await store.refresh();
+  assert.deepEqual(
+    runs().map((run) => [run.runId, run.state]),
+    [["run_long", "finished"]],
+    "what happens to it meanwhile shows too",
+  );
+  store.forgetThread("big");
+  assert.deepEqual(runs(), [], "a deleted chat keeps nothing");
+});
+
 it("a thousand-step graph folds once when workers add no missing lifecycle", async () => {
   const { largeBuildGraph } = await import("../helpers/large-build-graph.ts");
   const { projectBuildGraph } = await import("../../src/renderer/build-progress.ts");
