@@ -1,7 +1,7 @@
 /**
  * Follow the Genex CLI: when npm's `latest` `@genex-ai/cli-demo` is newer than the pin Studio ships,
- * make the same bump a person made by hand in #90 so the plugin's tools reach desktop users without
- * waiting for someone to notice. Run by `.github/workflows/genex-cli-follow.yml`.
+ * make the same bump a person made by hand in #90 so the plugin's tools reach desktop users. Run
+ * manually through `.github/workflows/genex-cli-follow.yml`.
  *
  *   node scripts/follow-genex-cli.ts --check   prints `pinned=`, `latest=`, `behind=` lines
  *   node scripts/follow-genex-cli.ts --apply   pins latest, refreshes the vendored skills, bumps the
