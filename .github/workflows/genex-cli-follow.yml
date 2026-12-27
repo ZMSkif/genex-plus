@@ -6,18 +6,13 @@ name: Follow the Genex CLI
 # in THIRD-PARTY-NOTICES and two tests. Without it a CLI fix for a generation tool reaches
 # desktop users only when someone remembers to bump.
 #
-# Why these choices:
-#   - Every 6 hours: the check is one registry read and costs nothing until there is a new
-#     version, and a CLI fix should reach the next desktop release the same day.
-#   - Scheduled runs start from the default branch, which is `dev`, so the bump is based there.
+# Run this workflow manually when checking for a CLI update. The bump is based on `dev`.
 #   - One branch per version (`genex-cli/<version>`): a run that finds the branch already pushed
 #     stops, so an unmerged bump is never opened twice.
 #   - The PR is opened with GITHUB_TOKEN, which by GitHub's rule starts no other workflow. So
 #     this job runs the checks a bump can break before it pushes, and says so in the PR body.
 #   - contents/pull-requests write is used only for that one push and that one PR.
 on:
-  schedule:
-    - cron: "17 */6 * * *"
   workflow_dispatch:
 permissions:
   contents: read

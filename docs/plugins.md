@@ -4512,10 +4512,11 @@ working dot; none for a game Genex doesn't know) comes from
   <cards> --ahead-source <label>`): its files record that `version` and a `pending` note, plain
   refreshes keep them, and the test fails once the pin reaches that version until a refresh takes
   them from the published CLI. Today no card is ahead of the pin: every card comes from the pinned CLI.
-- The bundled CLI follows npm: every 6 hours `.github/workflows/genex-cli-follow.yml` compares
-  npm's `latest` `@genex-ai/cli-demo` with the pin. When npm is ahead, `scripts/follow-genex-cli.ts`
-  opens one bump PR against `dev` with the exact pin, refreshed skills, the plugin's next patch
-  version and the version mentions it lists. It does not move Studio's SDK pins
+- The bundled CLI check can be run manually through `.github/workflows/genex-cli-follow.yml`, which
+  compares npm's `latest` `@genex-ai/cli-demo` with the pin. When npm is ahead,
+  `scripts/follow-genex-cli.ts` opens one bump PR against `dev` with the exact pin, refreshed
+  skills, the plugin's next patch version and the version mentions it lists. It does not move
+  Studio's SDK pins
   (`GENEX_GAME_PACKAGES`, `GENEX_STUDIO_TOOLS` in `shared/genex.ts`): when a new card asks for newer
   ones, its run fails `genex-skills-vendor.test.ts` and opens nothing until someone raises those
   pins by hand (as CLI 1.44.0 did with multiplayer 0.17.20 and authority-dev 0.1.11).
